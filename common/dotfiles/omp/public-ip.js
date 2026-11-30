@@ -17,7 +17,6 @@ export default function (pi) {
   pi.on("tool_call", ({ toolName, input }) => {
     if (toolName !== "bash" || !input.command) return;
 
-    // Inspect literal shell words, without executing or expanding the command.
     let executable, vpnAction;
     for (const [raw] of input.command.matchAll(/(?:[^\s;&|()'"\\]+|'[^']*'|"(?:\\.|[^"\\])*"|\\[\s\S])+|[;&|()\n]/g)) {
       if (/^[;&|()\n]$/.test(raw)) {

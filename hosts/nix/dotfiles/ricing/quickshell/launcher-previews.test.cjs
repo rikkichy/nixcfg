@@ -1,4 +1,3 @@
-// Run with: node hosts/nix/dotfiles/ricing/quickshell/launcher-previews.test.cjs
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");

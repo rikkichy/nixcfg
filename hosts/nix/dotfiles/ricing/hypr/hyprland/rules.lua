@@ -42,7 +42,6 @@ hl.window_rule({
     center = true,
 })
 
--- The picker floats only after mapping, too late for the generic rule; master layouts then place it at 0,0.
 hl.window_rule({
     match  = { class = "hyprland-share-picker" },
     float  = true,
@@ -55,13 +54,11 @@ hl.window_rule({
     idle_inhibit = "always",
 })
 
--- VTube Studio/Shoost share 1325860; VBridger uses 1898830.
 hl.window_rule({
     match            = { class = "steam_app_(1325860|1898830)" },
     render_unfocused = true,
 })
 
--- Per-app windows are `waydroid.<package>`; the full UI is `Waydroid`.
 hl.window_rule({
     match      = { class = "(waydroid\\..+)|Waydroid" },
     fullscreen = true,
@@ -69,7 +66,6 @@ hl.window_rule({
 
 hl.window_rule({ match = { class = "steam" }, rounding = 10 })
 
--- Keep Chrome fullscreen from switching the display into HDR or VRR.
 hl.window_rule({
     match       = { class = "google-chrome" },
     no_auto_hdr = true,
@@ -128,7 +124,6 @@ hl.on("window.open", function(opened)
     end
 end)
 
--- Keep inactive/fullscreen special windows readable too; removing the tag restores normal rules.
 hl.window_rule({ match = { tag = "special_over_fullscreen" }, opacity = "0.75 override" })
 
 local function update_special_opacity()
@@ -153,7 +148,6 @@ local function update_special_opacity()
     end
 end
 
--- Close/move notifications can precede their final state. Coalesce updates after the event completes.
 local opacity_update_pending = false
 local function schedule_special_opacity()
     if opacity_update_pending then return end
@@ -174,7 +168,6 @@ end
 hl.on("config.reloaded", update_special_opacity)
 hl.on("hyprland.start", update_special_opacity)
 
--- Move events expose the destination, so retain only each window's previous workspace ID.
 local window_workspaces = {}
 local function remember_window_workspace(window)
     window_workspaces[window.address] = window.workspace and window.workspace.id
@@ -188,7 +181,6 @@ local function leave_emptied_workspace(window, destination)
     local active = hl.get_active_workspace()
     if not active or active.id ~= source or active.special or not active.name:match("^%d+$") then return end
 
-    -- Closing windows are still mapped during the event; recheck after close/move and focus settle.
     hl.timer(function()
         local current = hl.get_active_workspace()
         if not current or current.id ~= source or current.windows ~= 0 or not current.monitor

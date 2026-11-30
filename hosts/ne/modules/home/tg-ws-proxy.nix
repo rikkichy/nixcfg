@@ -6,7 +6,6 @@ let
   };
 in
 {
-  # Loopback-only proxy; the secret is intentionally public and fixed so Telegram's saved entry stays valid.
   launchd.agents.tg-ws-proxy = {
     enable = true;
     config = {

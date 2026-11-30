@@ -1,7 +1,8 @@
 # Provisioning and verification scripts
 
 Root `install.nix`, `hysteria-setup.nix`, `attic-setup.nix`, `secureboot-setup.nix`
-package these entry points. Use their Nix-provided dependencies; no parallel wrappers.
+package these entry points and prepend `scripts/lib.sh` to each script. Its `create` refuses
+existing files and symlinks and writes with a private umask. Use their Nix-provided dependencies; no parallel wrappers.
 Paths in prose are repository-relative.
 
 ## Safety contracts

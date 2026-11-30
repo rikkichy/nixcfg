@@ -1,4 +1,3 @@
-# Copy to ~/.config/hysteria/client.yaml; edit only that private copy.
 server: PUBLIC_IP_OR_DNS:443
 auth: REPLACE_WITH_AUTH_PASSWORD
 obfs:

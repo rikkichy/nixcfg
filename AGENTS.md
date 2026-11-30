@@ -27,7 +27,7 @@ Earlier wins ties:
 - Reuse existing helpers/patterns first. Share genuinely common policy, not machine-specific details to dedupe lookalike lines.
 - Edit authoritative source, not generated files or deployed/store copies. Use existing build/provisioning entry points.
 - Refactors keep behavior. No unrequested animations, visual changes, unrelated improvements.
-- Knowledge → relevant runbook or scoped instructions. Inline comments only for constraints/rationale code cannot express.
+- No code comments. Docs are the center: rationale, constraints, attribution, operator steps → relevant runbook, reference, or scoped instructions. Read the code itself. Only shebangs and `# shellcheck` directives stay.
 
 ## Workflow
 

@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Requires jq, ffmpeg and ffprobe. Pass built wpp and awpp executable paths.
 set -euo pipefail
 wpp=${1:?pass the built wpp executable}
 awpp=${2:?pass the built awpp executable}
@@ -42,7 +41,6 @@ cmp "$tmp/default.json" "$tmp/missing.json"
 reject "$awpp" --list "$tmp/empty"
 reject "$awpp" --list "$tmp/missing"
 
-# Short clips exercise fallback from the three-second keyframe seek.
 ffmpeg -nostdin -v error -f lavfi -i color=c=red:s=1280x720:r=2 -t 1 -c:v ffv1 -threads 1 "$tmp/clip.mkv"
 videos=('quote" #%.mkv' $'line\nbreak.mkv' '-leading.mkv')
 for file in "${videos[@]}"; do cp -- "$tmp/clip.mkv" "$tmp/videos/$file"; done
@@ -65,7 +63,6 @@ for kind in images videos; do
     done
   done
 done
-# Neither listing nor rejected selection may create preview caches.
 test ! -e "$XDG_CACHE_HOME"
 
 for kind in images videos; do
@@ -93,7 +90,6 @@ for kind in images videos; do
   cache_snapshot >"$tmp/cache-after"
   cmp "$tmp/cache-before" "$tmp/cache-after"
 
-  # Backdated edits and size-only changes each get a new revision and cache key.
   touch -d '2000-01-01 UTC' -- "$selected"
   "$helper" --list "$dir" >"$tmp/revised.json"
   jq -e --arg path "$selected" --slurpfile before "$tmp/$kind.json" '
@@ -115,7 +111,6 @@ for kind in images videos; do
   check_preview "$tmp/resized-preview.json"
   jq -e --slurpfile first "$tmp/revised-preview.json" '.preview != $first[0].preview' "$tmp/resized-preview.json" >/dev/null
 
-  # Failed same-revision regeneration retains the old frame but lists never advertise it as fresh.
   preview=$(jq -er .preview "$tmp/resized-preview.json")
   cp -- "$preview" "$tmp/retained.jpg"
   size=$(stat -c %s "$selected")
@@ -141,7 +136,6 @@ for kind in images videos; do
 done
 reject "$awpp" --preview "$tmp/videos/broken.mp4" "$tmp/videos"
 
-# Portrait bounds and collection names containing newlines must survive every cache/list round trip.
 odd_dir="$tmp/"$'portrait "#%\n'
 mkdir -p "$odd_dir"
 ffmpeg -nostdin -v error -f lavfi -i color=c=blue:s=720x1280 -frames:v 1 -threads 1 "$odd_dir/tall.png"
@@ -150,7 +144,6 @@ check_preview "$tmp/portrait.json"
 "$wpp" --list "$odd_dir" >"$tmp/portrait-list.json"
 jq -e --arg path "$odd_dir/tall.png" --slurpfile preview "$tmp/portrait.json" 'length == 1 and .[0].path == $path and .[0].preview == $preview[0].preview' "$tmp/portrait-list.json" >/dev/null
 
-# Subfolders list with folder labels; hidden folders stay out and same-named files keep separate previews.
 nested="$tmp/nested"
 mkdir -p "$nested/Space/Deep" "$nested/Scenery" "$nested/.trash" "$tmp/nested-videos/Clips"
 cp -- "$image" "$nested/top.png"

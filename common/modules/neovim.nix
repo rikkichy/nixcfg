@@ -2,8 +2,6 @@
 
 let
   tooling = import ./language-servers.nix { inherit lib pkgs osConfig nixcfgPath; };
-  # Neovim attaches a server without filetypes to every buffer; the shared table's
-  # fileTypes are OMP extensions, so map Neovim filetypes here.
   fileTypes = {
     nixd = [ "nix" ];
     basedpyright = [ "python" ];

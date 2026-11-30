@@ -18,7 +18,6 @@ def visible(app, mode):
 
 try:
     if len(sys.argv) == 1:
-        # Quickshell's index does not expose OnlyShowIn / NotShowIn / TryExec.
         apps = Gio.AppInfo.get_all()
         print(json.dumps({mode: [app.get_id() for app in apps
                                  if app.get_id() and visible(app, mode)]
@@ -31,8 +30,6 @@ try:
             app = None
         if app is None or not visible(app, mode):
             raise ValueError("This entry is no longer available in this launcher")
-        # GIO owns field-code expansion, working directories and Terminal=true.
-        # Children must not retain helper pipes that close when this process exits.
         saved = [(fd, os.dup(fd)) for fd in (1, 2)]
         try:
             with open(os.devnull, "wb") as null:

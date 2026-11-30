@@ -19,7 +19,6 @@
     ];
 
   programs.fish.enable = true;
-  # reattach lets Touch ID work inside tmux sessions.
   security.pam.services.sudo_local = {
     touchIdAuth = true;
     reattach = true;
@@ -30,6 +29,5 @@
   users.users.rii.home = "/Users/rii";
   users.users.rii.shell = pkgs.fish;
 
-  # Keep the initial compatibility version when upgrading nix-darwin.
   system.stateVersion = 6;
 }

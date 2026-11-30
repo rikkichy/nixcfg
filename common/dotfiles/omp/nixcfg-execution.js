@@ -6,7 +6,6 @@ export function executionContext(
 ) {
   const ssh = Boolean(env.SSH_CONNECTION || env.SSH_CLIENT || env.SSH_TTY);
   const container = Boolean(env.container || hasContainerMarker);
-  // ponytail: environment/marker detection; native runtime probes if unmarked containers matter.
   if (container) return ssh ? "container + SSH" : "container";
   return ssh ? "SSH" : "local (no SSH/container indicators detected)";
 }

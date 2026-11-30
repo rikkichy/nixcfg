@@ -45,12 +45,9 @@ impl Session {
 
     fn command(&self, command: &mut Command, capture: bool, cleanup: bool) -> Result<Vec<u8>> {
         if !cleanup { self.interrupted()?; }
-        // A temporary file avoids pipe deadlocks while we wait for signals. It is
-        // unlinked immediately and contains only public command output.
         let mut output = if capture { Some(tempfile::tempfile()?) } else { None };
         if let Some(file) = &output { command.stdout(Stdio::from(file.try_clone()?)); }
         if cleanup {
-            // A second terminal signal must not kill chattr while restoring flags.
             unsafe {
                 command.pre_exec(|| {
                     let mut mask = std::mem::zeroed();
@@ -67,7 +64,6 @@ impl Session {
             if let Some(status) = child.try_wait()? { break status; }
             let signal = self.signal.load(Ordering::SeqCst);
             if !cleanup && signal != 0 && !forwarded {
-                // Wait for the writer to exit before restoring immutable flags.
                 unsafe { libc::kill(child.id() as libc::pid_t, signal as libc::c_int); }
                 forwarded = true;
             }
@@ -99,7 +95,6 @@ impl Session {
                 return Err(error.into());
             }
             if ready == 0 { continue; }
-            // Read the polled descriptor directly, without a buffered stdin reader.
             let mut byte = 0u8;
             let count = unsafe { libc::read(libc::STDIN_FILENO, (&mut byte as *mut u8).cast(), 1) };
             if count < 0 {
@@ -150,7 +145,6 @@ fn firmware(name: &str) -> Result<Vec<u8>> { value(name, Path::new(EFI)) }
 #[derive(Hash, PartialEq, Eq)]
 struct Entry<'a> { kind: &'a [u8], owner: &'a [u8], data: &'a [u8] }
 
-// Compare lists independently of order, but retain the signature owner GUID.
 fn entries(data: &[u8]) -> Result<HashSet<Entry<'_>>> {
     let mut result = HashSet::new();
     let mut offset = 0;
@@ -218,7 +212,6 @@ fn write_backup(path: &Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Canonical hyphenated 8-4-4-4-12 hex GUID, matching the installer's check.
 fn valid_guid(guid: &str) -> bool {
     let groups: Vec<&str> = guid.split('-').collect();
     groups.len() == 5
@@ -226,7 +219,6 @@ fn valid_guid(guid: &str) -> bool {
 }
 
 fn publish_backup(source: &Path, destination: &Path) -> Result<()> {
-    // Never replace even an empty pre-existing backup directory.
     let source = CString::new(source.as_os_str().as_bytes())?;
     let destination = CString::new(destination.as_os_str().as_bytes())?;
     if unsafe { libc::renameat2(libc::AT_FDCWD, source.as_ptr(), libc::AT_FDCWD, destination.as_ptr(), libc::RENAME_NOREPLACE) } != 0 {
@@ -334,7 +326,6 @@ fn restore_dbx(session: &Session) -> Result<()> {
     setup_mode(&firmware("SetupMode")?, &firmware("PK")?, &firmware("SecureBoot")?)?;
     let factory = firmware("dbxDefault")?;
     let revocations = entries(&factory)?;
-    // ponytail: SHA-256 factory lists only; other types need certificate-revocation checks.
     if revocations.is_empty() || revocations.iter().any(|entry| entry.kind != SHA256 || entry.data.len() != 32) {
         return Err("Missing or unsupported factory dbx; review revocations manually".into());
     }
@@ -398,7 +389,6 @@ fn enroll(session: &Session) -> Result<()> {
     session.confirm(&format!("Enroll local keys, appending Microsoft/OEM trust; temporarily unlock immutable variables: {unlock}?"))?;
     let mut restore = ImmutableGuard { session, paths: Vec::new() };
     for path in &locked {
-        // Register before invoking chattr: interruption can follow a successful write.
         restore.paths.push(path.clone());
         session.run(Command::new("chattr").arg("-i").arg(path), false)?;
     }
@@ -534,7 +524,6 @@ fn main() {
         for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
             signal_hook::flag::register_usize(signal, Arc::clone(&session.signal), signal as usize)?;
         }
-        // Status/help do not create lock files. Keep the lock through cleanup.
         let _lock = if status { None } else { Some(lock_session()?) };
         workflow(&session, &repository, status)
     })();

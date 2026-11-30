@@ -1,12 +1,3 @@
-// Two-finger pinch for Waydroid. `waydroid-pinch start` (bound to pressing
-// Alt) shows a transparent overlay that takes the pointer and keyboard, so
-// mouse motion stops reaching Waydroid; Android cancels touch gestures when the
-// mouse moves. The overlay closes itself when Alt is released, Escape is
-// pressed or it loses keyboard focus. Finger 1 is where the cursor was when
-// Alt went down (marked with a ring); pressing the left button puts finger 2 at
-// the cursor. Dragging moves finger 2 with the cursor and finger 1 the opposite
-// way around their midpoint. The overlay must cover the fullscreen Waydroid
-// window (see rules.lua).
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -43,15 +34,12 @@ static struct wl_pointer *pointer;
 static struct wl_keyboard *keyboard;
 static struct zwlr_layer_shell_v1 *layer_shell;
 
-// Overlay state, all in overlay surface coordinates.
 static struct wl_surface *shield;
 static struct zwlr_layer_surface_v1 *shield_layer;
 static struct wl_buffer *ring_buffer, *clear_buffer;
 static uint32_t *pixels;
 static size_t pixels_size;
 static int width, height;
-// Touch-down moves keyboard focus to Waydroid, so a pinch in progress outlives
-// the overlay's keyboard focus and closes it on button release instead.
 static int have_anchor, focused, pressed, touching;
 static double anchor_x, anchor_y, pointer_x, pointer_y, mid_x, mid_y;
 
@@ -124,7 +112,7 @@ static void draw_ring(void) {
 				continue;
 			double d = fabs(hypot(x + 0.5 - anchor_x, y + 0.5 - anchor_y) - RING_RADIUS);
 			if (d <= 1.5)
-				pixels[(size_t)y * width + x] = 0xe6e6e6e6; // premultiplied white
+				pixels[(size_t)y * width + x] = 0xe6e6e6e6;
 			else if (d <= 3)
 				pixels[(size_t)y * width + x] = 0x80000000;
 		}
@@ -155,7 +143,6 @@ static void layer_configure(void *data, struct zwlr_layer_surface_v1 *layer, uin
 		return;
 	width = w;
 	height = h;
-	// Two frames: the ring for finger 1 and a fully transparent one.
 	size_t frame = (size_t)w * h * 4;
 	pixels_size = 2 * frame;
 	int fd = memfd_create("waydroid-pinch", MFD_CLOEXEC);
@@ -198,8 +185,6 @@ static void start(void) {
 	wl_surface_commit(shield);
 }
 
-// Touch focus is chosen at touch-down, so the fingers land through holes in the
-// overlay's input region and stay with Waydroid afterwards.
 static void touch_down(void *data, struct wl_callback *cb, uint32_t time) {
 	(void)data;
 	(void)time;
@@ -291,7 +276,7 @@ static void pointer_button(void *data, struct wl_pointer *p, uint32_t serial, ui
 	if (!shield || button != BTN_LEFT)
 		return;
 	if (state == WL_POINTER_BUTTON_STATE_PRESSED && !focused && !pressed)
-		hide(); // Stale overlay without keyboard focus: any click dismisses it.
+		hide();
 	else if (state == WL_POINTER_BUTTON_STATE_PRESSED)
 		press();
 	else if (pressed)
@@ -306,7 +291,6 @@ static void pointer_axis(void *data, struct wl_pointer *p, uint32_t time, uint32
 	(void)v;
 }
 
-// Seat version 1: only these pointer events are ever sent.
 static const struct wl_pointer_listener pointer_listener = {
 	.enter = pointer_enter,
 	.leave = pointer_leave,
@@ -337,7 +321,7 @@ static void keyboard_enter(void *data, struct wl_keyboard *k, uint32_t serial, s
 			return;
 		}
 	}
-	hide(); // Alt was already released.
+	hide();
 }
 
 static void keyboard_leave(void *data, struct wl_keyboard *k, uint32_t serial, struct wl_surface *s) {

@@ -175,7 +175,6 @@ Item {
                         }
                     }
                     Rectangle {
-                        // Fixed thumb geometry adapted from QmlMaterial (MIT; see LICENSE.QmlMaterial).
                         width: 28
                         height: 28
                         radius: 14

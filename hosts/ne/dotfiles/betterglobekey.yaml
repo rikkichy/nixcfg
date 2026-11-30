@@ -1,6 +1,5 @@
 version: 2
 
-# BetterGlobeKey does not expand "~" in this path.
 logger:
   path: /Users/rii/Library/Logs/betterglobekey.log
   level: info
@@ -8,11 +7,9 @@ logger:
     days: 30
     files: 3
 
-# single collection + no double-press = every Globe press is an instant toggle
 double_press:
   enabled: false
 
-# no on-screen overlay at all
 hud:
   enabled: false
 

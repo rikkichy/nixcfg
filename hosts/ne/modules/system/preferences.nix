@@ -67,38 +67,33 @@ in
       };
       NSGlobalDomain.QLPanelAnimationDuration = 0.0;
       NSGlobalDomain.NSFileViewer = "org.yanex.marta";
-      NSGlobalDomain.TSMLanguageIndicatorEnabled = false; # BetterGlobeKey owns input switching.
+      NSGlobalDomain.TSMLanguageIndicatorEnabled = false;
       NSGlobalDomain.AppleIconAppearanceTintColor = "Graphite";
       NSGlobalDomain.AppleAccentColor = 0;
       NSGlobalDomain.AppleMiniaturizeOnDoubleClick = false;
       "com.apple.loginwindow".TALLogoutSavesState = false;
       "com.apple.assistant.support"."Assistant Enabled" = false;
-      "org.yanex.marta"."core.launchedBefore" = true; # Skip the first-launch tutorial.
-      # Recommended Chrome policy: Autocomplete (address autofill), card autofill and
-      # search suggestions off.
+      "org.yanex.marta"."core.launchedBefore" = true;
       "com.google.Chrome" = {
         AutofillAddressEnabled = false;
         AutofillCreditCardEnabled = false;
         SearchSuggestEnabled = false;
       };
-      # Audacity 4 popups. It re-enables the welcome dialog whenever the last-shown
-      # version sorts before the running one, so pin a sentinel above any 4.x.
       "org.audacityteam.Audacity4" = {
         "application.hasCompletedFirstLaunchSetup" = true;
         "application.welcomeDialogShowOnStartup" = false;
         "application.welcomeDialogLastShownVersion" = "9999";
-        "application.checkForUpdate" = false; # Nix owns updates.
+        "application.checkForUpdate" = false;
         "project.shouldAskSaveLocationType" = false;
-        "project.lastUsedSaveLocationType" = 1; # Local, not audio.com.
+        "project.lastUsedSaveLocationType" = 1;
         "importexport.askExportLocationType" = false;
-        "trackedit.deleteBehavior" = 1; # Leave gap; skips the first-delete prompt.
+        "trackedit.deleteBehavior" = 1;
         "ui.application.startup.showSplashScreen" = false;
       };
     };
     CustomSystemPreferences."com.apple.SoftwareUpdate".CriticalUpdateInstall = true;
   };
 
-  # nix-darwin has no per-power-source energy policy options.
   system.activationScripts.power.text = lib.mkAfter ''
     /usr/bin/pmset -b displaysleep 3 sleep 1 disksleep 10 powermode 0
     /usr/bin/pmset -c displaysleep 3 sleep 1 disksleep 10 powermode 2

@@ -6,12 +6,9 @@ import Quickshell.Io
 Singleton {
     id: theme
     property var palette: ({})
-    // Displayed colors blend from this snapshot toward `palette` while `morph` runs to 1.
     property var previousPalette: ({})
     property real morph: 1
-    // Color Behaviors stand aside while the palette morphs: per-frame retargeting would hold them still.
     readonly property bool morphing: morph < 1
-    // ExpressiveButton scales by this; a new palette drives one shared bounce.
     property real popScale: 1
     readonly property var fallbacks: ({
             surface: "#141218",
@@ -68,7 +65,6 @@ Singleton {
         const changed = JSON.stringify(next) !== JSON.stringify(palette);
         const animate = changed && Object.keys(palette).length > 0 && !reducedMotion;
         if (animate) {
-            // Start from what is on screen, including a morph that is still running.
             const shown = {};
             for (const key in fallbacks)
                 shown[key] = role(key).toString();
@@ -92,7 +88,6 @@ Singleton {
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
     }
-    // Quick squeeze, then an elastic release that overshoots past rest before landing.
     SequentialAnimation {
         id: popAnimation
         NumberAnimation {

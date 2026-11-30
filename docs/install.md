@@ -70,15 +70,17 @@ Desktop `nix` mounts XFS at `/persist`, with a tmpfs root and persistent `/nix`,
 The server keeps its persistent XFS root. Mounted disks,
 active device-mapper/RAID holders, swap, live-media backing devices, mounted
 Btrfs members and unresolved usage are rejected, including in the external
-view. ZFS members require manual installation. Selection and disk identity
-are rechecked before partitioning. This destroys the selected disk's existing
+view. ZFS members require manual installation. The installer holds a device lock
+while it repeats selection and disk-identity checks after confirmation, before partitioning.
+This destroys the selected disk's existing
 data. It is not an upgrade tool.
 
 Only public source and encrypted ciphertext belong in the checkout. Before
 erasing, the installer creates an independent Git checkout at the reviewed source HEAD.
 It overlays the reviewed working files, including local edits,
-deletions, nonignored new files and tracked `.omp` resources. Source Git configuration,
-hooks and credentials are not copied. The installed `main` branch tracks
+deletions, nonignored new files and tracked `.omp` resources. It fetches Git objects
+rather than copying `.git`, so source Git configuration, hooks, credentials, alternates
+and hardlinks are not copied. The installed `main` branch tracks
 `origin/main` at `https://github.com/rikkichy/nixcfg.git`.
 
 Generated hardware and UUIDs replace only the installed
@@ -89,11 +91,14 @@ intent-to-add so Git-based flakes can see them. As `ri`, use
 `git pull --ff-only` and `nh os switch`.
 Resolve upstream conflicts rather than discarding the generated hardware file.
 No snapshot adoption is needed.
-After formatting, udev identities are refreshed before hardware generation.
+After formatting, udev identities are refreshed before hardware generation:
+formatting changes UUIDs without necessarily refreshing udev's by-uuid links, and the
+generator picks those links by device number, not on-disk UUID.
 Before installation, the evaluated root, EFI and cryptroot configuration must
 match the mapper and UUIDs read directly from the new filesystems/LUKS header.
 Evaluation is not a full build, and post-erase failures require manual recovery.
-Desktop hardware generation runs before any bind mounts.
+Desktop hardware generation runs before any bind mounts, so the generator never sees
+store, home or Preservation bind mounts.
 The installer then mounts every directory from the evaluated Preservation manifest, including the checkout and signing keys.
 Before disk selection, supply a root-owned sbctl backup directory outside the checkout.
 Its tree must contain only regular files/directories, with no group/world write access;
@@ -101,11 +106,14 @@ private keys must have no group/other permissions. The complete PK/KEK/db pairs 
 For SSD replacement on the same motherboard, restore the existing identity rather than generating new keys.
 Decrypt/extract backups into a root-only directory outside the checkout (for example `/run/ssd-restore/sbctl`).
 The installer retains its private `/run/nixcfg-install.*/sbctl` staging copy on failure for recovery.
+Signing-backup validation has a regression check:
+`nix shell nixpkgs#openssl --command bash scripts/test-install-signing.sh`.
 Remove that specific staging directory after successful recovery/installation, or let the live ISO reboot clear `/run`.
 Keep a separate encrypted backup: `/run` is volatile. Validation does not prove firmware trusts these certificates.
 After installation, an EFI signature mismatch stops the installer before account/password enrollment.
 Do not rerun the erasing installer after any post-erase failure; inspect the mounted target and recover manually.
-After desktop installation, it runs the evaluated Userborn command and completion commands before setting either password.
+After desktop installation, it runs the evaluated Userborn command and completion commands before setting either password,
+because `nixos-install`'s boot action does not run that native account service.
 The server retains the native root-password prompt and account flow.
 
 Enter disk, root and `ri` passwords interactively. Retain them independently
@@ -119,6 +127,7 @@ passphrases, account-password fallback and server SSH-agent sudo remain enabled.
 FIDO2 discovery and touch-only sudo policy. Sudo registration is host-specific
 (`pam://<hostname>`), consumed at `/etc/u2f-mappings`, and keeps password fallback.
 Desktop registration writes `/persist/etc/u2f-mappings`; the server writes `/etc/u2f-mappings`.
+The installer creates the mapping with exclusive creation (`O_EXCL`), never a clobbering copy, so an existing mapping is preserved.
 Both files remain root-owned, mode `0600`. No token reset, recovery-slot removal, VPN provisioning,
 or automatic reboot is performed. On failure, keep the recovery shell and
 inspect `/mnt` and `cryptroot`. Do not rerun the erasing installer as recovery.

@@ -20,15 +20,12 @@
   boot.initrd.luks.devices."cryptroot" = {
     allowDiscards = true;
   };
-  # FIDO2 touch cues are journal notices, not password-agent prompts.
   boot.initrd.systemd.contents."/etc/systemd/journald.conf.d/console.conf".text = ''
     [Journal]
     ForwardToConsole=yes
     MaxLevelConsole=notice
   '';
-  # The 9950X3D is Zen 5; zen4 is the newest cached CPU target.
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
-  # The provider applies its NVIDIA open-module compatibility fixes to this branch.
   hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;
 
   boot.kernelParams = [
@@ -74,11 +71,9 @@
 
     "kernel.yama.ptrace_scope" = 1;
 
-    # systemd defaults these to 1 and suid dumps to 2 (piped to systemd-coredump).
     "fs.protected_fifos" = 2;
     "fs.protected_regular" = 2;
     "fs.suid_dumpable" = 0;
-    # The CachyOS kernel autoloads TTY line disciplines for unprivileged users.
     "dev.tty.ldisc_autoload" = 0;
 
     "net.ipv4.conf.all.accept_redirects" = 0;

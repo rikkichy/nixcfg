@@ -15,7 +15,6 @@ fn read_text(path: &Path) -> Result<String, ()> {
 }
 
 pub fn normalize_input(mut value: String) -> Result<String, ()> {
-    // Preserve Python str.split's whitespace handling, including its four C0 separators.
     value.retain(|c| !c.is_whitespace() && !matches!(c, '\u{1c}'..='\u{1f}'));
     if value.is_empty() { Err(()) } else { Ok(value) }
 }
@@ -47,7 +46,6 @@ fn scalar(value: &str) -> Result<String, ()> {
     let json = serde_json::to_string(value).map_err(|_| ())?;
     let mut escaped = String::with_capacity(json.len());
     for c in json.chars() {
-        // JSON alone leaves these YAML controls and folding characters literal.
         if matches!(c, '\u{7f}'..='\u{9f}' | '\u{2028}' | '\u{2029}') {
             write!(escaped, "\\u{:04x}", c as u32).map_err(|_| ())?;
         } else {
@@ -106,14 +104,12 @@ fn publish(path: &Path, content: &str, mode: u32, owner: Option<u32>) -> Result<
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
     let temporary = Path::new(&temporary);
-    // A stale temporary from an interrupted run would block exclusive creation.
     if let Err(error) = fs::remove_file(temporary) {
         if error.kind() != ErrorKind::NotFound {
             return Err(());
         }
     }
     let published = (|| {
-        // Exclusive creation never follows a planted link; the unit's UMask=0077 keeps `mode` exact.
         let mut file = OpenOptions::new().write(true).create_new(true).mode(mode).open(temporary)?;
         file.write_all(content.as_bytes())?;
         fchown(&file, owner, None)?;
@@ -137,12 +133,10 @@ fn run() -> Result<(), ()> {
     let quattro = normalize_input(read_text(Path::new(&args[3]))?)?;
     let hwid = normalize_hwid(read_text(Path::new("/sys/class/dmi/id/product_uuid"))?)?;
     let username = CString::new(args[6].as_os_str().as_bytes()).map_err(|_| ())?;
-    // SAFETY: the C string is terminated, and no other thread can invalidate getpwnam's storage.
     let account = unsafe { libc::getpwnam(username.as_ptr()) };
     if account.is_null() {
         return Err(());
     }
-    // SAFETY: getpwnam succeeded, and its storage has not been reused.
     let uid = unsafe { (*account).pw_uid };
     let mut random = [0u8; 32];
     File::open("/dev/urandom").and_then(|mut source| source.read_exact(&mut random)).map_err(|_| ())?;
@@ -151,9 +145,7 @@ fn run() -> Result<(), ()> {
         token
     });
     let result = render(&template, &primary, &quattro, &hwid, hostname, &token)?;
-    // Publish authentication first. Any failure prevents the dependent service from starting.
     publish(Path::new(&args[5]), &format!("Authorization: Bearer {token}\n"), 0o400, Some(uid))?;
-    // The root unit already owns what it creates.
     publish(Path::new(&args[4]), &result, 0o600, None)
 }
 

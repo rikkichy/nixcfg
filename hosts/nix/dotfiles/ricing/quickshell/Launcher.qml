@@ -60,7 +60,6 @@ PanelWindow {
             .map(result => result.app);
     }
 
-    // Prefixes and contiguous matches precede subsequences; metadata is a fallback.
     function score(name, query) {
         const start = name.indexOf(query);
         if (start >= 0)
@@ -127,7 +126,6 @@ PanelWindow {
         if (!opened || !wallpaperMode || grid.height <= 0)
             return;
         let end = grid.visibleEnd;
-        // Only prefetch after every visible tile has a thumbnail or a settled failure.
         let visiblePending = false;
         for (let index = grid.previewStart; index < grid.visibleEnd; index++) {
             const entry = results[index];
@@ -139,7 +137,6 @@ PanelWindow {
         }
         if (!visiblePending)
             end = grid.previewEnd;
-        // Finish the four short-lived jobs, then select from the latest viewport; never queue old rows.
         for (let index = grid.previewStart; index < end; index++) {
             const entry = results[index];
             if (entry.preview || previewStates.has(entry.previewKey))
@@ -183,7 +180,6 @@ PanelWindow {
             return;
         }
         if (wallpaperMode) {
-            // Applies run one at a time in the background; failures arrive as notifications.
             if (wallpaperApply.running)
                 return;
             wallpaperApply.exec([wallpaperHelper, "--apply", app.path, directory]);
@@ -211,7 +207,6 @@ PanelWindow {
         Qt.callLater(loadPreviews);
     }
     onOpenedChanged: Qt.callLater(loadPreviews)
-    // Snapshot GIO visibility before the first open so the grid appears immediately.
     Component.onCompleted: loadApplications()
     onBackingWindowVisibleChanged: if (backingWindowVisible)
         search.forceActiveFocus(Qt.ShortcutFocusReason)
@@ -246,7 +241,6 @@ PanelWindow {
         command: ["expressive-apps"]
         stdout: StdioCollector { id: visibilityOutput }
         onExited: (exitCode, exitStatus) => {
-            // Only an invalidation during this scan schedules another; failure alone waits for the next open.
             if (launcher.visibilityDirty)
                 refresh.restart();
             try {
@@ -338,7 +332,6 @@ PanelWindow {
                     if (success) {
                         launcher.previewCache.delete(key);
                         launcher.previewCache.set(key, preview);
-                        // Retain only small URL metadata; decoded images use Qt's bounded cache.
                         if (launcher.previewCache.size > 128)
                             launcher.previewCache.delete(launcher.previewCache.keys().next().value);
                     } else {
@@ -395,7 +388,6 @@ PanelWindow {
         onCleared: launcher.close()
     }
 
-    // One circular mask texture shared by every app icon's colorizing effect.
     Rectangle {
         id: iconMask
         width: 48
@@ -451,7 +443,6 @@ PanelWindow {
                 }
             }
 
-            // Material search: 56px pill, surface-container-high and body text.
             TextField {
                 id: search
                 Layout.fillWidth: true
@@ -582,7 +573,6 @@ PanelWindow {
                         Item {
                             width: parent.width
                             height: launcher.wallpaperMode ? width * 9 / 16 : 48
-                            // Wallpaper-only clipping layers are not built for app, tool or utility tiles.
                             Loader {
                                 id: wallpaperFrame
                                 anchors.fill: parent
@@ -597,11 +587,9 @@ PanelWindow {
                                         Binding {
                                             target: wallpaperPreview
                                             property: "source"
-                                            // Prefetch files, not Images: Qt's LIFO loader must only see visible tiles.
                                             value: launcher.wallpaperMode && tile.index >= grid.previewStart && tile.index < grid.visibleEnd
                                                 && tile.previewState !== null ? tile.modelData.preview || tile.previewState || "" : ""
                                             when: launcher.opened
-                                            // Keep the presented image for the compositor's closing snapshot.
                                             restoreMode: Binding.RestoreNone
                                         }
                                         sourceSize: Qt.size(640, 360)
@@ -627,7 +615,6 @@ PanelWindow {
                                     }
                                 }
                             }
-                            // Every app, tool and utility icon sits in the same circle; glyph-only icons show the backdrop.
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 48
@@ -641,7 +628,6 @@ PanelWindow {
                                 width: 48
                                 height: 48
                                 visible: !launcher.wallpaperMode && appIcon.status === Image.Ready
-                                // A single layer both tints and clips to the circle.
                                 layer.enabled: visible
                                 layer.effect: MultiEffect {
                                     colorization: 1
@@ -651,7 +637,6 @@ PanelWindow {
                                     maskThresholdMin: 0.5
                                     maskSpreadAtMin: 1
                                 }
-                                // Slight zoom lets rounded-square theme icons fill the circle like full-bleed app art.
                                 Image {
                                     id: appIcon
                                     anchors.centerIn: parent

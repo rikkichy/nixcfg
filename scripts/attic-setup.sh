@@ -10,7 +10,6 @@ server_dir=/etc/attic
 bootstrap_dir=/var/lib/attic-bootstrap
 client_conf=/etc/nix/attic.conf
 workdir=
-# Remote bootstrap-directory ownership checks; expanded only by the SSH shell.
 # shellcheck disable=SC2016
 bootstrap_check='set -eu; p=/var/lib/attic-bootstrap; test ! -L "$p"; test -d "$p"; test "$(stat -c %u "$p")" = 0; test "$(stat -c %a "$p")" = 755;'
 
@@ -203,7 +202,6 @@ default-server = "kror"
 endpoint = "$endpoint"
 token-file = "$workdir/admin-token"
 EOF
-  # curl reads authorization from a protected file, not argv or environment.
   { printf 'header = "Authorization: Bearer '; tr -d '\n' < "$workdir/admin-token"; printf '"\n'; } > "$workdir/curl-auth"
   status=$(curl --disable --noproxy '*' --silent --show-error --connect-timeout 10 --max-time 30 --config "$workdir/curl-auth" \
     --header 'Host: cache.kror.net' --output "$workdir/cache.json" --write-out '%{http_code}' \
@@ -256,7 +254,6 @@ server() {
     return 0
   fi
   systemctl is-active --quiet atticd nginx
-  # The root URL need not exist, but a TLS-verified HTTP response proves routing.
   curl --disable --proto '=https' --silent --show-error --connect-timeout 10 --max-time 30 --output /dev/null "$endpoint"
   command -v atticd-atticadm >/dev/null || fail 'Activated system must supply atticd-atticadm.'
   approve 'Create the public-download nixcfg cache if absent and save its signing identity' || return 0
@@ -277,7 +274,6 @@ server() {
 }
 
 ssh_server() {
-  # SSH uses the login shell; quote for Fish/POSIX and run the payload with sh.
   local command=${1//\'/\'\"\'\"\'}
   local -a terminal=()
   [[ ${2:-} != interactive ]] || terminal=(-t)
@@ -295,7 +291,6 @@ fetch_identity() {
   printf 'Connect the SSH YubiKey; independently verify the host fingerprint on first connection.\n'
   approve 'Retrieve the root-known public signing key over verified SSH and compare HTTPS' || return 1
   new_workdir
-  # These expressions belong to the authenticated remote shell, not this shell.
   # shellcheck disable=SC2016
   ssh_server "$bootstrap_check"' test ! -L "$p/nixcfg.pub"; test -f "$p/nixcfg.pub"; test "$(stat -c %u "$p/nixcfg.pub")" = 0; test "$(stat -c %a "$p/nixcfg.pub")" = 644; cat "$p/nixcfg.pub"' > "$workdir/nixcfg.pub" || fail 'Authenticated server public-key retrieval failed.'
   trusted_key=$(cat -- "$workdir/nixcfg.pub")
@@ -344,7 +339,6 @@ client() {
     "path:$repo#nixosConfigurations.nix.config.system.build.toplevel") || fail 'Desktop snapshot build failed; no activation or daemon restart performed.'
   [[ $snapshot =~ ^/nix/store/[a-z0-9]{32}-[^/[:space:]]+$ && -d $snapshot ]] || fail 'Expected one built NixOS snapshot path.'
   nh os switch "$snapshot" || fail 'Desktop snapshot activation failed; daemon was not restarted.'
-  # Do not silently report success when an older generation lacks the include.
   if ! nix_config_has_include; then
     fail 'Activated /etc/nix/nix.conf is missing the Attic include; fix the source include before restarting.'
   fi
@@ -364,7 +358,6 @@ github_transfer() {
   local digest
   approve 'Fetch the scoped publication token over SSH and set ATTIC_PUBLIC_KEY/ATTIC_TOKEN on rikkichy/nixcfg' || return 0
   new_workdir
-  # Keep remote ownership checks and the token path literal until SSH executes them.
   # shellcheck disable=SC2016
   ssh_server "$bootstrap_check"' test ! -L "$p/ci-token"; test -f "$p/ci-token"; test "$(stat -c %u "$p/ci-token")" = "$(id -u)"; test "$(stat -c %a "$p/ci-token")" = 600; cat "$p/ci-token"' > "$workdir/ci-token" || fail 'Publication-token retrieval failed; remote credential retained.'
   valid_token_file "$workdir/ci-token" || fail 'Invalid staged JWT; no GitHub changes made.'

@@ -10,7 +10,6 @@ Item {
     implicitWidth: image.implicitWidth
     implicitHeight: image.implicitHeight
 
-    // A hidden, stretched Image lets MultiEffect sample its texture directly instead of rendering a layer.
     Image {
         id: image
         anchors.fill: parent

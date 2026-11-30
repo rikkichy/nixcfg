@@ -66,8 +66,6 @@ build, hardware, or token failures can still require recovery after erase.
 PLAN
 }
 
-# Conservative by design: an unmounted active mapper/RAID holder is still busy.
-# Mounted Btrfs components are collected through sysfs, including secondary disks.
 classify_disks() {
   jq --arg used "$2" '
     ($used | split("\n") | map(select(length > 0))) as $used |
@@ -124,7 +122,6 @@ scan_disks() {
     id=$(file_device "$file") || return 1
     used+=$'\n'"$id"
   done <<<"$swaps"
-  # Include every loop backing file, including unmounted loops used by live ISOs.
   loops=$(losetup --list --json --output BACK-FILE) || return 1
   loops=$(jq -r '.loopdevices[]?.["back-file"]' <<<"$loops") || return 1
   while IFS= read -r file; do
@@ -158,7 +155,6 @@ show_disks() {
   fi
 }
 
-# Menus return a validated one-based index in choice.
 choose() {
   local title=$1 label i=0 max
   shift
@@ -320,7 +316,6 @@ enroll_sudo() {
   registration=$(<"$work/u2f-mapping")
   [[ $registration == ri:?* && $registration != *$'\n'* ]] || fail 'Unexpected U2F registration output.'
   chmod 0600 "$work/u2f-mapping"
-  # O_EXCL creation, not a clobbering install/copy, protects an existing mapping.
   (set -o noclobber; cat "$work/u2f-mapping" >"$mapping")
   chown root:root "$mapping"
   chmod 0600 "$mapping"
@@ -333,7 +328,6 @@ prepare_checkout() {
   local -a source_git=(git -c safe.directory="$source" -C "$source")
   revision=$("${source_git[@]}" rev-parse --verify HEAD)
   mkdir -m 0755 "$work/repo"
-  # Fetch objects, not .git: no source hooks, credentials, alternates or hardlinks.
   git init --quiet --initial-branch=main --template= "$work/repo"
   git -c safe.directory="$source" -C "$work/repo" fetch --quiet --no-tags \
     "$source" "$revision:refs/remotes/origin/main"
@@ -343,7 +337,6 @@ prepare_checkout() {
 
   "${source_git[@]}" ls-files --cached --others --exclude-standard --deduplicate -z >"$work/source-files"
   while IFS= read -r -d '' file; do
-    # An absent tracked file is a local deletion, not a tar error.
     if [[ -e $source/$file || -L $source/$file ]]; then printf '%s\0' "$file"; fi
   done <"$work/source-files" >"$work/files"
   tar --create --file="$work/source.tar" --directory="$source" --null --verbatim-files-from \
@@ -351,7 +344,6 @@ prepare_checkout() {
     --no-recursion --files-from="$work/files"
   tar --extract --file="$work/source.tar" --directory="$work/repo" --no-same-owner
   rm -- "$work/source.tar"
-  # Make new source files visible to Git-based flakes without committing them.
   git -C "$work/repo" ls-files --others --exclude-standard -z >"$work/new-files"
   if [[ -s $work/new-files ]]; then
     git --literal-pathspecs -C "$work/repo" add --intent-to-add \
@@ -360,8 +352,6 @@ prepare_checkout() {
 }
 
 generate_hardware_config() {
-  # Formatting changes UUIDs without necessarily refreshing udev's by-uuid links.
-  # The hardware generator picks those links by device number, not on-disk UUID.
   udevadm trigger --action=change --settle "$esp" "$rootpart" /dev/mapper/cryptroot
   nixos-generate-config --root "$1" --show-hardware-config >"$work/hardware.nix"
 }
@@ -437,7 +427,6 @@ main() {
   seq=$(cat "/sys/class/block/${disk##*/}/diskseq")
   plan_enrollment
   confirm_erase
-  # Hold a device lock and repeat every exclusion after the human confirmation.
   exec {disk_lock}<"$disk"
   flock --nonblock "$disk_lock" || fail 'Another process has locked the disk.'
   disks=$(scan_disks) || fail 'Device usage recheck failed.'
@@ -446,7 +435,6 @@ main() {
   check_mount_target
   parted --script "$disk" -- mklabel gpt mkpart ESP fat32 1MiB 4097MiB set 1 esp on mkpart cryptroot 4097MiB 100%
   blockdev --rereadpt "$disk"
-  # Let udev process partition events before waiting for its queue.
   flock --unlock "$disk_lock"
   exec {disk_lock}<&-
   udevadm settle
@@ -464,7 +452,6 @@ main() {
     install -d -m 0755 /mnt/persist /mnt/boot
     mount /dev/mapper/cryptroot /mnt/persist
     mount -o fmask=0077,dmask=0077 "$esp" /mnt/boot
-    # The generator must not see store, home or Preservation bind mounts.
     generate_hardware_config /mnt
     for directory in /nix /home; do
       install -d -m 0755 "/mnt/persist$directory" "/mnt$directory"
@@ -498,7 +485,6 @@ main() {
     nixos-install --root /mnt --flake path:/mnt/etc/nixos#nix --no-update-lock-file --no-root-passwd
     sbverify --cert /mnt/persist/var/lib/sbctl/keys/db/db.pem /mnt/boot/efi/limine/BOOTX64.EFI ||
       fail 'Installed Limine signature does not verify against the restored db certificate; do not reboot.'
-    # nixos-install's boot action does not run the native account service.
     userborn=$("${nixcmd[@]}" eval --json --no-update-lock-file \
       path:/mnt/etc/nixos#nixosConfigurations.nix.config.systemd.services.userborn.serviceConfig)
     command=$(jq -er '.ExecStart' <<<"$userborn")

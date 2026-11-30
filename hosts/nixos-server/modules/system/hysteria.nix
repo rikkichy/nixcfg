@@ -8,7 +8,6 @@
     lib.optionals config.systemd.services.hysteria.enable [ 443 ];
 
   systemd.services.hysteria = {
-    # Enable only after provisioning /etc/hysteria/{server.yaml,server.crt,server.key}.
     enable = false;
     description = "Hysteria2 SSH transport";
     wantedBy = [ "multi-user.target" ];

@@ -15,11 +15,9 @@
   systemd.user.services.hyprsunset.wantedBy = [ "graphical-session.target" ];
 
   xdg.portal.config.common.default = [ "hyprland" "gtk" ];
-  # xdph keeps its PipeWire connection; without this, screen share times out after PipeWire restarts.
   systemd.user.services.xdg-desktop-portal-hyprland.partOf = [ "pipewire.service" ];
 
   console = {
-    # Keep the Russian PAM touch cue readable on the plain console.
     font = "${pkgs.terminus_font}/share/consolefonts/ter-k32n.psf.gz";
     earlySetup = true;
   };
@@ -43,7 +41,6 @@
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.greetd = {
     enableGnomeKeyring = true;
-    # greetd delegates to login; its useDefaultRules=false ignores u2f.enable.
     rules.auth.u2f = {
       order = config.security.pam.services.greetd.rules.auth.login.order - 10;
       control = "sufficient";

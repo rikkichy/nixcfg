@@ -1,7 +1,6 @@
 { fetchzip, runCommand, waydroidNvidia }:
 
 let
-  # Android 13 payload used by waydroid_script; keep in step with the Android image.
   source = fetchzip {
     url = "https://github.com/supremegamers/vendor_google_proprietary_ndk_translation-prebuilt/archive/68734c52556d3d7a6db34c603dd9276915c29f2f.tar.gz";
     hash = "sha256-hYpCOuyL/XkjONU7KfE6CU+14jbSzp9JBc8NmET6jXw=";

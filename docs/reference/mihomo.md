@@ -47,7 +47,9 @@ consume a provider device slot. Provider acceptance must be checked separately.
 `mihomo-config` runs as root before each Mihomo start and intentionally has no
 `RemainAfterExit`. It has no secret-decryption service dependency. The runtime
 directory is `0700`. Rendered output is `0600`, written through a temporary file
-and atomic replacement. `/run/mihomo/config.yaml` contains both subscription
+and atomic replacement. The temporary file is created exclusively, so it never
+follows a planted link, and the unit's `UMask=0077` keeps its mode exact. A stale
+temporary from an interrupted run is removed first. `/run/mihomo/config.yaml` contains both subscription
 URLs **and the firmware UUID**; treat it as private runtime material.
 The service executes the compiled package, which is also a Mihomo restart trigger.
 Changes to renderer source or dependencies therefore replace the next runtime rendering.
@@ -134,7 +136,8 @@ nix-build hosts/nix/tests/mihomo-killswitch.nix --arg nixpkgs '(builtins.getFlak
 
 It exercises TCP/UDP and IPv6 denial, packet capture, existing connections,
 forwarded traffic, real TUN/proxy failure and recovery, atomic reload and
-failed-start ordering. The public template also needs `mihomo -t` validation
+failed-start ordering. Broker probes also prove a working peer, so a network
+outage cannot pass the denial checks. The public template also needs `mihomo -t` validation
 with synthetic runtime fields, never private input copies. Host activation,
 real provider connectivity, physical-interface packet capture and cold boot
 remain operator acceptance steps in the [runbook](../nix-networking.md#activation-and-recovery-acceptance).

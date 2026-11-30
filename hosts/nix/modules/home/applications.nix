@@ -16,9 +16,6 @@ let
     }
   ]);
 
-  # Audacity 4 popups; see the macOS twin in hosts/ne/modules/system/preferences.nix.
-  # It re-enables the welcome dialog whenever the last-shown version sorts before
-  # the running one, so pin a sentinel above any 4.x. QSettings nests keys with "\".
   audacitySeed = pkgs.writeText "Audacity4.ini" (lib.generators.toINI { } {
     application = {
       hasCompletedFirstLaunchSetup = true;
@@ -171,9 +168,7 @@ in
     Unit = {
       Description = "Filen two-way sync";
       PartOf = [ "graphical-session.target" ];
-      # The saved login's key lives in the GNOME keyring, unlocked by the session.
       After = [ "graphical-session.target" ];
-      # Without saved credentials the CLI blocks on an interactive login prompt.
       AssertPathExists = "${config.xdg.configHome}/filen-cli/.filen-cli-keep-me-logged-in";
     };
     Service = {

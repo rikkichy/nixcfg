@@ -177,6 +177,8 @@ Enter the email, password and 2FA code, and answer **y** to **Keep me logged in?
 Then run `systemctl --user restart filen-sync` and check
 `journalctl --user -u filen-sync`. Package boundaries and failure modes are in
 [packages](reference/packages.md#filen). `filen logout` removes the saved login.
+The saved login's key lives in the GNOME keyring, unlocked by the session; without
+saved credentials the CLI blocks on an interactive login prompt.
 
 ### Desktop audio
 
@@ -196,6 +198,7 @@ Surround 7.1** input for voice chat: it also carries the interface's playback
 loopback channels. Keep playback on the **SSL 2+ Mk II** output.
 The mic-only source stays available but silent while the SSL is disconnected
 and links to input 1 when the SSL appears. It never falls back to another input.
+WirePlumber waits for the SSL when PipeWire starts before it is plugged in.
 
 Read-only inspection:
 
@@ -412,6 +415,7 @@ on button release after a pinch, otherwise on Alt release, Escape or focus
 loss. It assumes the fullscreen rule (overlay = Waydroid window) and one
 monitor. While the service runs the seat advertises a touchscreen to every
 Wayland client, and Hyprland keeps the cursor visible on touch (`input.lua`).
+The build generates the xdg-shell protocol as well because layer shell references `xdg_popup`.
 Check with `systemctl --user status waydroid-pinch` and `hyprctl devices`
 (touch device `waydroid-pinch`).
 
@@ -445,6 +449,10 @@ Obsidian uses the nixpkgs default Electron with native Wayland and GPU accelerat
 Bitwarden uses normal window placement. Hyprland does not force its size or floating state.
 Application data and vault settings remain user-owned. No Obsidian vault is created
 by the configuration.
+
+Audacity 4 re-enables its welcome dialog whenever the last-shown version sorts
+before the running one. `hosts/nix/modules/home/applications.nix` pins a sentinel
+above any 4.x; QSettings nests keys with `\`.
 
 ### Obsidian wallpaper colours
 
@@ -530,6 +538,7 @@ Encrypted XFS remains mounted at `/persist`; all of `/home` and explicit system 
 The writable checkout also persists, so wallpaper records, generated palettes, app sessions, and user collections remain available.
 Use the [offline conversion procedure](install.md#offline-desktop-conversion-without-formatting), not a live switch, for the initial cutover.
 `preservation.target` requires every preserved mount, and `sysinit.target` requires it.
+`/etc/nix` persists as a whole directory, not per-file links, because Attic writes a regular file inside it and rejects symlinks.
 Never live-switch (`switch`/`test`) a change that removes a preserved path: stopping that mount
 stops `sysinit.target` and with it greetd and the whole session. Use `nh os boot` and reboot instead.
 Wallpaper state belongs to `hosts/nix/modules/home/matugen.nix`: `~/.local/state/wallpaper/{current,animated}`
@@ -754,6 +763,8 @@ Endpoint and public-key declarations live in `hosts/nix/modules/system/nix.nix`.
 The mirror serves `cache.nixos.org-1`-signed paths, so it needs no extra trusted key; priority 39 makes Nix query it first, and misses fall through to the official cache (40).
 The kernel cache adds trust in a third-party publisher, not an official NixOS build service.
 It advertises priority 41, so both official sources are queried first.
+The input keeps the provider's own Nixpkgs pin (no `follows`), because only that pin matches its prebuilt kernels.
+`stalled-download-timeout` is set because Mihomo's TUN accepts connections locally, so a stalled upstream download fails only through that timeout.
 `nix-cachyos-kernel` tracks the provider's [release branch](https://github.com/xddxdd/nix-cachyos-kernel/tree/release), which publishes built kernels.
 That branch can trail the stock kernel version until the provider's CI has built a release.
 Keep its own Nixpkgs input and pinned overlay. A `follows` override or custom kernel options can lose cache matches.

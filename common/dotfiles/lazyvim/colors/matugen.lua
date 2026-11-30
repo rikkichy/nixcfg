@@ -1,7 +1,7 @@
 local path = vim.fn.stdpath("config") .. "/matugen.json"
 local file, err, code = io.open(path)
 if not file then
-  if code == 2 then -- No palette until the first wallpaper theme run.
+  if code == 2 then
     vim.cmd.colorscheme("default")
     return
   end

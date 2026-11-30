@@ -10,7 +10,6 @@
 
 let
   layerShell = "${wlr-protocols}/share/wlr-protocols/unstable/wlr-layer-shell-unstable-v1.xml";
-  # Layer shell references xdg_popup.
   xdgShell = "${wayland-protocols}/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml";
 in
 stdenv.mkDerivation {

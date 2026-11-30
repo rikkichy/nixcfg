@@ -1,7 +1,6 @@
 { pkgs, lib, ... }:
 
 {
-  # amd-pstate-epp stays dynamic; the performance EPP below still permits boosting.
   powerManagement.cpuFreqGovernor = "powersave";
 
   services.udev.extraRules = ''

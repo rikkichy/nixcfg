@@ -14,9 +14,10 @@ cover AppImages, Filen, Telegram proxy.
 - Prefer official packages/tools + native launchers. Keep Filen unmodified for
   official substitutes. For `appimageTools.wrapType2`, reuse `finalAttrs.contents`
   in `extraInstallCommands`; never extract same image twice.
-- Preserve commented Quickshell socket-lifetime workaround in `overlay.nix`;
-  disabled for stock binary-cache reuse. Read
-  [Quickshell crash boundary](../../../docs/reference/quickshell.md) before changing it.
+- Quickshell stays unpatched for stock binary-cache reuse. Its disabled
+  socket-lifetime workaround lives in
+  [Quickshell crash boundary](../../../docs/reference/quickshell.md#palette-and-native-crash-boundary);
+  read it before patching Quickshell.
 - `common/pkgs/tg-ws-proxy.nix` (shared with `ne`) packages headless server, not tray UI or updater.
   Proxy routing/security belongs to [networking runbook](../../../docs/nix-networking.md),
   not application-side bypass. External projects own their toolchains;

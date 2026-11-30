@@ -3,7 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Keep the provider's Nixpkgs pin: its release branch has prebuilt kernels.
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
 
     nix-darwin = {
@@ -33,7 +32,6 @@
       flake = false;
     };
 
-    # Pinned Nix packaging of Shiro836/waydroid-nvidia v0.2.0 (hash-checked release assets).
     waydroid-nvidia = {
       url = "github:yigexuanmu/waydroid-nvidia-nix/28a092527b56f3ddba4592083bc7154d84599d79";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -53,14 +51,12 @@
       };
 
       overlay = import ./hosts/nix/pkgs/overlay.nix { inherit inputs; };
-      # Reuse the host's final package set, including its overlays and policy.
       desktopPkgs = self.nixosConfigurations.nix.pkgs;
       cacheTargets = {
         inherit (desktopPkgs) tg-ws-proxy google-sans-rounded vpn;
       };
     in
     {
-      # Publicly redistributable roots only; never publish the whole host closure.
       cacheTargets.${system} = cacheTargets;
       packages.${system} = cacheTargets // {
         install = pkgs.callPackage ./install.nix { };

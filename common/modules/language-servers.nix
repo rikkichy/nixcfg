@@ -2,7 +2,6 @@
 let
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   isDesktop = osConfig.networking.hostName == "nix";
-  # Nix's path fetcher rejects Darwin's /etc symlink.
   evaluationPath = if isDarwin then "/private${nixcfgPath}" else nixcfgPath;
   flake = "(builtins.getFlake ${builtins.toJSON evaluationPath})";
   host = "${if isDarwin then "darwinConfigurations" else "nixosConfigurations"}.${osConfig.networking.hostName}";

@@ -1,8 +1,3 @@
-// Google's Antigravity backend answers 429 RESOURCE_EXHAUSTED when third-party
-// instructions are appended to agy's system prompt, but accepts the same text as
-// user-turn context. Pin each injected prompt snapshot in session state so
-// earlier user messages stay byte-stable across /restart and antigravity-cli's
-// transcriptDigest can restore its SQLite checkpoint instead of replaying history.
 const PROVIDER = "antigravity-cli";
 const ENTRY_TYPE = "antigravity-context";
 

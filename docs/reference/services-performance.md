@@ -100,6 +100,10 @@ Spicetify package opens on native Wayland when `/etc/ld-nix.so.preload` is
 hidden in a process-local mount namespace. Its profile and theme remain unchanged.
 Re-enabling the hardened allocator requires a successful Spotify startup check.
 
+`hosts/nix/boot.nix` sets `fs.suid_dumpable = 0` (systemd defaults it to 2, piping
+setuid dumps to systemd-coredump) and `dev.tty.ldisc_autoload = 0`, because the
+CachyOS kernel otherwise autoloads TTY line disciplines for unprivileged users.
+
 Only processes started after activation see the new allocator. A running
 session is mixed until restarted. Use a **verified** known-working generation
 for recovery, not an assumption that every older generation used libc.

@@ -64,6 +64,9 @@ temporary directory. Home Manager seeds the same credential-free `game.ini`
 and `input.json` in `~/.local/share/morasooma/mosu`; all later changes are
 independent. This is profile separation, not a sandbox for untrusted code.
 Never set either client's storage location to the other's profile.
+Both clients use the same .NET named pipe by default, so the launcher separates
+it too. The launcher starts in a neutral working directory because a caller's
+directory may be under the host `/etc`, which the AppImage sandbox does not mount.
 
 For a one-time snapshot of maps, skins, collections, scores, and keybindings,
 do this **before the first switch that installs Mosu**. Close both clients

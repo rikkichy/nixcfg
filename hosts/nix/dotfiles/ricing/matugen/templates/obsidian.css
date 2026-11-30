@@ -1,4 +1,3 @@
-/* Color-only snippet for Obsidian's default theme. */
 body.theme-dark,
 body.theme-light {
     --background-primary: {{colors.surface.default.hex}};

@@ -193,6 +193,15 @@ It parses TPM event-log YAML with `serde-saphyr` and rejects revoked measured EF
 Other formats stop for review rather than skipping validation.
 The helper has no post-install bootloader hash/signature verifier and cannot prove physical firmware rejection of untrusted images.
 
+The helper compares signature lists regardless of order but keeps the owner GUID,
+and accepts only the canonical 8-4-4-4-12 hex GUID the installer checks. It never
+replaces an existing backup directory, even an empty one. Factory lists are
+supported only as SHA-256 hash lists; other types would need certificate-revocation
+checks. It registers immutable-flag restoration before calling `chattr`, waits for
+the writer to exit and ignores a second terminal signal before restoring. Command
+output goes to an unlinked temporary file to avoid pipe deadlocks. `--status` and
+`--help` create no lock file.
+
 **Fresh-install prerequisite:** the desktop configuration requires local sbctl signing
 keys; automatic generation and firmware enrollment remain disabled.
 The guided installer restores an explicitly supplied protected sbctl backup. Before

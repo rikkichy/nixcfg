@@ -53,7 +53,6 @@ python3Packages.buildPythonApplication {
       utils/default_config.py utils/diagnostics.py utils/tray_common.py \
       utils/update_check.py utils/win32_theme.py
 
-    # The server only needs logging_setup, not the package's tray updater exports.
     truncate -s 0 utils/__init__.py
   '';
 

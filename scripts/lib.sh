@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# Shared helpers; the root *.nix packages prepend this file to each script.
 
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
@@ -18,10 +17,8 @@ approve() {
 
 valid_hostname() { [[ ${#1} -le 253 && $1 =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]]; }
 
-# noclobber rejects existing files and symlinks; umask keeps new files private.
 create() ( umask 077; set -o noclobber; cat > "$1" )
 
-# Server setup modes: private umask, workdir cleanup via report_exit, signal exits.
 setup_traps() {
   umask 077
   trap 'report_exit "$?"' EXIT

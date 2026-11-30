@@ -35,7 +35,6 @@ let
     ts-comments-nvim
     which-key-nvim
   ];
-  # lazy.nvim identifies a module's plugin by its directory basename.
   pluginRoot = pkgs.linkFarm "lazyvim-plugins" (
     map (p: {
       name = p.pname;
@@ -108,7 +107,6 @@ in
         },
       },
     },
-    -- Only explicitly packaged plugins may load. Do not evaluate project-local specs.
     dev = {
       patterns = { "github.com/" },
       path = "${pluginRoot}",

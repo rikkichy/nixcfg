@@ -42,7 +42,6 @@
     prismlauncher
     qbittorrent
     railway
-    # Keep the pinned rust-analyzer ahead of rustup's proxy.
     (lib.lowPrio rustup)
     _7zz
     tmux

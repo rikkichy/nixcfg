@@ -2,7 +2,6 @@
 
 let
   rules = pkgs.writeText "mihomo-killswitch.nft" ''
-    # Creation and replacement are one netlink transaction, including on reload.
     destroy table inet mihomo_guard
     table inet mihomo_guard {
       set private_v4 {
@@ -14,7 +13,6 @@ let
         type filter hook output priority -10; policy drop;
         oifname "lo" accept
         meta nfproto ipv4 oifname "mihomo" accept
-        # The trusted broker needs direct bootstrap, provider and node access.
         meta nfproto ipv4 meta skuid "mihomo" accept
         ip daddr @private_v4 accept
         ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept
@@ -26,7 +24,6 @@ let
         type filter hook forward priority -10; policy drop;
         meta nfproto ipv4 oifname "mihomo" accept
         ip daddr @private_v4 accept
-        # No established/related exemption: a route change must not leak a flow.
         counter drop
       }
     }
@@ -45,7 +42,6 @@ in
     }
   ];
 
-  # DynamicUser reuses this system account; its UID survives service restarts.
   users.groups.mihomo = { };
   users.users.mihomo = {
     isSystemUser = true;
@@ -64,7 +60,6 @@ in
       RemainAfterExit = true;
       ExecStart = loadRules;
       ExecReload = loadRules;
-      # Deliberately no ExecStop: tunnel/service shutdown must retain the guard.
     };
   };
 

@@ -6,7 +6,6 @@ writeShellApplication {
   text = ''
     api=http://127.0.0.1:9090
 
-    # api COLLECTION NAME [SELECTION]: GET the item, or PUT SELECTION into the proxy group.
     api() {
       url=$api/$1/$(jq -rn --arg n "$2" '$n | @uri')
       case "$1" in proxies) timeout=3 ;; *) timeout=5 ;; esac
@@ -23,7 +22,6 @@ writeShellApplication {
       notify-send -a VPN -i "$1" VPN "$2" 2>/dev/null || true
     }
 
-    # Prints "GROUP<TAB>Label" for a case-insensitive subscription name.
     subscription_row() {
       case "''${1,,}" in
         primary) printf 'PRIMARY\tPrimary\n' ;;

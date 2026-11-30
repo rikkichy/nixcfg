@@ -129,7 +129,6 @@ let
     '';
   };
 
-  # wpp and awpp share one gallery picker; arguments carry their real differences.
   mkPicker = { name, defaultDir, ipcMode, extensions, cacheName, onEmpty, label, preview, apply, runtimeInputs }:
     pkgs.writeShellApplication {
       inherit name;
@@ -151,7 +150,6 @@ let
           exit 1
         }
 
-        # Subfolders are listed too; hidden ones (such as sync trash) are skipped.
         mapfile -d "" -t files < <(find "$dir" -mindepth 1 -name '.*' -type d -prune -o -type f \
           \( ${lib.concatMapStringsSep " -o " (ext: "-iname '*.${ext}'") extensions} \) \
           -printf '%p\0%T@:%s\0' 2>/dev/null)
@@ -256,7 +254,6 @@ in
         printf '%s\n' "$chosen" > "$record"
         systemctl --user restart animated-wallpaper.service
 
-        # Playback does not depend on palette or cursor generation.
         awww img --resize crop --transition-type none "$frame"
         theme-apply "$frame"
       '';
@@ -271,7 +268,6 @@ in
       Before = [ "wallpaper-restore.service" ];
     };
     Service = {
-      # User-unit mount protections require an unprivileged user namespace.
       PrivateUsers = true;
       ProtectSystem = "strict";
       ProtectHome = "read-only";
@@ -281,11 +277,9 @@ in
       AmbientCapabilities = "";
       RestrictAddressFamilies = [ "AF_UNIX" ];
       Environment = [ "XDG_CACHE_HOME=${config.xdg.cacheHome}" ];
-      # Only this trusted mkdir runs outside the mount sandbox, before its bind paths exist.
       ExecStartPre = "+${pkgs.coreutils}/bin/mkdir -p -- ${lib.escapeShellArg "${config.xdg.cacheHome}/awww"}";
       ReadWritePaths = [
         "${config.xdg.cacheHome}/awww"
-        # awww creates/removes its display-named IPC socket directly in XDG_RUNTIME_DIR.
         "%t"
       ];
       InaccessiblePaths = [

@@ -67,7 +67,10 @@ Pick `Actual model` to restore the real label. OMP has no label hook,
 so the extension swaps the model's display name, not its id: requests still
 target the real model, but other places that show that model's name, such as
 the model picker and Cursor's display-name metadata, also show the label while
-it is on. Home Manager installs it on all three hosts; activation requires
+it is on. This display-name getter is a deliberate shortcut; replace it with a
+label hook when OMP gains one. Each change sets an empty `larp` status, which
+invalidates OMP's cached status bar without adding visible text.
+Home Manager installs it on all three hosts; activation requires
 separate approval, then start a new OMP session.
 To try the source without activation, launch
 `omp -e /etc/nixos/common/dotfiles/omp/larp.js`.
@@ -93,6 +96,11 @@ executables without adding language runtimes to the global PATH.
 The shared shell module generates `~/.omp/agent/lsp.json` for OMP's default
 profile. Project LSP overrides and other OMP profiles remain independent.
 OMP detects servers from project-root markers, so launch it from the project root.
+The generated OMP profile disables alternative servers such as nil, pyright and
+pylsp so each language keeps one explicit server even when others are on PATH.
+Neovim attaches a server without file types to every buffer, and the shared
+table's `fileTypes` are OMP extensions, so `common/modules/neovim.nix` maps
+Neovim file types separately.
 
 nixd uses the current host's package set, all three system option sets, and
 the current host's Home Manager options. Its evaluation expressions use
@@ -162,7 +170,8 @@ keep separate configuration and state.
 [LazyVim](https://www.lazyvim.org/) uses the same Nix-managed language servers.
 [The profile module](../common/modules/lazyvim.nix) pins plugins and parsers through Nixpkgs.
 First launch does not download plugins. Add extras in Nix instead of `:LazyExtras`.
-Mason and project-local `.lazy.lua` specs are disabled.
+Mason and project-local `.lazy.lua` specs are disabled. lazy.nvim identifies a
+plugin by its directory basename, so the plugin root links each plugin under its `pname`.
 
 LazyVim uses the wallpaper palette from Matugen. Generate it with `wallpaper-theme`
 on macOS or select a wallpaper with `wpp`/`awpp` on Linux. Open a new LazyVim
@@ -185,7 +194,9 @@ launch-time execution context before the first model request, including in
 subagents. It uses inherited SSH environment and conventional container
 environment/file indicators, preserves combined SSH/container signals and
 does not expose peer addresses or environment values. Absence of indicators
-does not prove a bare-metal local session. No wrapper or model tool call is
+does not prove a bare-metal local session. Detection relies only on these
+markers, so an unmarked container reports as local; add native runtime probes
+if unmarked containers matter. No wrapper or model tool call is
 needed. `--no-extensions` skips this dynamic field unless explicitly loaded.
 Existing user context and rules remain independent. Conflicting unmanaged files
 use the host's normal Home Manager backup policy rather than being force-overwritten.
@@ -205,6 +216,8 @@ forever. The extension clears that system prompt, pins the initial instructions
 to the first user message in session state, and prepends updated instructions
 only to the new user turn when the system prompt changes so `antigravity-cli`
 can restore its checkpoint across `/restart` instead of replaying the full chat.
+Its tests restart with a changed system prompt and require the earlier messages
+to stay byte-identical, with no duplicate state entries during the tool loop.
 Other providers are unchanged.
 
 ## Discord

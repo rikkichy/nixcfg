@@ -240,7 +240,6 @@ in
         }
       ) tooling.servers
       // {
-        # Keep one explicit server selection even when alternatives are on PATH.
         nil.disabled = true;
         pyright.disabled = true;
         pylsp.disabled = true;

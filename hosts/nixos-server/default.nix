@@ -14,7 +14,7 @@
   ];
 
   networking.hostName = "nixos-server";
-  networking.useDHCP = false; # NetworkManager owns DHCP.
+  networking.useDHCP = false;
   networking.firewall.enable = true;
 
   services.avahi.settings.publish = {
@@ -37,7 +37,6 @@
     rssh = {
       enable = true;
       settings = {
-        # Trust the root-controlled SSH key inventory, never a user-writable file.
         auth_key_file = "/etc/ssh/authorized_keys.d/$user";
         cue = true;
       };

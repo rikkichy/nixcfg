@@ -26,7 +26,6 @@ stdenvNoCC.mkDerivation {
     bash install.sh --dark
     mkdir -p "$out/share"
     mv "$HOME/.local/share/icons" "$out/share/icons"
-    # Upstream includes aliases for Tela assets that Mignon does not ship.
     find "$out/share/icons" -xtype l -delete
     runHook postInstall
   '';

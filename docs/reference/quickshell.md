@@ -60,10 +60,27 @@ A changed palette blends every role from the colors currently on screen over 220
 
 Colour properties use `textOn*`, avoiding QML's `on*` handler-name interpretation. Icon-only buttons use a centered `BoxIcon` content item and an accessible description. `AbstractButton.icon` is a final native property. Font family is `Google Sans Flex`. Emphasized text uses `Bold Rounded`, not `Rounded` plus a weight that the named style overrides.
 
-`hosts/nix/pkgs/overlay.nix` retains the native socket `deleteLater()` workaround
-as commented code. The active package is unmodified Nixpkgs Quickshell for
-binary-cache reuse. Deleting during `readyRead` can let Qt access its freed
-sender during `channelReadyRead`, so the stock package retains that crash risk.
+The active package is unmodified Nixpkgs Quickshell for binary-cache reuse.
+Deleting `requestSocket` during `readyRead` can let Qt access its freed sender
+during `channelReadyRead`, so the stock package retains that crash risk.
+Re-enable this workaround in `hosts/nix/pkgs/overlay.nix` if Hyprland IPC
+crashes Quickshell, accepting a local Quickshell build:
+
+```nix
+quickshell = prev.quickshell.overrideAttrs (old: {
+  postPatch = (old.postPatch or "") + ''
+    substituteInPlace src/wayland/hyprland/ipc/connection.cpp \
+      --replace-fail 'delete requestSocket;' 'requestSocket->deleteLater();'
+  '';
+});
+```
+
+A Quickshell `Process` that fails to start becomes stopped without emitting
+`exited`; `UtilityPicker.qml` therefore treats that transition as completion.
+
+The fixed thumb geometry of the audio switch in `ControlCenter.qml` is adapted
+from [QmlMaterial's `Switch.qml`](https://github.com/hypengw/QmlMaterial/blob/main/qml/control/Switch.qml)
+under the MIT License; see `hosts/nix/dotfiles/ricing/quickshell/LICENSE.QmlMaterial`.
 
 ## Preview isolation
 

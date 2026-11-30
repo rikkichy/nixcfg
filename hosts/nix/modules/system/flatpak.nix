@@ -2,7 +2,6 @@
 
 let
   relayGrant = "--filesystem=xdg-run/app/com.discordapp.Discord:create";
-  # Revoke the socket-file grant (its inode is pinned at sandbox start) in favour of the relay directory.
   openDeckIpcGrant = "--nofilesystem=xdg-run/discord-ipc-0 ${relayGrant}";
 in
 {
@@ -23,7 +22,6 @@ in
       for app in org.vinegarhq.Sober me.amankhanna.opendeck; do
         $flatpak install --user -y --noninteractive flathub "$app"
       done
-      # Sober prompts for this exact socket-file grant whenever Rich Presence is enabled.
       $flatpak override --user --filesystem=xdg-run/discord-ipc-0 ${relayGrant} org.vinegarhq.Sober
     '';
   };
@@ -36,8 +34,6 @@ in
     };
   };
 
-  # Keep the launch request active for the session, even if OpenDeck exits or
-  # fails before bootstrap completes. A second start then does nothing.
   systemd.user.services.opendeck-autostart = {
     description = "Start installed OpenDeck once per graphical session";
     wantedBy = [ "graphical-session.target" ];
@@ -52,8 +48,6 @@ in
     };
   };
 
-  # A Flatpak file grant pins the socket inode at sandbox start, so a later or restarted
-  # Discord stays unreachable. Relay each connection to the live socket from a stable directory.
   systemd.user.sockets.opendeck-discord-ipc = {
     description = "Discord IPC relay for Flatpak apps";
     wantedBy = [ "sockets.target" ];

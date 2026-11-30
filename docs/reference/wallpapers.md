@@ -148,3 +148,14 @@ are fatal and retain the animated record.
   revision; identical filenames in different collections or subfolders cannot
   collide. Full-frame keys hash the absolute source path. Animated labels omit
   the extension; selection uses the complete path.
+
+#### Picker regression check
+
+`scripts/test-wallpaper-picker.sh` takes built `wpp` and `awpp` executable paths
+and needs `jq`, `ffmpeg` and `ffprobe`. It checks fallback from the three-second
+keyframe seek on short clips, that listing and rejected selections create no
+preview caches, new revisions and cache keys for backdated edits and size-only
+changes, that failed same-revision regeneration keeps the old frame without
+listing it as fresh, portrait bounds and newline-containing collection names
+across cache/list round trips, and subfolder labels with hidden folders excluded
+and same-named files kept separate.

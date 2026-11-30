@@ -128,7 +128,6 @@ PanelWindow {
                 anchors.topMargin: 8
                 spacing: 4
                 Repeater {
-                    // Diffing keeps existing buttons when windows open or close; id order never moves rows.
                     model: ScriptModel {
                         comparisonMode: ObjectComparison.Identity
                         values: bar.occupiedWorkspaces

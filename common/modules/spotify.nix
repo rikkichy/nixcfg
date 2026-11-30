@@ -26,14 +26,11 @@ in
       injectThemeJs = false;
       homeConfig = false;
       overwriteAssets = false;
-      # Spicetify itself loads rewritten JS and writes Spicetify.Config into index.html.
     };
     colorScheme = "Wallpaper";
-    # Keep native RTL layout; the upstream module otherwise strips those rules.
     updateXpui = xpui: lib.recursiveUpdate xpui { Preprocesses.remove_rtl_rule = false; };
     spotifyPackage = pkgs.spotify.overrideAttrs (old: {
       postFixup = (old.postFixup or "") + ''
-        # Fail if Spicetify stops injecting, or injects twice.
         index="$out/${resources}/Apps/xpui/index.html"
         test "$(grep -oF 'src="/xpui-modules.js"' "$index" | wc -l)" -eq 1
         test "$(grep -oF 'Spicetify.Config=' "$index" | wc -l)" -eq 1
@@ -46,8 +43,6 @@ in
     });
   };
 
-  # Until Matugen runs, use Spicetify's native Spotify colors. Never overwrite
-  # a generated palette. Darwin links it after Home Manager copies the app.
   home.activation.spotifyPalette = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     palette=${lib.escapeShellArg spotifyPalette}
     if [ ! -e "$palette" ]; then

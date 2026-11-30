@@ -76,7 +76,6 @@ testLib.runTest {
         processesInfo = false;
         configFile = clientConfig;
       };
-      # Start it explicitly so the first probes exercise a boot without a TUN.
       systemd.services.mihomo.wantedBy = pkgs.lib.mkForce [ ];
       environment.systemPackages = with pkgs; [ nftables iptables python3 util-linux ];
     };
@@ -97,7 +96,6 @@ testLib.runTest {
         enable = true;
         configFile = serverConfig;
       };
-      # The fixture's UDP relay needs route discovery, not TUN capabilities.
       systemd.services.mihomo.serviceConfig.RestrictAddressFamilies =
         pkgs.lib.mkForce "AF_INET AF_INET6 AF_NETLINK";
       systemd.services.tcp-echo = {
@@ -155,8 +153,6 @@ testLib.runTest {
     assert 0 < guard_time <= network_time
     machine.succeed(probe("peer"))
 
-    # The synthetic public addresses exist only on this disposable VM network.
-    # Broker probes also prove a working peer; a network outage cannot pass this.
     for udp in (False, True):
         machine.succeed(probe(udp=udp, prefix="runuser -u mihomo -- "))
     peer.succeed("tcpdump -n -U -i eth1 -w /run/blocked.pcap '(dst host 203.0.113.2 or dst host 2001:db8::2) and (tcp or udp)' >/run/capture.log 2>&1 &")
@@ -169,7 +165,6 @@ testLib.runTest {
     peer.wait_until_fails("pgrep tcpdump")
     assert peer.succeed("tcpdump -n -r /run/blocked.pcap 2>/dev/null").strip() == ""
 
-    # Even a pre-existing physical TCP flow loses egress on policy replacement.
     machine.succeed("nft insert rule inet mihomo_guard output ip daddr 203.0.113.2 tcp dport 8000 accept")
     flow = """
     import pathlib, socket, time
@@ -192,7 +187,6 @@ testLib.runTest {
     machine.wait_until_succeeds("test -e /run/flow-blocked")
     machine.fail("test -e /run/flow-leaked")
 
-    # Forwarding gets the same guard, independently of iptables/Docker accepts.
     machine.succeed("ip netns add container; ip link add host-veth type veth peer name guest-veth; ip link set guest-veth netns container; ip addr add 10.88.0.1/24 dev host-veth; ip link set host-veth up; ip netns exec container ip addr add 10.88.0.2/24 dev guest-veth; ip netns exec container ip link set guest-veth up; ip netns exec container ip link set lo up; ip netns exec container ip route add default via 10.88.0.1; iptables -I FORWARD -j ACCEPT")
     for udp in (False, True):
         machine.fail(probe(udp=udp, prefix="ip netns exec container "))
@@ -202,7 +196,6 @@ testLib.runTest {
     for udp in (False, True):
         machine.wait_until_succeeds(probe("203.0.113.3", udp=udp), timeout=timedelta(seconds=30))
         machine.wait_until_succeeds(probe("203.0.113.3", udp=udp, prefix="ip netns exec container "), timeout=timedelta(seconds=30))
-    # Force this destination onto the physical route even while the TUN is up.
     machine.succeed("ip rule add pref 1 to 203.0.113.2/32 lookup main")
     for udp in (False, True):
         machine.fail(probe(udp=udp))
@@ -213,7 +206,6 @@ testLib.runTest {
     peer.succeed("systemctl start mihomo")
     machine.wait_until_succeeds(probe("203.0.113.3"), timeout=timedelta(seconds=30))
 
-    # A real tunnel stop must leave the independent filter and broker exemption.
     machine.succeed("systemctl stop mihomo; nft list table inet mihomo_guard")
     machine.succeed(probe("peer"))
     for udp in (False, True):
@@ -221,7 +213,6 @@ testLib.runTest {
         machine.fail(probe("203.0.113.3", udp=udp, prefix="ip netns exec container "))
         machine.succeed(probe(udp=udp, prefix="runuser -u mihomo -- "))
 
-    # Reload while packets race it: no intermediate empty table is observable.
     peer.succeed("tcpdump -n -U -i eth1 -w /run/reload.pcap 'src host 198.51.100.1 and dst host 203.0.113.2 and udp port 8001' >/run/capture.log 2>&1 &")
     peer.wait_until_succeeds("test -s /run/reload.pcap")
     flood = """
@@ -244,12 +235,10 @@ testLib.runTest {
     peer.wait_until_fails("pgrep tcpdump")
     assert peer.succeed("tcpdump -n -r /run/reload.pcap 2>/dev/null").strip() == ""
 
-    # Failed nft transactions preserve the old policy too.
     machine.succeed("printf '%s\\n' 'flush table inet mihomo_guard' 'add rule inet mihomo_guard nonexistent counter accept' > /run/bad.nft")
     machine.fail("nft -f /run/bad.nft")
     machine.fail(probe())
 
-    # A failed guard start gates both network management and the trusted broker.
     machine.succeed("systemctl stop NetworkManager mihomo-killswitch; nft list table inet mihomo_guard; mkdir -p /run/systemd/system/mihomo-killswitch.service.d; printf '[Service]\\nExecStart=\\nExecStart=/run/current-system/sw/bin/false\\n' > /run/systemd/system/mihomo-killswitch.service.d/failure.conf; systemctl daemon-reload")
     machine.fail("systemctl start NetworkManager")
     machine.fail("systemctl start mihomo")

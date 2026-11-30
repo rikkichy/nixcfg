@@ -15,9 +15,7 @@ appimageTools.wrapType2 (finalAttrs: {
 
   extraPkgs = pkgs: [ pkgs.icu ];
 
-  # Both clients use the same .NET named pipe by default.
   privateTmp = true;
-  # A caller's working directory may be under the host /etc, which is not mounted.
   chdirToPwd = false;
   profile = ''
     export TMPDIR=/tmp

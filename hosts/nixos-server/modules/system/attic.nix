@@ -2,7 +2,6 @@
 
 {
   services.atticd = {
-    # Enable only after DNS, public TCP 80/443 and /etc/attic/server.env provisioning.
     enable = false;
     environmentFile = "/etc/attic/server.env";
     settings = {
@@ -35,7 +34,6 @@
     virtualHosts."cache.kror.net" = {
       enableACME = true;
       forceSSL = true;
-      # NAR uploads can exceed nginx's default 1 MiB body limit.
       extraConfig = "client_max_body_size 0;";
       locations."/" = {
         proxyPass = "http://127.0.0.1:8080";

@@ -1,11 +1,8 @@
 const labels = ["Mythos 5.5", "Selkie 1.6", "Ivrie 1.6"];
 const restore = "Actual model";
-// session id -> { ctx, label }
 const sessions = new Map();
 const patched = new WeakSet();
 
-// ponytail: OMP has no label hook, so a getter swaps the display name of each larping session's model.
-// Requests use model ids; replace this with a label hook when OMP gains one.
 function patch(model) {
   if (!model || patched.has(model)) return;
   const property = Object.getOwnPropertyDescriptor(model, "name");
@@ -40,7 +37,6 @@ export default function (pi) {
         for (const model of ctx.models.list()) patch(model);
         patch(ctx.model);
       }
-      // An empty status invalidates the cached bar without adding visible text.
       ctx.ui.setStatus("larp", sessions.has(id) ? "" : undefined);
       ctx.ui.notify(label === restore ? "Actual model label restored." : `${label} label enabled; actual model unchanged.`, "info");
     },

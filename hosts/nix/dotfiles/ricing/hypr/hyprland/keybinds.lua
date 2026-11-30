@@ -39,8 +39,6 @@ hl.bind("SUPER + Page_down", hl.dsp.focus({ workspace = "m+1" }), { repeating = 
 hl.bind("CTRL + SUPER + mouse_down", hl.dsp.focus({ workspace = "-10" }))
 hl.bind("CTRL + SUPER + mouse_up", hl.dsp.focus({ workspace = "+10" }))
 
--- Holding Alt over Waydroid shows waydroid-pinch's overlay, which closes itself on release.
--- It needs Waydroid fullscreen (rules.lua).
 hl.bind("Alt_L", function()
     local w = hl.get_active_window()
     local class = w and w.class or ""

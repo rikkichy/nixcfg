@@ -197,7 +197,6 @@ Item {
                 destroy();
             }
             onExited: (code, status) => finish(code, status)
-            // Failed-to-start processes become stopped without emitting exited.
             onRunningChanged: if (!running && !finished) failedStart.start()
             property Timer failureTimer: Timer {
                 id: failedStart

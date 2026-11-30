@@ -36,8 +36,6 @@ test("preserves first user message bytes across /restart when systemPrompt chang
 
   const turn1Assistant = { role: "assistant", content: [{ type: "text", text: "ok" }] };
 
-  // Simulate /restart: fresh extension instance reading the persisted branch,
-  // with a changed systemPrompt (e.g., new extension/rule loaded).
   const afterRestart = createHarness(branch);
   expect(afterRestart.beforeStart(["prompt v2"])).toEqual({ systemPrompt: [] });
   const turn2 = afterRestart.context([
@@ -46,13 +44,10 @@ test("preserves first user message bytes across /restart when systemPrompt chang
     { role: "user", content: "second" },
   ]).messages;
 
-  // Prefix up through turn1Assistant is byte-identical so antigravity-cli restores its checkpoint.
   expect(turn2.slice(0, 2)).toEqual([...turn1, turn1Assistant]);
-  // New instructions ride on the new trailing user message.
   expect(turn2[2].content[0].text).toContain("prompt v2");
   expect(turn2[2].content[1]).toEqual({ type: "text", text: "second" });
 
-  // Subsequent tool-loop call in turn 2 keeps both prefixes stable without duplicate entries.
   const entriesBefore = branch.length;
   const turn2Loop = afterRestart.context([
     { role: "user", content: "first" },

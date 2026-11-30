@@ -64,7 +64,6 @@ private_directory() {
   chmod 700 -- "$path"
 }
 
-# Read passwords from a private file, never argv or a printed shell expansion.
 render_config() {
   jq -nr --rawfile template "$1" --slurpfile data "$2" --arg cert "${3:-}" '
     $data[0] as $d |

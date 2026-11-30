@@ -2,13 +2,11 @@
 
 let
   stateDirectory = "/var/lib/openrgb-off";
-  # Use the package's complete registry: omitted detector keys default to enabled.
   settings = pkgs.runCommand "openrgb-off.json" {
     nativeBuildInputs = [ pkgs.openrgb pkgs.jq ];
   } ''
     export HOME="$TMPDIR" XDG_CONFIG_HOME="$TMPDIR" QT_QPA_PLATFORM=offscreen
     mkdir "$TMPDIR/config"
-    # The Nix build sandbox has neither host hardware nor network access.
     test ! -e /sys/bus/usb/devices
     openrgb --config "$TMPDIR/config" --noautoconnect --list-devices
     jq --argjson enabled '${builtins.toJSON [

@@ -27,7 +27,10 @@ Wallpaper tiles open the same launcher's gallery through `wpp`/`awpp` and
 `desktop wallpaper MODE DIRECTORY` IPC. The gallery has large 16:9 previews,
 filename search and a Settings return button. Metadata-only lists include cached
 thumbnail paths. Four bounded workers generate small JPEG previews for either
-gallery, serving visible rows before prefetch. Qt decodes only visible thumbnails.
+gallery, serving visible rows before prefetch. Qt decodes only visible thumbnails:
+prefetch warms files, not `Image` items, because Qt's LIFO image loader must see
+only visible tiles. The model retains only small URL metadata; decoded images use
+Qt's bounded pixmap cache.
 Source revisions invalidate caches. Helpers revalidate selections before applying.
 Selecting a wallpaper closes the gallery immediately while the helper applies it in
 the background. Applies run one at a time: a reopened gallery shows “Applying wallpaper…”
@@ -48,6 +51,10 @@ or `reboot`; failures remain visible in the launcher and shell log.
 Blue-light changes require both process success and an `ok` response.
 Emoji uses pinned fully-qualified Unicode data and copies through `wl-copy`.
 Generation/revision guards prevent stale process results from changing newer views.
+
+Run the parser and preview-scheduling tests with
+`node hosts/nix/dotfiles/ricing/quickshell/utility-data.test.cjs` and
+`node hosts/nix/dotfiles/ricing/quickshell/launcher-previews.test.cjs`.
 
 ## Nix maintenance entries
 

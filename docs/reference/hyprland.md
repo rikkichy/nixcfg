@@ -38,6 +38,13 @@ The special-workspace opacity rule in `hyprland/rules.lua` dims overlays
 over fullscreen windows. Spotify and Discord (including the Discord web
 app) are exempt so their windows stay opaque over games.
 
+`hyprland/rules.lua` quirks:
+
+- The screen-share picker (`hyprland-share-picker`) floats only after mapping, too late for the generic float rule, and master layouts would then place it at 0,0; its own rule floats, sizes and centers it.
+- Waydroid per-app windows have class `waydroid.<package>`; the full UI is `Waydroid`.
+- Hyprland reverses slide direction on exit, so a `top` slide sends a drawer back down.
+- Close and move events can precede the window's final state, and closing windows are still mapped during the event. Workspace follow-up logic coalesces and rechecks after close/move and focus settle. Move events expose only the destination, so it retains each window's previous workspace ID.
+
 ## Tearing and direct scanout
 
 `hosts/nix/dotfiles/ricing/hypr/hyprland/general.lua` disables

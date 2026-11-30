@@ -45,7 +45,6 @@ in
     preserveAt."/persist" = {
       commonMountOptions = [ "x-gvfs-hide" ];
       directories = [
-        # Attic writes a regular file inside /etc/nix and rejects symlinks.
         { directory = "/etc/nix"; user = "root"; group = "root"; mode = "0755"; inInitrd = true; }
         { directory = "/var/lib/nixos"; user = "root"; group = "root"; mode = "0755"; inInitrd = true; }
         { directory = "/var/lib/userborn"; user = "root"; group = "root"; mode = "0755"; inInitrd = true; }
@@ -57,7 +56,6 @@ in
         { directory = "/var/lib/NetworkManager"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/bluetooth"; user = "root"; group = "root"; mode = "0700"; }
         { directory = "/var/lib/sbctl"; user = "root"; group = "root"; mode = "0700"; }
-        # Systemd owns Mihomo's dynamic-user state and /var/lib/mihomo symlink.
         { directory = "/var/lib/private"; user = "root"; group = "root"; mode = "0700"; }
         { directory = "/var/lib/docker"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/waydroid"; user = "-"; group = "-"; mode = "-"; }
@@ -81,7 +79,6 @@ in
     };
   };
 
-  # Initialize only a missing ID; systemd commits its transient ID to XFS.
   boot.initrd.systemd.tmpfiles.settings.preservation."/sysroot/persist/etc/machine-id".f = {
     user = "root";
     group = "root";
@@ -96,7 +93,6 @@ in
     ];
   };
 
-  # waydroid-nvidia renames vendor images between these trees; separate bind mounts fail with EXDEV.
   systemd.tmpfiles.rules = [
     "d /var/lib/waydroid/waydroid-nvidia 0755 root root -"
     "L+ /var/lib/waydroid-nvidia - - - - /var/lib/waydroid/waydroid-nvidia"
@@ -107,13 +103,11 @@ in
     passwordFilesLocation = "/persist/etc";
     importLegacyState = true;
   };
-  # Preservation creates the directory before the native legacy import runs.
   systemd.services.userborn-import-legacy.unitConfig.ConditionPathExists = lib.mkForce [
     "/var/lib/nixos/uid-map"
     "!/var/lib/userborn/previous-userborn.json"
   ];
 
-  # Failed state mounts must block boot, not expose empty volatile substitutes.
   boot.initrd.systemd.targets.initrd-preservation = {
     requiredBy = [ "initrd.target" ];
     requires = requiredMounts true;

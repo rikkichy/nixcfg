@@ -1,4 +1,3 @@
-# Copy to /etc/hysteria/server.yaml; replace placeholders only outside the repo.
 listen: 0.0.0.0:443
 tls:
   cert: /run/credentials/hysteria.service/server.crt

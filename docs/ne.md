@@ -37,7 +37,11 @@ Home Manager deploys Ghostty from `pkgs.ghostty-bin` and those apps to
 `~/Applications/Home Manager Apps` through its existing `copyApps` activation,
 which resyncs each bundle on every activation. Audacity's onboarding, welcome,
 update and audio.com save/export prompts and splash screen are disabled through
-`CustomUserPreferences` in `preferences.nix`, reapplied on every switch. Neovim comes from the shared
+`CustomUserPreferences` in `preferences.nix`, reapplied on every switch.
+Audacity re-enables its welcome dialog whenever the last-shown version sorts before
+the running one, so the configuration pins the sentinel `9999`. Saving defaults to
+local projects, and deletion leaves a gap, which skips the first-delete prompt.
+Neovim comes from the shared
 `common/modules/neovim.nix`; no GUI editor or file associations are managed.
 [`homebrew.nix`](../hosts/ne/modules/system/homebrew.nix) owns the Brew inventory.
 Ollama uses the Brew formula because nixpkgs sets `OLLAMA_MLX_BACKENDS=""`; the formula
@@ -67,7 +71,8 @@ App data stays in each app's Application Support directory.
 
 The host also owns reduced-motion, Dock, Finder, keyboard, trackpad, appearance,
 Siri, login-window, and per-power-source sleep/energy preferences, plus the
-application firewall in stealth mode. Allow LocalSend when the firewall prompts
+application firewall in stealth mode. nix-darwin has no per-power-source energy
+options, so an activation script applies them with `pmset`. Allow LocalSend when the firewall prompts
 for incoming connections. Some macOS preferences require logging out or
 restarting before taking effect. Individual apps may still animate.
 System keyboard shortcuts (`com.apple.symbolichotkeys`) stay user-owned:
@@ -166,6 +171,8 @@ that path in `/etc/shells`, select it with `chsh -s /run/current-system/sw/bin/f
 macOS may request authentication for this account change.
 
 Rustup is Nix-managed, but Rust toolchains remain mutable and project-owned.
+Rustup has low package priority so the pinned rust-analyzer stays ahead of rustup's proxy.
+Keep `system.stateVersion` at its initial value when upgrading nix-darwin.
 After Homebrew initialization, Fish places the Home Manager profile's `bin`
 directory ahead of Homebrew in PATH. Nix CLI tools take precedence over Brew duplicates.
 
@@ -191,7 +198,10 @@ BetterGlobeKey starts through Homebrew at login. Its native Globe action is
 disabled so the service alone switches input sources. Home Manager owns
 `~/.betterglobekey.yaml`: change `hosts/ne/dotfiles/betterglobekey.yaml` for keyboard
 collections and behavior. On a fresh Mac, grant Accessibility permission when
-prompted, then run `betterglobekey doctor`.
+prompted, then run `betterglobekey doctor`. Its log path is absolute because
+BetterGlobeKey does not expand `~` there. With a single collection, double-press
+disabled and no HUD, every Globe press is an instant toggle without an overlay.
+The macOS input-language indicator is disabled because BetterGlobeKey owns input switching.
 
 `preferences.nix` owns the enabled input sources: the US and Russian layouts
 that BetterGlobeKey's collection switches between, plus the emoji palette and
@@ -256,7 +266,9 @@ Launch `~/Applications/Home Manager Apps/Spotify.app`. The
 [shared Spotify configuration](shared.md#spotify-and-wallpaper-colors) owns
 build-time injection and the color-only theme. `hosts/ne/modules/home/spotify.nix`
 owns macOS deployment. Close Spotify before activation. The post-copy activation
-links only its generated color stylesheet. The native executable is not wrapped.
+links only its generated color stylesheet, after `copyApps`, because `copyApps`
+dereferences external symlinks. Spotify still loads its ordinary relative
+`colors.css` URL. The native executable is not wrapped.
 
 Activation protects the empty `~/Library/Application Support/Spotify/PersistentCache/Update`
 directory with macOS's user-immutable flag, preventing Spotify from replacing the
@@ -319,7 +331,8 @@ filen --skip-update whoami
 ```
 
 Enter the email, password and 2FA code, and answer **y** to **Keep me logged in?**.
-The key goes to the login Keychain. launchd starts the agent once
+The key goes to the login Keychain, which the GUI login session unlocks, so the
+sync runs as a user launchd agent. launchd starts the agent once
 `~/Library/Application Support/filen-cli/.filen-cli-keep-me-logged-in` exists
 and restarts it 30 s after an exit. Check it with
 `launchctl print gui/$(id -u)/org.nix-community.home.filen-sync` and

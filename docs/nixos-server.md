@@ -346,6 +346,9 @@ another rebuild. Declining an initial activation leaves a command to run later.
 Rerun the helper afterward to finish cache setup. Enabling the server accepts ACME
 terms. Set `security.acme.defaults.email` separately if a contact is wanted.
 Inspect failures with `journalctl -u atticd -u nginx`.
+Server validation treats any TLS-verified HTTP response from the cache root URL
+as routing proof; the root URL itself need not exist.
+Nginx removes its default 1 MiB request-body limit because NAR uploads exceed it.
 
 Existing JWT credentials and cache signing identity are preserved. A changed
 saved public key, unsafe permissions/path, private cache, or incompatible
@@ -394,6 +397,8 @@ must be enabled before client setup; existing daemon settings change only after 
 `extra-substituters` and `extra-trusted-public-keys`: no JWT or private key.
 Official caches and signature checking stay enabled. No trusted user is added.
 Client setup does not change server or Darwin trust.
+After activation, the helper refuses to restart the daemon when the activated
+`/etc/nix/nix.conf` lacks the Attic include, so an older generation cannot report success.
 
 For the first activation, the helper builds with the verified cache URL/key as
 root-only Nix invocation options, then activates that exact snapshot through
@@ -419,6 +424,8 @@ require the server account's password fallback.
 `.github/workflows/package-cache.yml` publishes on relevant pushes to `main`
 and manual dispatch. It builds each selected target separately (two concurrent
 runners), keeps GC roots until upload, and uploads its runtime closure with Attic.
+Actions are pinned by commit SHA: `actions/checkout` v7.0.1 and
+`cachix/install-nix-action` v31. Update the SHA and this note together.
 CI uses the independently provisioned `ATTIC_PUBLIC_KEY`, never a newly discovered
 remote key or disabled signatures. The preflight checks that the upload secret
 exists. Build steps receive no token. The upload step reads it from a private
@@ -462,9 +469,11 @@ Templates follow the official [server configuration](https://v2.hysteria.network
 and [ACL](https://v2.hysteria.network/docs/advanced/ACL/) documentation:
 
 - Server: `hosts/nixos-server/dotfiles/hysteria/server.example.yaml`, installed
-  as `/etc/hysteria/server.example.yaml`.
+  as `/etc/hysteria/server.example.yaml`. The private copy is
+  `/etc/hysteria/server.yaml`; replace placeholders only outside the repo.
 - Client: `common/dotfiles/hysteria/client.example.yaml`, installed on `ne` and
   `nix` as `~/.config/hysteria/client.example.yaml`, alongside the `hysteria` CLI.
+  Copy it to `~/.config/hysteria/client.yaml` and edit only that private copy.
 
 Guided provisioning uses `hysteria-setup.nix` and `scripts/hysteria-setup.sh`.
 On **nixos-server**, through its console or an existing trusted connection:
@@ -479,7 +488,8 @@ The command detects public IPv4 through `https://ifconfig.me/ip` with a
 10-second curl timeout. Press Enter to accept it or enter a different IP/domain.
 VPN/proxy egress may differ from the reachable inbound address. Failed detection
 falls back to manual entry. The command asks before generating independent
-passwords and a one-year ECDSA certificate. It populates the private
+passwords and a one-year ECDSA certificate. It renders passwords from a private
+file, never command arguments or printed shell expansions, into the private
 server configuration and enables the checkout's Hysteria module. It asks
 separately before `nixos-rebuild switch`. Declining leaves activation pending.
 It refuses existing credentials instead of overwriting or rotating them.
