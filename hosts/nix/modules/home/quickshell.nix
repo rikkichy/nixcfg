@@ -1,6 +1,20 @@
 { config, pkgs, lib, nixcfgPath, ... }:
 
 let
+  quickshellRoot = ../../dotfiles/ricing/quickshell;
+  quickshellSource = lib.fileset.toSource {
+    root = quickshellRoot;
+    fileset = lib.fileset.fileFilter (
+      file:
+      file.hasExt "qml"
+      || file.hasExt "js"
+      || file.hasExt "svg"
+      || file.name == "qmldir"
+      || file.name == "NOTICE"
+      || lib.hasPrefix "LICENSE." file.name
+    ) quickshellRoot;
+  };
+
   desktopApps = pkgs.writeShellApplication {
     name = "expressive-apps";
     runtimeInputs = [
@@ -21,7 +35,7 @@ in
       Description = "Material 3 Expressive desktop shell";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
-      X-Restart-Triggers = [ "${../../dotfiles/ricing/quickshell}" ];
+      X-Restart-Triggers = [ "${quickshellSource}" ];
     };
     Service = {
       ExecStart = "${pkgs.quickshell}/bin/quickshell --no-duplicate --config expressive";
@@ -46,7 +60,7 @@ in
       Name=Blueman
       Hidden=true
     '';
-    "quickshell/expressive".source = ../../dotfiles/ricing/quickshell;
+    "quickshell/expressive".source = quickshellSource;
     "hypr".source = config.lib.file.mkOutOfStoreSymlink "${nixcfgPath}/hosts/nix/dotfiles/ricing/hypr";
   };
 }

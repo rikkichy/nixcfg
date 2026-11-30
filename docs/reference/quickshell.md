@@ -6,7 +6,12 @@ Source ownership paths below are repository-relative.
 
 ## Ownership and API boundaries
 
-`hosts/nix/modules/home/quickshell.nix` owns the user service, QML deployment and live Hyprland symlink. `hosts/nix/dotfiles/ricing/quickshell/` owns the Material 3 Expressive UI. The service includes the QML store path in `Unit.X-Restart-Triggers`, so source changes change the unit and Home Manager restarts it. Both service and CLI select `expressive`.
+`hosts/nix/modules/home/quickshell.nix` owns the user service, QML deployment and
+live Hyprland symlink. `hosts/nix/dotfiles/ricing/quickshell/` owns the Material 3
+Expressive UI. Home Manager deploys the runtime files and bundled licenses and
+uses the same store path in `Unit.X-Restart-Triggers`. Editing tests or contributor
+guidance does not change that path. The GIO helper is packaged separately on the
+service's PATH. Both service and CLI select `expressive`.
 
 Quickshell is a toolkit, not a preconfigured desktop. `ShellRoot` owns singleton services and IPC. `Variants` creates a `PanelWindow` per screen. Use native `Quickshell.Hyprland`, `Services.Pipewire`, `Services.Mpris`, `Services.SystemTray`, `Services.Notifications`, `Networking` and `Bluetooth` models. Read the pinned package's `.qmltypes` or matching upstream tag rather than relying on older API examples.
 

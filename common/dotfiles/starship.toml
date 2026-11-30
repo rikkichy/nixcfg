@@ -247,9 +247,6 @@ version_format = "${raw}"
 
 [aws]
 disabled = true
-format = " [aws](italic) [$symbol $profile $region]($style)"
-style = "bold blue"
-symbol = "▲ "
 
 [buf]
 symbol = "■ "

@@ -21,7 +21,6 @@ let
       btop = template ../../../../common/dotfiles/matugen/templates/btop.theme "${cfg}/btop/themes/wallpaper.theme" // {
         post_hook = "${pkgs.psmisc}/bin/killall -USR2 btop 2>/dev/null || true";
       };
-      nvtop = template ../../dotfiles/ricing/matugen/templates/nvtop.colors "${cfg}/nvtop/nvtop.colors";
       qt = template ../../dotfiles/ricing/matugen/templates/qt.colors "${cfg}/qtengine/scheme.colors";
       spotify = spotifyPaletteTemplate;
       lazyvim = lazyvimPaletteTemplate;

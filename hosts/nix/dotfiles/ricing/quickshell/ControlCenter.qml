@@ -120,7 +120,6 @@ Item {
             Layout.fillWidth: true
             spacing: 12
             ExpressiveComboBox {
-                id: devicePicker
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 enabled: volumeControl.devices.length > 1
@@ -211,7 +210,6 @@ Item {
             }
         }
         ExpressiveSlider {
-            id: slider
             Layout.fillWidth: true
             Layout.minimumHeight: 56
             enabled: !!volumeControl.audio
