@@ -1,97 +1,97 @@
 # Darwin Host
 
-`ne` is `aarch64-darwin`, primary user `rii`, home `/Users/rii`, checkout
-`/etc/nixos`. Read the applicable operator section in [the macOS guide](../../docs/ne.md)
-before consequential action. Paths below are repository-relative.
+`ne` = `aarch64-darwin`, primary user `rii`, home `/Users/rii`, checkout
+`/etc/nixos`. Read applicable operator section in [the macOS guide](../../docs/ne.md)
+before consequential action. Paths below repository-relative.
 
-For separately approved activation on the configured Mac, use
+Separately approved activation on configured Mac:
 `nh darwin switch --hostname ne`.
-This uses the shared `NH_FLAKE=/etc/nixos` default.
-Keep `--hostname ne` when the local hostname does not match the flake attribute.
-An explicit checkout is `nh darwin switch path:/etc/nixos --hostname ne`.
-Before `nh` exists, complete the guide's prerequisite backups and obtain approval.
-Then bootstrap as the normal user with
+Uses shared `NH_FLAKE=/etc/nixos` default.
+Keep `--hostname ne` when local hostname ≠ flake attribute.
+Explicit checkout: `nh darwin switch path:/etc/nixos --hostname ne`.
+Before `nh` exists, complete guide's prerequisite backups + obtain approval.
+Then bootstrap as normal user with
 `nix run --inputs-from path:. nixpkgs#nh -- darwin switch path:. --hostname ne`.
 
 ## Ownership
 
 | Source | Owns |
-| --- | --- |
+|---|---|
 | `hosts/ne/default.nix` | identity, user, Fish login shell, Touch ID sudo, system imports, state version |
-| `hosts/ne/home.nix` | Home Manager imports, Darwin CLI packages and Nix-packaged GUI apps |
-| `hosts/ne/modules/system/nix.nix` | upstream Nix and content-addressed derivations |
-| `common/modules/nh.nix` | system-wide nh, NH_FLAKE and flakes, shared with both Linux hosts |
-| `hosts/ne/modules/system/homebrew.nix` | Brew formulae, casks, taps, App Store apps and BetterGlobeKey/Ollama services |
-| `hosts/ne/modules/system/preferences.nix` | native preferences, application firewall and per-power-source pmset activation |
-| `hosts/ne/modules/home/shell.nix` | Homebrew and Bun PATH integration |
-| `hosts/ne/modules/home/ghostty.nix` | Ghostty package (`pkgs.ghostty-bin`) and settings |
-| `hosts/ne/modules/home/matugen.nix` | Matugen configuration and wallpaper-theme |
+| `hosts/ne/home.nix` | Home Manager imports, Darwin CLI packages + Nix-packaged GUI apps |
+| `hosts/ne/modules/system/nix.nix` | upstream Nix + content-addressed derivations |
+| `common/modules/nh.nix` | system-wide nh, NH_FLAKE + flakes, shared with both Linux hosts |
+| `hosts/ne/modules/system/homebrew.nix` | Brew formulae, casks, taps, App Store apps + BetterGlobeKey/Ollama services |
+| `hosts/ne/modules/system/preferences.nix` | native preferences, application firewall + per-power-source pmset activation |
+| `hosts/ne/modules/home/shell.nix` | Homebrew + Bun PATH integration |
+| `hosts/ne/modules/home/ghostty.nix` | Ghostty package (`pkgs.ghostty-bin`) + settings |
+| `hosts/ne/modules/home/matugen.nix` | Matugen config + wallpaper-theme |
 | `hosts/ne/modules/home/marta.nix` | official Marta launcher wrapper |
-| `hosts/ne/modules/home/keyboard.nix` | BetterGlobeKey configuration deployment |
-| `hosts/ne/modules/home/discord.nix` | Vanilla Nix-packaged Discord and native module staging for Finder |
-| `hosts/ne/modules/home/spotify.nix` | post-copy Spotify palette link and non-destructive native updater guard |
+| `hosts/ne/modules/home/keyboard.nix` | BetterGlobeKey config deployment |
+| `hosts/ne/modules/home/discord.nix` | Vanilla Nix-packaged Discord + native module staging for Finder |
+| `hosts/ne/modules/home/spotify.nix` | post-copy Spotify palette link + non-destructive native updater guard |
 | `hosts/ne/modules/home/tg-ws-proxy.nix` | loopback Telegram proxy launchd agent with fixed public secret |
-| `hosts/ne/modules/home/filen.nix` | `filen-cli` and the two-way Filen sync launchd agent |
-| `hosts/ne/dotfiles/` | Marta template and keyboard configuration |
+| `hosts/ne/modules/home/filen.nix` | `filen-cli` + two-way Filen sync launchd agent |
+| `hosts/ne/dotfiles/` | Marta template + keyboard config |
 
-`flake.nix` imports nix-darwin and Home Manager's Darwin module together, with
-`useGlobalPkgs`, `useUserPackages`, and `.before-nix-darwin` backup suffix.
-Do not import the Linux overlay, systemd modules, PAM policy or host secrets.
-Keep state versions fixed unless deliberately performing a compatibility migration.
+`flake.nix` imports nix-darwin + Home Manager's Darwin module together, with
+`useGlobalPkgs`, `useUserPackages`, `.before-nix-darwin` backup suffix.
+Never import Linux overlay, systemd modules, PAM policy or host secrets.
+Keep state versions fixed unless deliberately performing compatibility migration.
 
 ## Package and shell boundaries
 
 - Homebrew must already exist at `/opt/homebrew`. Activation installs declared
   inventory but neither updates/upgrades nor removes it (`cleanup = "none"`).
-  Removing a declaration is not an uninstall. After approved activation and
-  runtime checks, verify Brew dependents and the deployed login shell before
-  separately approved, targeted duplicate removal. Never run blanket Brew cleanup.
+  Removing declaration ≠ uninstall. After approved activation + runtime checks, verify
+  Brew dependents + deployed login shell before separately approved, targeted
+  duplicate removal. Never run blanket Brew cleanup.
 - Home Manager deploys Ghostty, Prism, Chrome, Obsidian, LocalSend,
-  qBittorrent and Audacity through existing `copyApps`. Prefer nixpkgs; use Brew only when
-  nixpkgs lacks a working aarch64-darwin build or signing matters.
-- Neovim comes from the shared module; no macOS GUI editor or file associations
-  are managed. Existing Zed file associations are preserved unless the user changes them.
-- See [homebrew.nix](modules/system/homebrew.nix) for the Brew and App Store inventory.
-  Ollama is the Brew formula because nixpkgs builds it without the MLX runner.
+  qBittorrent, Audacity via existing `copyApps`. Prefer nixpkgs; use Brew only when
+  nixpkgs lacks working aarch64-darwin build or signing matters.
+- Neovim from shared module; no macOS GUI editor or file associations
+  managed. Existing Zed file associations preserved unless user changes them.
+- See [homebrew.nix](modules/system/homebrew.nix) for Brew + App Store inventory.
+  Ollama = Brew formula because nixpkgs builds it without MLX runner.
 - Read [shared guidance](../../common/AGENTS.md) for portable CLI packages, fonts,
-  Zed, and project/toolchain boundaries. Do not duplicate them in Brew or expose
+  Zed, project/toolchain boundaries. Never duplicate them in Brew or expose
   editor-scoped runtimes as global project toolchains.
-  Rustup is Nix-managed, with mutable, project-owned toolchains. Keep
-  `/opt/homebrew/opt/rustup/bin` out of host shell configuration.
-  For project setup, read [project environments](../../docs/ne.md#project-environments) and the project's guide.
+  Rustup Nix-managed, with mutable, project-owned toolchains. Keep
+  `/opt/homebrew/opt/rustup/bin` out of host shell config.
+  For project setup, read [project environments](../../docs/ne.md#project-environments) + project's guide.
 - Home Manager does not migrate existing account login shells.
   Before approved migration, read [shell migration](../../docs/ne.md#updates-and-shell-migration) and [bootstrap](../../docs/ne.md#bootstrap).
-  Verify that Nix Fish is registered and runnable. Preserve unmanaged startup files and existing backups.
+  Verify Nix Fish registered + runnable. Preserve unmanaged startup files + existing backups.
 
 ## Preferences, keyboard and file handling
 
-- Preferences belong to `preferences.nix`, not a second login script. The power
+- Preferences belong to `preferences.nix`, not second login script. Power
   activation uses `pmset -b` and `-c` separately. Preserve battery/charger policy.
-  Some defaults require logout or app restart. Evaluation is not live proof.
-- BetterGlobeKey is a Brew-managed service. Native Globe action is disabled so
-  only that service switches input sources. Its config comes from
-  `hosts/ne/dotfiles/betterglobekey.yaml`. Accessibility permission is user-owned.
+  Some defaults need logout or app restart. Evaluation ≠ live proof.
+- BetterGlobeKey = Brew-managed service. Native Globe action disabled so
+  only that service switches input sources. Config from
+  `hosts/ne/dotfiles/betterglobekey.yaml`. Accessibility permission user-owned.
   `betterglobekey doctor` checks setup without granting permission automatically.
 - Marta's `NSFileViewer` preference affects cooperating reveal actions, not all
-  folder opening. Do not assign `public.item` or folder types to simulate a global
-  Finder replacement. The `marta` wrapper forwards argv to the official launcher.
-  Retain two-directory and `--existing-tab` support.
-- The Marta first-launch preference skips onboarding, not Patreon reminders.
-  Do not manipulate launch counters or replace application-owned preferences.
-  Removing a declared default does not clear its stored value: the guide gives
-  the explicit `NSFileViewer` removal procedure.
-- Do not reintroduce Zed-specific file associations. Native associations remain user-owned; do not substitute `duti`. Folder/media/archive/PDF/Adobe defaults stay untouched.
+  folder opening. Never assign `public.item` or folder types to simulate global
+  Finder replacement. `marta` wrapper forwards argv to official launcher.
+  Retain two-directory + `--existing-tab` support.
+- Marta first-launch preference skips onboarding, not Patreon reminders.
+  Never manipulate launch counters or replace application-owned preferences.
+  Removing declared default does not clear stored value: guide gives
+  explicit `NSFileViewer` removal procedure.
+- Never reintroduce Zed-specific file associations. Native associations stay user-owned; no `duti` substitute. Folder/media/archive/PDF/Adobe defaults untouched.
 
 ## Ghostty and wallpaper themes
 
-`wallpaper-theme [dark|light]` reads the first desktop's wallpaper through
-System Events, rejects a missing image and runs Matugen with `scheme-content`.
-Dark is the default. There is no wallpaper watcher or Linux wallpaper service.
-The shared terminal template is converted to Ghostty syntax in `matugen.nix`,
-including palette slots 16–18. Read [shared template guidance](../../common/dotfiles/matugen/AGENTS.md)
-when changing palette math/templates; do not import the Linux runtime pipeline.
+`wallpaper-theme [dark|light]` reads first desktop's wallpaper via
+System Events, rejects missing image, runs Matugen with `scheme-content`.
+Dark default. No wallpaper watcher or Linux wallpaper service.
+Shared terminal template converted to Ghostty syntax in `matugen.nix`,
+incl. palette slots 16–18. Read [shared template guidance](../../common/dotfiles/matugen/AGENTS.md)
+when changing palette math/templates; never import Linux runtime pipeline.
 
-Generated destinations must remain writable:
+Generated destinations must stay writable:
 
 - `~/.config/ghostty/themes/Matugen`
 - `~/.config/btop/themes/wallpaper.theme`
@@ -99,13 +99,13 @@ Generated destinations must remain writable:
 - `~/.config/spicetify/colors.css`
 
 Edit templates, not mutable outputs. Read [Ghostty and wallpaper themes](../../docs/ne.md#ghostty-and-wallpaper-themes)
-and [Marta](../../docs/ne.md#marta) for reload/restart and initial selection procedures.
-Use the exact family `DepartureMono Nerd Font`. Font visibility may require an app restart.
++ [Marta](../../docs/ne.md#marta) for reload/restart + initial selection procedures.
+Use exact family `DepartureMono Nerd Font`. Font visibility may need app restart.
 Keep Spotify's resource link after `copyApps`. See [update-cache recovery](../../docs/ne.md#spotify-and-spicetify)
-before changing the user-immutable updater directory.
+before changing user-immutable updater directory.
 
 ## Live-session boundaries
 
-Never overwrite live preferences to preview a template. Use separate palette destinations.
-Switching, Homebrew cleanup, account shell changes, service restarts and power
-actions require separate approval.
+Never overwrite live preferences to preview template. Use separate palette destinations.
+Switching, Homebrew cleanup, account shell changes, service restarts + power
+actions need separate approval.
