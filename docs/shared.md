@@ -80,6 +80,21 @@ The denial directs the agent to ask the operator to make any needed change.
 This check applies to literal OMP Bash commands. It does not inspect other
 tools, separate scripts, controller requests, or dynamically constructed commands.
 
+The [OMP overload guard](../common/dotfiles/omp/overload-guard.js) allows one
+agent-run Bash or eval workload per session, including managed background Bash
+jobs. The shared launcher keeps eval in the foreground so that it can run a
+nested shell call without untracking the eval cell. Read tools remain available.
+The guard checks memory before launch and samples host pressure twice per second
+while work is active. It cancels the session's work on elevated macOS memory
+pressure, low Linux available memory, or sustained CPU saturation.
+
+This is a watchdog, not a resource quota. It does not supervise detached
+services or other sessions, measure GPU utilization, or stop spikes between
+samples. Use small inputs and explicit thread limits for heavy trials.
+Home Manager installs the guard on all three hosts. Start a new OMP session
+after activation. To try the source before activation, launch
+`omp --config /etc/nixos/.omp/config.yml -e /etc/nixos/common/dotfiles/omp/overload-guard.js`.
+
 `common/modules/language-servers.nix` owns the server commands, arguments and
 settings shared by Neovim and OMP. Both clients reference the same Nix-store
 executables without adding language runtimes to the global PATH.
