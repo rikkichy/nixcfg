@@ -191,12 +191,13 @@ The module also installs
 [`nixcfg-execution.js`](../common/dotfiles/omp/nixcfg-execution.js) under
 `~/.omp/agent/extensions/`. Its native `before_agent_start` handler adds
 launch-time execution context before the first model request, including in
-subagents. It uses inherited SSH environment and conventional container
-environment/file indicators, preserves combined SSH/container signals and
-does not expose peer addresses or environment values. Absence of indicators
-does not prove a bare-metal local session. Detection relies only on these
-markers, so an unmarked container reports as local; add native runtime probes
-if unmarked containers matter. No wrapper or model tool call is
+subagents. It includes the local OS-reported CPU model, logical core count and
+total RAM, not current load or resource limits. It uses inherited SSH
+environment and conventional container indicators, preserves combined
+SSH/container signals and does not expose peer addresses or environment values.
+Absence of indicators does not prove a bare-metal local session. Detection relies
+only on these markers, so an unmarked container reports as local; add native
+runtime probes if unmarked containers matter. No wrapper or model tool call is
 needed. `--no-extensions` skips this dynamic field unless explicitly loaded.
 Existing user context and rules remain independent. Conflicting unmanaged files
 use the host's normal Home Manager backup policy rather than being force-overwritten.

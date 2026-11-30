@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { cpus, totalmem } from "node:os";
 
 export function executionContext(
   env = process.env,
@@ -11,9 +12,12 @@ export function executionContext(
 }
 
 export default function (pi) {
+  const cores = cpus();
   const context = `# Execution context
 
 - Execution context: ${executionContext()}
+- CPU: ${cores[0]?.model.trim() || "unknown model"} (${cores.length || "unknown"} logical cores)
+- Memory: ${(totalmem() / 2 ** 30).toFixed(1)} GiB total RAM
 
 This classification uses launch-time environment and container-file indicators,
 not connection/authentication proof or a remote tool target. A configured desktop
