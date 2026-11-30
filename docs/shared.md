@@ -88,6 +88,8 @@ CPU, memory, and GPU load and the largest processes. The Home Manager-managed
 `~/.omp/agent/AGENTS.md` requires the agent to call it before heavy work in every
 project. The tool description tells the agent how to leave headroom. The tool provides
 information only. It does not limit a task that grows after the check.
+On macOS, the CPU breakdown uses the core-tier names and physical core counts
+reported by the OS. If the breakdown is unavailable, the tool shows only the total.
 GPU load uses `ioreg` on macOS and `nvidia-smi` on Linux.
 
 `common/modules/language-servers.nix` owns the server commands, arguments and

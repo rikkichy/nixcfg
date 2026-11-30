@@ -9,14 +9,31 @@ const output = (file, args) => run(file, args, { timeout: 3000 }).then(({ stdout
 const gib = (bytes) => `${(bytes / 2 ** 30).toFixed(1)} GiB`;
 const mac = process.platform === "darwin";
 
+async function macCoreTiers() {
+  const levelCount = Number((await output("/usr/sbin/sysctl", ["-n", "hw.nperflevels"])).trim());
+  if (!Number.isSafeInteger(levelCount) || levelCount < 2) return [];
+
+  const levels = Array.from({ length: levelCount }, (_, index) => `hw.perflevel${index}`);
+  const keys = levels.flatMap((level) => [`${level}.name`, `${level}.physicalcpu`]);
+  const values = (await output("/usr/sbin/sysctl", ["-n", ...keys])).trim().split("\n");
+  if (values.length !== keys.length) return [];
+
+  const tiers = levels.map((_, index) => {
+    const name = values[2 * index].trim();
+    const count = values[2 * index + 1].trim();
+    return name && /^\d+$/.test(count) ? `${count} ${name}` : "";
+  });
+  return tiers.every(Boolean) ? tiers : [];
+}
+
 async function cpu() {
   const sample = () => cpus().reduce((s, { times: t }) => ({ idle: s.idle + t.idle, total: s.total + t.user + t.nice + t.sys + t.idle + t.irq }), { idle: 0, total: 0 });
   const before = sample();
   await Bun.sleep(500);
   const after = sample();
   const busy = 100 * (1 - (after.idle - before.idle) / (after.total - before.total));
-  const split = mac ? (await output("/usr/sbin/sysctl", ["-n", "hw.perflevel0.physicalcpu", "hw.perflevel1.physicalcpu"])).trim().split("\n") : [];
-  const cores = split.length === 2 ? `${cpus().length} cores (${split[0]} performance, ${split[1]} efficiency)` : `${cpus().length} cores`;
+  const tiers = mac ? await macCoreTiers() : [];
+  const cores = `${cpus().length} cores${tiers.length ? ` (${tiers.join(", ")})` : ""}`;
   return `CPU: ${cores}, ${busy.toFixed(0)}% busy, load average ${loadavg().map((n) => n.toFixed(1)).join(" ")}`;
 }
 
