@@ -94,6 +94,29 @@ in
     CustomSystemPreferences."com.apple.SoftwareUpdate".CriticalUpdateInstall = true;
   };
 
+  environment.etc."nixcfg-chrome-default.mobileconfig".text =
+    lib.generators.toPlist { escape = true; } {
+      PayloadType = "Configuration";
+      PayloadIdentifier = "io.github.rikkichy.nixcfg.chrome-default";
+      PayloadUUID = "8175EC6B-D720-4C72-990F-9D61F262EB0E";
+      PayloadVersion = 1;
+      PayloadDisplayName = "Chrome Default Browser (nixcfg)";
+      PayloadScope = "System";
+      PayloadRemovalDisallowed = false;
+      PayloadContent = [
+        {
+          PayloadType = "com.apple.ManagedClient.preferences";
+          PayloadIdentifier = "io.github.rikkichy.nixcfg.chrome-default.preferences";
+          PayloadUUID = "B587DD45-0BF5-4F58-A994-A1E7DF9A89BC";
+          PayloadVersion = 1;
+          PayloadDisplayName = "Google Chrome default browser policy";
+          PayloadContent."com.google.Chrome".Forced = [
+            { mcx_preference_settings.DefaultBrowserSettingEnabled = true; }
+          ];
+        }
+      ];
+    };
+
   environment.etc."nixcfg-apple-intelligence-off.mobileconfig".text =
     let
       identifier = "io.github.rikkichy.nixcfg.apple-intelligence-off";

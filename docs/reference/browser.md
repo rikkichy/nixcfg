@@ -17,9 +17,13 @@ Spotify uses the native `common/modules/spotify.nix` package. See [shared Spotif
 
 `programs.chromium` in `hosts/nix/modules/system/applications.nix` installs no
 browser. It writes the desktop's policy JSON under both `/etc/chromium/policies/managed/`
-and `/etc/opt/chrome/policies/managed/`; Chrome reads the latter. Mac Chrome has no managed
-policy; `hosts/ne/modules/system/preferences.nix` writes `com.google.Chrome` user defaults,
-which Chrome applies as recommended policy (an explicit user setting wins).
+and `/etc/opt/chrome/policies/managed/`; Chrome reads the latter.
+[`preferences.nix`](../../hosts/ne/modules/system/preferences.nix) writes `com.google.Chrome`
+user defaults on the Mac, which Chrome applies as recommended policy (an explicit user
+setting wins). Its separate [local profile](../ne.md#ownership) makes
+[`DefaultBrowserSettingEnabled`](https://chromeenterprise.google/policies/#DefaultBrowserSettingEnabled)
+mandatory so Chrome requests the HTTP and HTTPS defaults at launch. macOS can still
+require user consent; neither the profile nor a Nix switch locks Launch Services.
 `chrome://policy` shows the loaded policies and their source.
 
 Translation and the browser password manager are disabled by policy, and Google is

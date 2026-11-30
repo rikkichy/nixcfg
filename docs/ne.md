@@ -52,9 +52,19 @@ Steam and Yubico Authenticator are casks because nixpkgs has no aarch64-darwin b
 Homebrew Bundle adopts an existing `/Applications` copy only when its version
 matches the cask; otherwise activation fails. Move that copy aside and switch again.
 Chromium has neither a Darwin package nor an enabled cask, so Chrome fills that role;
-the desktop's managed Chrome policies are Linux-only and do not apply. Mac Chrome gets
-recommended [policy](reference/browser.md) from `preferences.nix`. Both share
+the desktop's managed Chrome policies are Linux-only and do not apply. See the
+[Mac Chrome policies](reference/browser.md). Both hosts share
 the [profile seed](reference/browser.md#profile-seed).
+To apply the Chrome default-browser policy after an approved switch, run
+`open /etc/nixcfg-chrome-default.mobileconfig` and
+[install **Chrome Default Browser (nixcfg)**](https://support.apple.com/guide/mac-help/mh35561/mac)
+in **System Settings → General → Device Management**. Reopen the Home Manager
+copy of Chrome, approve the macOS default-browser prompt if shown, and check
+`chrome://policy` and **Desktop & Dock → Default web browser**. If no prompt
+appears and Chrome is not the default, select it there. To stop applying the
+policy, remove the profile in **Device Management** before choosing another
+default; rolling back Nix alone does not remove an installed profile.
+
 Bitwarden is the signed App Store build (`masApps`) for Touch ID and browser
 biometric unlock; activation needs an App Store sign-in to install it.
 Homebrew activation neither upgrades nor removes packages (`cleanup = "none"`).
