@@ -16,7 +16,7 @@ let
       ;
   };
   ompRun = ''${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"'';
-  # Kernel limits for everything OMP starts; keep the values in step with common/dotfiles/omp/overload-guard.js.
+  # Linux: everything OMP runs is its child process and inherits these limits.
   omp = pkgs.writeShellScriptBin "omp" (
     if pkgs.stdenv.hostPlatform.isLinux then
       ''
@@ -235,7 +235,9 @@ in
   home.file.".omp/agent/extensions/larp.js".source = ../dotfiles/omp/larp.js;
   home.file.".omp/agent/extensions/public-ip.js".source = ../dotfiles/omp/public-ip.js;
   home.file.".omp/agent/extensions/antigravity-context.js".source = ../dotfiles/omp/antigravity-context.js;
-  home.file.".omp/agent/extensions/overload-guard.js".source = ../dotfiles/omp/overload-guard.js;
+  home.file.".omp/agent/extensions/memory-watchdog.js" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    source = ../dotfiles/omp/memory-watchdog.js;
+  };
 
   home.file.".omp/agent/lsp.json".text = builtins.toJSON {
     servers =

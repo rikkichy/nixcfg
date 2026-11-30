@@ -80,28 +80,20 @@ The denial directs the agent to ask the operator to make any needed change.
 This check applies to literal OMP Bash commands. It does not inspect other
 tools, separate scripts, controller requests, or dynamically constructed commands.
 
-The [OMP resource limiter](../common/dotfiles/omp/overload-guard.js) applies to
-every process that OMP starts, from any tool, subagent, or language server.
-The limits are 50% of physical memory, half of the CPU capacity, and a fixed process count.
+OMP runs everything as child processes: Bash commands, eval cells, subagents
+and language servers. The limits therefore apply to OMP's whole process tree.
 
-On Linux, the `omp` launcher starts OMP in a transient systemd user scope.
-The kernel enforces `MemoryMax`, `CPUQuota`, and `TasksMax`, and the scope has no swap.
-When memory runs out, the kernel OOM-kills the largest process in the scope. The scope continues.
-If OMP runs outside a memory-limited scope, the extension blocks all tool calls.
+- Linux: the `omp` launcher starts OMP in a systemd user scope. The kernel caps
+  the tree at 50% of RAM with no swap, half of the CPU capacity, and 4096 tasks.
+  On overflow, the kernel kills the largest process in the scope. OMP keeps running.
+- macOS has no unprivileged CPU or memory cap, and OMP's native shell does not
+  pass a launcher's `taskpolicy` to its children. Every 250 ms, the
+  [watchdog](../common/dotfiles/omp/memory-watchdog.js) moves OMP's child processes
+  to the background policy (efficiency cores, low disk priority). If macOS
+  reports memory pressure, it kills OMP's largest task when that task uses at
+  least 1 GiB, and tells the agent. If the watchdog cannot run, OMP blocks all tools.
 
-macOS has no unprivileged memory or CPU quota. On macOS, the extension checks
-OMP's process tree every 100 ms through `libproc`. It moves each process to the
-Darwin background policy, which confines it to efficiency cores and throttles disk I/O.
-It kills the largest task when the tree's memory footprint exceeds the budget,
-when the tree exceeds 1024 processes, or when macOS reports memory pressure and
-the task uses at least 1 GiB. Then it tells the agent not to rerun the task unchanged.
-This memory limit acts after the next check, not at allocation time. A process
-that detaches between two checks can escape. If the supervisor stops, all tool
-calls are blocked.
-
-Home Manager installs the extension and launcher on all three hosts. Start a new
-OMP session after activation. To try the macOS source before activation, launch
-`omp -e /etc/nixos/common/dotfiles/omp/overload-guard.js`.
+Start a new OMP session after activation.
 
 `common/modules/language-servers.nix` owns the server commands, arguments and
 settings shared by Neovim and OMP. Both clients reference the same Nix-store
