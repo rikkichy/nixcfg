@@ -94,6 +94,70 @@ in
     CustomSystemPreferences."com.apple.SoftwareUpdate".CriticalUpdateInstall = true;
   };
 
+  environment.etc."nixcfg-apple-intelligence-off.mobileconfig".text =
+    let
+      identifier = "io.github.rikkichy.nixcfg.apple-intelligence-off";
+      managedPreferences = {
+        "com.apple.Siri" = {
+          StatusMenuVisible = false;
+          VoiceTriggerUserEnabled = false;
+        };
+        "com.apple.MobileSMS".messageSummarizationEnabled = false;
+        "group.com.apple.usernoted".summarize_previews = false;
+        "group.com.apple.mail" = {
+          DisableAutomaticMessageSummarization = true;
+          PersonalizedSmartReplies = false;
+        };
+        "com.apple.spatialphotosrelive".LocallyDisabled = true;
+        "com.apple.MobileAsset" = lib.genAttrs (
+          map (asset: "DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.${asset}") [
+            "FM.GenerativeModels"
+            "FM.Visual"
+            "Photos.MagicCleanup"
+            "Photos.SpatialPhotosRelive"
+          ]
+        ) (_: "https://127.0.0.1:9/");
+      };
+    in
+    lib.generators.toPlist { escape = true; } {
+      PayloadType = "Configuration";
+      PayloadIdentifier = identifier;
+      PayloadUUID = "B4F55091-097F-4ED2-807E-6F9BD54DE6CB";
+      PayloadVersion = 1;
+      PayloadDisplayName = "Apple Intelligence Off (nixcfg)";
+      PayloadScope = "System";
+      PayloadRemovalDisallowed = false;
+      PayloadContent = [
+        {
+          PayloadType = "com.apple.applicationaccess";
+          PayloadIdentifier = "${identifier}.restrictions";
+          PayloadUUID = "D1C8E838-6F01-49B2-9223-11762C88EAC8";
+          PayloadVersion = 1;
+          PayloadDisplayName = "Apple Intelligence restrictions";
+          allowAssistant = false;
+          allowExternalIntelligenceIntegrations = false;
+          allowExternalIntelligenceIntegrationsSignIn = false;
+          allowGenmoji = false;
+          allowImagePlayground = false;
+          allowMailSmartReplies = false;
+          allowMailSummary = false;
+          allowNotesTranscriptionSummary = false;
+          allowSafariSummary = false;
+          allowWritingTools = false;
+        }
+        {
+          PayloadType = "com.apple.ManagedClient.preferences";
+          PayloadIdentifier = "${identifier}.preferences";
+          PayloadUUID = "BC3CF256-1397-47FD-81B0-5F6A7394136E";
+          PayloadVersion = 1;
+          PayloadDisplayName = "Apple Intelligence preferences and model downloads";
+          PayloadContent = builtins.mapAttrs (_: settings: {
+            Forced = [ { mcx_preference_settings = settings; } ];
+          }) managedPreferences;
+        }
+      ];
+    };
+
   system.activationScripts.power.text = lib.mkAfter ''
     /usr/bin/pmset -b displaysleep 3 sleep 1 disksleep 10 powermode 0
     /usr/bin/pmset -c displaysleep 3 sleep 1 disksleep 10 powermode 2

@@ -13,6 +13,7 @@ Recovery: [Spotify update-cache protection](#spotify-and-spicetify) ·
 - [Ownership](#ownership)
 - [Bootstrap](#bootstrap)
 - [Updates and shell migration](#updates-and-shell-migration)
+- [Apple Intelligence](#apple-intelligence)
 - [SSH agent](#ssh-agent)
 - [Keyboard](#keyboard)
 - [Ghostty and wallpaper themes](#ghostty-and-wallpaper-themes)
@@ -175,6 +176,35 @@ Rustup has low package priority so the pinned rust-analyzer stays ahead of rustu
 Keep `system.stateVersion` at its initial value when upgrading nix-darwin.
 After Homebrew initialization, Fish places the Home Manager profile's `bin`
 directory ahead of Homebrew in PATH. Nix CLI tools take precedence over Brew duplicates.
+
+## Apple Intelligence
+
+[`preferences.nix`](../hosts/ne/modules/system/preferences.nix) generates a
+removable system profile that restricts Siri, Apple Intelligence features and
+external AI integrations, and blocks known Apple Intelligence model downloads.
+It leaves dictation and Xcode's separate completion models alone. macOS 27 has
+no master off switch. Apple has deprecated some local restriction keys in favor
+of [supervised device management](https://developer.apple.com/documentation/devicemanagement/intelligencesettings),
+so the local profile cannot guarantee that every current or future feature is
+disabled. The model download override follows
+[RemoveMacAI](https://github.com/omlahore/RemoveMacAI/blob/618c31408c84ba6298e00e840e30c627a9ac7434/Sources/removemacai/Profile.swift)
+and is not an Apple-supported setting.
+
+After an approved switch, run `open /etc/nixcfg-apple-intelligence-off.mobileconfig`.
+In **System Settings → General → Device Management**, open **Apple Intelligence Off (nixcfg)**
+under **Downloaded**, review it, and click **Install**. macOS requires this
+approval for the first install and for replacements; a rebuild only publishes
+the file. Verify that the profile is listed as installed, Writing Tools are
+unavailable in a supported app, and **General → Storage → macOS** does not show
+model storage growing again. The profile does not delete existing downloads.
+
+The block can [delay Software Update](https://github.com/omlahore/RemoveMacAI/issues/109)
+by about two hours of awake time while it retries optional model downloads.
+To avoid that delay, remove the profile in **Device Management** before updating
+and reinstall it afterward; models may download in the meantime. If an update
+is already stalled, removing the profile may require a restart to clear the old
+download attempts. For permanent rollback, remove the profile in **Device Management**
+and remove the declaration; rolling back Nix alone does not uninstall the profile.
 
 ## SSH agent
 
