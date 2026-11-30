@@ -218,18 +218,24 @@ testLib.runTest {
     flood = """
     import pathlib, socket, time
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    end = time.monotonic() + 5
-    while time.monotonic() < end:
+    stop = pathlib.Path('/run/flood-stop')
+    started = False
+    while not stop.exists():
         try:
             s.sendto(b'no-leak', ('203.0.113.2', 8001))
         except PermissionError:
             pass
+        if not started:
+            pathlib.Path('/run/flood-ready').touch()
+            started = True
         time.sleep(0.001)
     pathlib.Path('/run/flood-done').touch()
     """
     machine.succeed(python(flood) + " >/run/flood.log 2>&1 &")
+    machine.wait_until_succeeds("test -e /run/flood-ready", timeout=timedelta(seconds=30))
     for _ in range(10):
         machine.succeed("systemctl reload mihomo-killswitch")
+    machine.succeed("touch /run/flood-stop")
     machine.wait_until_succeeds("test -e /run/flood-done", timeout=timedelta(seconds=30))
     peer.succeed("pkill -INT tcpdump")
     peer.wait_until_fails("pgrep tcpdump")

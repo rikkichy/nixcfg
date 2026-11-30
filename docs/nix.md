@@ -119,8 +119,9 @@ Hyprland has no global audio or media hotkeys. Use the sound panel (**META + K**
 or application controls. Manual window resizing uses **META + right mouse drag**
 only. **META + ALT + \\** remains the picture-in-picture shortcut.
 
-**META + D** toggles the communication workspace and launches missing Discord
-and Telegram windows. This workspace alone uses the master layout.
+**META + D** toggles the communication workspace and starts Discord if it has
+no window. Telegram shares the workspace when launched separately.
+This workspace alone uses the master layout.
 Discord occupies approximately 81% of the width on the left, and Telegram occupies 19% on the right. Both windows are full-height.
 Opening either app restores this arrangement. Toggling the workspace preserves
 manual resizing. Other workspaces retain dwindle.
@@ -349,9 +350,8 @@ for authentication, recovery and acceptance checks.
 
 ## Printing
 
-`hosts/nix/modules/system/applications.nix` disables CUPS. This declares no CUPS
-service, socket or printing listener. Source edits do not stop a running daemon.
-Applying this policy requires separately approved activation.
+The desktop configuration does not enable CUPS. A running printing service
+may still reflect a different active configuration.
 
 ## Desktop service policy
 
@@ -609,7 +609,7 @@ Audio popovers place the device dropdown beside the mute switch in the header,
 above a full-width slider. On means unmuted. Long device names are truncated.
 Wallpaper, night-light, VPN and emoji remain available through the launcher tools.
 Blue-light offers schedule, off, 4000K, 3400K and 2700K; VPN offers subscriptions,
-exact server selection with latency, routing mode and public config editing.
+exact server selection with latency and public config editing.
 Emoji searches pinned Unicode data and copies the selected character to the clipboard.
 Utility views return to Settings; VPN submenus return to VPN.
 DND is available in notification history.
@@ -748,9 +748,7 @@ Firmware/loader time is outside this service's control. No fixed delay is added.
 After separately approved activation, reapply with
 `sudo systemctl start --wait openrgb-off`. `--wait` waits for the lighting process
 to finish. Inspect failures with `journalctl -u openrgb-off`.
-The root-only service does not
-require user-facing OpenRGB udev permissions. If a non-libc allocator is enabled,
-its private mount namespace hides the allocator preload only for this service.
+The root-only service does not require user-facing OpenRGB udev permissions.
 
 ## Updates and prebuilt systems
 

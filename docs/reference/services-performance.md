@@ -93,10 +93,9 @@ compatibility warnings, not evidence that restarting will fix it.
 
 ## Allocator and kernel hardening boundaries
 
-The host uses the default `libc` allocator. The `graphene-hardened-light`
-selection in `hosts/nix/modules/system/security.nix` is commented out because
-Spotify's CEF aborts during startup with the allocator preload. The same
-Spicetify package opens on native Wayland when `/etc/ld-nix.so.preload` is
+The host uses the default `libc` allocator. `graphene-hardened-light` is not
+configured because Spotify's CEF aborts during startup with the allocator
+preload. The same Spicetify package opens on native Wayland when `/etc/ld-nix.so.preload` is
 hidden in a process-local mount namespace. Its profile and theme remain unchanged.
 Re-enabling the hardened allocator requires a successful Spotify startup check.
 
@@ -114,11 +113,8 @@ absent there. A host allocator-provider bisect therefore cannot diagnose those
 payloads. Inspect the actual wrapper before attributing their crashes to it.
 See [desktop package guidance](../../hosts/nix/pkgs/AGENTS.md) for package scope.
 
-`hosts/nix/lighting.nix` conditionally isolates OpenRGB when a non-libc allocator
-is selected: its libusb backend uses `RTLD_DEEPBIND`, conflicting with the global
-allocator preload. `openrgb-off` then bind-mounts an empty file over the preload
-source in its private mount namespace. The bounded root-only
-`Type=exec` service has no SDK server, GUI or polling.
+`openrgb-off` is a bounded root-only
+`Type=exec` service with no SDK server, GUI or polling.
 It releases boot targets without waiting for lighting completion. Its detector allowlist comes
 from the package registry at build time. See [RGB lighting](../nix.md#rgb-lighting) for devices/actions and permission boundaries.
 

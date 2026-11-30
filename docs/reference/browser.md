@@ -131,7 +131,7 @@ profile, close the browser and move its data directory aside before activation.
 Chrome's `settingsPrivate` API and `navigator.permissions` in a disposable
 `--user-data-dir` confirm the effective values.
 
-No content-blocking extension is declared. Home Manager does not seed Widevine.
+Home Manager does not seed Widevine.
 
 Browser previews use an isolated disposable profile, never the user's existing session.
 Headless rendering does not establish Wayland GPU acceleration or DRM playback.

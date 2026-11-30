@@ -1,13 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
-wpp=${1:?pass the built wpp executable}
-awpp=${2:?pass the built awpp executable}
+wpp=$(realpath -e -- "${1:?pass the built wpp executable}")
+awpp=$(realpath -e -- "${2:?pass the built awpp executable}")
 image="$(dirname "${BASH_SOURCE[0]}")/../hosts/nix/dotfiles/ricing/default-wallpaper.png"
 tmp=$(mktemp -d)
+tmp=$(realpath -e -- "$tmp")
 trap 'rm -rf -- "$tmp"' EXIT
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
 export WAYLAND_DISPLAY=unavailable DBUS_SESSION_BUS_ADDRESS="unix:path=$tmp/no-bus"
 mkdir -p "$tmp/images" "$tmp/other-images" "$tmp/videos" "$tmp/other-videos" "$tmp/empty" "$XDG_RUNTIME_DIR"
+isolated_apply=(
+  bwrap --unshare-all --die-with-parent --new-session --clearenv
+  --ro-bind /nix/store /nix/store --dev /dev --bind "$tmp" "$tmp" --remount-ro / --chdir "$tmp"
+  --setenv PATH /bin --setenv HOME "$tmp" --setenv XDG_CACHE_HOME "$XDG_CACHE_HOME"
+  --setenv XDG_STATE_HOME "$tmp/state" --setenv XDG_RUNTIME_DIR "$XDG_RUNTIME_DIR" --
+)
 reject() {
   if "$@" >"$tmp/out" 2>"$tmp/error"; then
     printf 'Unexpected success: %s\n' "$*" >&2
@@ -57,13 +64,16 @@ for kind in images videos; do
   cp -- "$source" "$tmp/other-$kind/${files[0]}"
   "$helper" --list "$tmp/$kind" >"$tmp/repeated.json"
   cmp "$tmp/$kind.json" "$tmp/repeated.json"
-  for mode in --preview --apply; do
-    for invalid in "$tmp/other-$kind/${files[0]}" "$tmp/$kind/missing.$extension" "$tmp/$kind/link.$extension"; do
-      reject "$helper" "$mode" "$invalid" "$tmp/$kind"
-    done
+  for invalid in "$tmp/other-$kind/${files[0]}" "$tmp/$kind/missing.$extension" "$tmp/$kind/link.$extension"; do
+    printf '%s: Selection is no longer in %s\n' "${helper##*/}" "$tmp/$kind" >"$tmp/expected-error"
+    reject "$helper" --preview "$invalid" "$tmp/$kind"
+    cmp "$tmp/expected-error" "$tmp/error"
+    reject "${isolated_apply[@]}" "$helper" --apply "$invalid" "$tmp/$kind"
+    cmp "$tmp/expected-error" "$tmp/error"
   done
 done
 test ! -e "$XDG_CACHE_HOME"
+test ! -e "$tmp/state"
 
 for kind in images videos; do
   if [ "$kind" = images ]; then helper="$wpp"; files=("${images[@]}"); source="$image"

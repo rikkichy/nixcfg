@@ -448,7 +448,7 @@ store path is not download proof.
 For real acceptance, copy the published output to a fresh temporary local store with `nix copy --from https://cache.kror.net/nixcfg
 --to "local?root=$temporary_store" --option extra-trusted-public-keys "$key"
 "$published_store_path"`.
-Obtain the exact path with `nix eval --raw 'path:/etc/nixos#quickshell.outPath'` at the same committed lock.
+Obtain the exact path with `nix eval --raw --no-update-lock-file 'path:/etc/nixos#cacheTargets.x86_64-linux.vpn.outPath'` at the same committed lock.
 Use an input-addressed output for signature-enforcement checks.
 Content-addressed paths can be accepted independently of a trusted signature. Verify that a narinfo
 carries the recorded `nixcfg` signature. Verify that an anonymous download succeeds and a

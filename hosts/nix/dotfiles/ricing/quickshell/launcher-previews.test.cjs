@@ -34,12 +34,14 @@ function gallery(mode = "wallpapers") {
         worker.running = false;
         worker.preview = preview;
         let warning;
+        const deferred = [];
         Object.assign(worker, {
             launcher: host, exitCode, exitStatus: 0, previewErrors: { text: "" },
-            Qt: { callLater() {} }, console: { warn(message) { warning = message; } }
+            Qt: { callLater(callback) { deferred.push(callback); } },
+            console: { warn(message) { warning = message; } }
         });
         vm.runInNewContext(exitBody, worker);
-        host.loadPreviews();
+        for (const callback of deferred) callback();
         return warning;
     }
     return { host, workers, jobs, finish };
