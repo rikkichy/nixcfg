@@ -28,6 +28,8 @@ Instead, the `opendeck` unit revokes that file grant and grants the directory
 socket-activated `opendeck-discord-ipc` user unit listens there and
 `systemd-socket-proxyd` forwards each connection to the live
 `$XDG_RUNTIME_DIR/discord-ipc-0`. The sandbox still reaches only Discord RPC.
+Stopping or restarting the listener also stops or restarts its proxy. This lets
+NixOS activation reopen the socket without the old proxy still holding it.
 When Discord is absent, the relay closes the connection and the plugin retries.
 Flatpak bootstrap grants Sober the relay directory plus the socket file itself:
 Sober's Rich Presence prompt checks for `xdg-run/discord-ipc-0` and reappears

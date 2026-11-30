@@ -58,6 +58,7 @@ in
   };
   systemd.user.services.opendeck-discord-ipc = {
     description = "Discord IPC relay for Flatpak apps";
+    partOf = [ "opendeck-discord-ipc.socket" ];
     serviceConfig.ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd %t/discord-ipc-0";
   };
 
