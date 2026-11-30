@@ -81,8 +81,9 @@ This check applies to literal OMP Bash commands. It does not inspect other
 tools, separate scripts, controller requests, or dynamically constructed commands.
 
 The [`system_load` tool](../common/dotfiles/omp/system-load.js) shows current
-CPU, memory, and GPU load and the largest processes. Its description tells the
-agent to check it before heavy work and to leave headroom. The tool provides
+CPU, memory, and GPU load and the largest processes. The Home Manager-managed
+`~/.omp/agent/AGENTS.md` requires the agent to call it before heavy work in every
+project. The tool description tells the agent how to leave headroom. The tool provides
 information only. It does not limit a task that grows after the check.
 GPU load uses `ioreg` on macOS and `nvidia-smi` on Linux.
 

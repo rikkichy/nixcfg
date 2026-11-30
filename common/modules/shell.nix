@@ -225,6 +225,10 @@ in
   home.file.".omp/agent/extensions/public-ip.js".source = ../dotfiles/omp/public-ip.js;
   home.file.".omp/agent/extensions/antigravity-context.js".source = ../dotfiles/omp/antigravity-context.js;
   home.file.".omp/agent/extensions/system-load.js".source = ../dotfiles/omp/system-load.js;
+  home.file.".omp/agent/AGENTS.md".text = ''
+    Before starting resource-heavy work (video or image processing, ML inference, large builds,
+    benchmarks, parallel jobs), you must call `system_load` and size the work to its readout.
+  '';
 
   home.file.".omp/agent/lsp.json".text = builtins.toJSON {
     servers =
