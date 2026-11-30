@@ -15,20 +15,9 @@ let
       nixcfgPath
       ;
   };
-  ompRun = ''${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"'';
-  # Linux: everything OMP runs is its child process and inherits these limits.
-  omp = pkgs.writeShellScriptBin "omp" (
-    if pkgs.stdenv.hostPlatform.isLinux then
-      ''
-        exec ${osConfig.systemd.package}/bin/systemd-run --user --scope --quiet --collect \
-          -p MemoryMax=50% -p MemorySwapMax=0 -p TasksMax=4096 -p OOMPolicy=continue \
-          -p CPUQuota=$(( $(${pkgs.coreutils}/bin/nproc) * 50 ))% -- ${ompRun}
-      ''
-    else
-      ''
-        exec ${ompRun}
-      ''
-  );
+  omp = pkgs.writeShellScriptBin "omp" ''
+    exec ${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"
+  '';
   starshipSettings = builtins.fromTOML (builtins.readFile ../dotfiles/starship.toml);
   sovietPrompt = (pkgs.formats.toml { }).generate "starship-soviet.toml" (
     lib.recursiveUpdate starshipSettings {
@@ -235,9 +224,7 @@ in
   home.file.".omp/agent/extensions/larp.js".source = ../dotfiles/omp/larp.js;
   home.file.".omp/agent/extensions/public-ip.js".source = ../dotfiles/omp/public-ip.js;
   home.file.".omp/agent/extensions/antigravity-context.js".source = ../dotfiles/omp/antigravity-context.js;
-  home.file.".omp/agent/extensions/memory-watchdog.js" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-    source = ../dotfiles/omp/memory-watchdog.js;
-  };
+  home.file.".omp/agent/extensions/system-load.js".source = ../dotfiles/omp/system-load.js;
 
   home.file.".omp/agent/lsp.json".text = builtins.toJSON {
     servers =

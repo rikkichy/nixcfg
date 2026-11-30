@@ -80,20 +80,11 @@ The denial directs the agent to ask the operator to make any needed change.
 This check applies to literal OMP Bash commands. It does not inspect other
 tools, separate scripts, controller requests, or dynamically constructed commands.
 
-OMP runs everything as child processes: Bash commands, eval cells, subagents
-and language servers. The limits therefore apply to OMP's whole process tree.
-
-- Linux: the `omp` launcher starts OMP in a systemd user scope. The kernel caps
-  the tree at 50% of RAM with no swap, half of the CPU capacity, and 4096 tasks.
-  On overflow, the kernel kills the largest process in the scope. OMP keeps running.
-- macOS has no unprivileged CPU or memory cap, and OMP's native shell does not
-  pass a launcher's `taskpolicy` to its children. Every 250 ms, the
-  [watchdog](../common/dotfiles/omp/memory-watchdog.js) moves OMP's child processes
-  to the background policy (efficiency cores, low disk priority). If macOS
-  reports memory pressure, it kills OMP's largest task when that task uses at
-  least 1 GiB, and tells the agent. If the watchdog cannot run, OMP blocks all tools.
-
-Start a new OMP session after activation.
+The [`system_load` tool](../common/dotfiles/omp/system-load.js) shows current
+CPU, memory, and GPU load and the largest processes. Its description tells the
+agent to check it before heavy work and to leave headroom. The tool provides
+information only. It does not limit a task that grows after the check.
+GPU load uses `ioreg` on macOS and `nvidia-smi` on Linux.
 
 `common/modules/language-servers.nix` owns the server commands, arguments and
 settings shared by Neovim and OMP. Both clients reference the same Nix-store
