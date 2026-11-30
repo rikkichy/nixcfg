@@ -3,6 +3,3 @@ lsp:
   diagnosticsOnWrite: true
 astGrep:
   enabled: true
-eval:
-  autoBackground:
-    enabled: false

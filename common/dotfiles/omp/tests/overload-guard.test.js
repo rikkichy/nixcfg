@@ -1,86 +1,37 @@
 import { expect, test } from "bun:test";
-import register from "../overload-guard.js";
+import { choose, enforce, libproc } from "../overload-guard.js";
 
-function session() {
-  const hooks = new Map();
-  const cancelled = [];
-  const warnings = [];
-  let tick;
-  let aborts = 0;
-  let memory;
-  let idle = 0;
-  let total = 0;
-  const ctx = {
-    setInterval(callback) { tick = callback; return 1; },
-    clearTimer() { tick = undefined; },
-    getAsyncJobSnapshot() { return { running: ctx.jobs }; },
-    jobs: [],
-    cancelAsyncJob(id) { cancelled.push(id); },
-    abort() { aborts++; },
-    ui: { notify(message) { warnings.push(message); } },
-  };
-  register({ on: (event, handler) => hooks.set(event, handler) }, () => memory, () => ({ idle, total }));
-  return {
-    call(toolName, toolCallId, parentToolCallId) { return hooks.get("tool_call")({ toolName, toolCallId, parentToolCallId }, ctx); },
-    end(event, toolCallId) { hooks.get(event)({ toolCallId }, ctx); },
-    sample(idleTicks = 100) { idle += idleTicks; total += 100; tick?.(); },
-    set pressure(reason) { memory = reason; },
-    get aborts() { return aborts; },
-    get watching() { return !!tick; },
-    ctx, cancelled, warnings,
-  };
-}
+const gib = 2 ** 30;
+const options = { memory: 8 * gib, pressureFloor: gib, processes: 10 };
+const unit = (root, bytes, count = 1) => ({ root, bytes, pids: Array.from({ length: count }, (_, i) => root + i) });
 
-test("block overlapping launch requests, allow one nested shell, and release on completion or denial", () => {
-  const s = session();
-  expect(s.call("eval", "cell")).toBeUndefined();
-  expect(s.call("bash", "unrelated")).toMatchObject({ block: true });
-  expect(s.call("bash", "first", "cell")).toBeUndefined();
-  expect(s.call("bash", "second", "cell")).toMatchObject({ block: true });
-  s.end("tool_result", "first");
-  expect(s.call("bash", "second", "cell")).toBeUndefined();
-  s.end("tool_execution_end", "cell");
-  expect(s.call("bash", "next")).toBeUndefined();
-  s.end("tool_execution_end", "next");
-  s.sample();
-  expect(s.watching).toBe(false);
+test("stop the largest tasks until the agent fits its memory budget", () => {
+  const units = [unit(100, 6 * gib), unit(200, 3 * gib), unit(300, 0.5 * gib)];
+  expect(choose(units, 0.2 * gib, false, options)).toMatchObject({ stop: [units[0]], abort: false });
+  expect(choose([unit(100, 4 * gib)], 9 * gib, false, options)).toMatchObject({ abort: true });
+  expect(choose(units.slice(1), 0.2 * gib, false, options)).toBeUndefined();
 });
 
-test("refuse new work under pressure and cancel only session-owned shell or eval work", () => {
-  const s = session();
-  s.pressure = "macOS reports elevated memory pressure";
-  expect(s.call("bash", "blocked")).toMatchObject({ block: true, reason: expect.stringContaining("memory pressure") });
-  expect(s.call("read", "read")).toBeUndefined();
-  s.pressure = undefined;
-  expect(s.call("bash", "background-launch")).toBeUndefined();
-  s.ctx.jobs = [{ id: "render", type: "bash" }, { id: "delegate", type: "task" }];
-  s.end("tool_result", "background-launch");
-  expect(s.call("bash", "overlap")).toMatchObject({ block: true });
-  s.pressure = "macOS reports elevated memory pressure";
-  s.sample();
-  s.sample();
-  expect(s.cancelled).toEqual(["render"]);
-  expect(s.aborts).toBe(0);
-  expect(s.warnings).toEqual([expect.stringContaining("memory pressure")]);
-  s.ctx.jobs.shift();
-  s.pressure = undefined;
-  expect(s.call("bash", "recovered")).toBeUndefined();
+test("stop process fan-out and large tasks under system memory pressure", () => {
+  expect(choose([unit(100, gib, 2), unit(200, 0, 9)], 0, false, options).stop[0].root).toBe(200);
+  expect(choose([unit(100, 2 * gib), unit(200, 3 * gib)], 0, true, options).stop[0].root).toBe(200);
+  expect(choose([unit(100, 0.5 * gib)], 0, true, options)).toBeUndefined();
 });
 
-test("cancel foreground work on the first pressure sample or sustained CPU saturation", () => {
-  const s = session();
-  expect(s.call("eval", "foreground")).toBeUndefined();
-  for (let i = 0; i < 5; i++) s.sample(4);
-  s.sample(50);
-  for (let i = 0; i < 5; i++) s.sample(5);
-  expect(s.aborts).toBe(0);
-  s.sample(5);
-  expect(s.aborts).toBe(1);
-  expect(s.warnings[0]).toContain("95% busy");
-  s.end("tool_execution_end", "foreground");
-  expect(s.call("bash", "render")).toBeUndefined();
-  s.pressure = "host memory pressure is unavailable";
-  s.sample();
-  expect(s.aborts).toBe(2);
-  expect(s.warnings[1]).toContain("unavailable");
+test.skipIf(process.platform !== "darwin")("tag real child processes as background and kill one over budget", async () => {
+  const proc = libproc();
+  const idle = Bun.spawn(["/bin/sleep", "30"]);
+  const hog = Bun.spawn(["/usr/bin/perl", "-e", '$x = "a" x 300_000_000; sleep 30']);
+  try {
+    await Bun.sleep(1000);
+    const self = proc.usage(process.pid).bytes;
+    expect(enforce(proc, { memory: self + 200 * 2 ** 20, pressureFloor: Infinity, processes: 100 })).toMatchObject({ failed: 0 });
+    expect((await hog.exited, hog.signalCode)).toBe("SIGKILL");
+    expect(idle.killed).toBe(false);
+    const priority = Bun.spawnSync(["/bin/ps", "-o", "pri=", "-p", String(idle.pid)]).stdout.toString().trim();
+    expect(priority).toBe("4");
+  } finally {
+    idle.kill();
+    hog.kill();
+  }
 });

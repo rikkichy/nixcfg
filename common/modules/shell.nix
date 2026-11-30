@@ -15,9 +15,20 @@ let
       nixcfgPath
       ;
   };
-  omp = pkgs.writeShellScriptBin "omp" ''
-    exec ${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"
-  '';
+  ompRun = ''${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"'';
+  # Kernel limits for everything OMP starts; keep the values in step with common/dotfiles/omp/overload-guard.js.
+  omp = pkgs.writeShellScriptBin "omp" (
+    if pkgs.stdenv.hostPlatform.isLinux then
+      ''
+        exec ${osConfig.systemd.package}/bin/systemd-run --user --scope --quiet --collect \
+          -p MemoryMax=50% -p MemorySwapMax=0 -p TasksMax=4096 -p OOMPolicy=continue \
+          -p CPUQuota=$(( $(${pkgs.coreutils}/bin/nproc) * 50 ))% -- ${ompRun}
+      ''
+    else
+      ''
+        exec ${ompRun}
+      ''
+  );
   starshipSettings = builtins.fromTOML (builtins.readFile ../dotfiles/starship.toml);
   sovietPrompt = (pkgs.formats.toml { }).generate "starship-soviet.toml" (
     lib.recursiveUpdate starshipSettings {
