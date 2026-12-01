@@ -24,9 +24,9 @@ Tool entries declare `OnlyShowIn=X-DesktopTools;`. The helper checks that marker
 Tool entries use icon names backed by Mignon artwork. Native theme inheritance supplies missing icons; app-provided artwork remains valid. Public pickers each have a desktop entry. Search includes filename, name, generic name, Exec and keywords. PATH-wide executable listing stays disabled.
 
 Wallpaper tiles open the same launcher's gallery through `wpp`/`awpp` and
-`desktop wallpaper MODE DIRECTORY` IPC. The gallery has large 16:9 previews,
-filename search and a header with only a Settings return button. Metadata-only lists include cached
-thumbnail paths. Four bounded workers generate small JPEG previews for either
+`desktop wallpaper MODE DIRECTORY` IPC. The gallery has large 16:9 previews
+and filename search. Metadata-only lists include cached thumbnail paths.
+Four bounded workers generate small JPEG previews for either
 gallery, serving visible rows before prefetch. Qt decodes only visible thumbnails:
 prefetch warms files, not `Image` items, because Qt's LIFO image loader must see
 only visible tiles. The model retains only small URL metadata; decoded images use

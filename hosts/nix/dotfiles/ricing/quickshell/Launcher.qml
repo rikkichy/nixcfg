@@ -426,38 +426,11 @@ PanelWindow {
             anchors.margins: 24
             spacing: 16
 
-            RowLayout {
-                visible: launcher.wallpaperMode || launcher.utilityMode
-                Layout.fillWidth: true
-                spacing: 12
-                ExpressiveButton {
-                    text: "Settings"
-                    description: "Back to Settings"
-                    onClicked: launcher.open(launcher.screen, "tools")
-                }
-                ExpressiveButton {
-                    visible: launcher.mode === "vpn" && utilities.page !== ""
-                    text: "VPN"
-                    description: "Back to VPN"
-                    onClicked: utilities.open("")
-                }
-                Text {
-                    visible: launcher.utilityMode
-                    Layout.fillWidth: true
-                    text: utilities.title
-                    color: Theme.textOnSurface
-                    font.family: Theme.fontFamily
-                    font.styleName: "Bold Rounded"
-                    font.pixelSize: 32
-                    elide: Text.ElideRight
-                }
-                ExpressiveButton {
-                    visible: launcher.utilityMode
-                    implicitWidth: 48
-                    description: "Close launcher"
-                    onClicked: launcher.close()
-                    iconName: "boxicons-x-filled"
-                }
+            ExpressiveButton {
+                visible: launcher.mode === "vpn" && utilities.page !== ""
+                text: "VPN"
+                description: "Back to VPN"
+                onClicked: utilities.open("")
             }
 
             TextField {

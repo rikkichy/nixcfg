@@ -503,8 +503,8 @@ palette files do not hide template changes or missing outputs.
 `wpp` opens the shell launcher's wallpaper gallery over `~/Pictures/Wallpapers`;
 `awpp` opens its animated-wallpaper gallery. Settings tiles use these same views.
 Large landscape previews, filename search and arrow-key navigation replace
-wallpaper menus. Click a tile or press Enter to apply it; Escape cancels, and
-**Settings** returns to the tools. Animated previews are still frames, not playback.
+wallpaper menus. Click a tile or press Enter to apply it; Escape cancels.
+Animated previews are still frames, not playback.
 A missing or empty still collection offers the shipped gradient for selection.
 Collection directories are not created by the configuration; `WALLPAPER_DIR`
 and `ANIMATED_WALLPAPER_DIR` override them when invoking the helpers.
@@ -613,7 +613,7 @@ Wallpaper, night-light, VPN and emoji remain available through the launcher tool
 Blue-light offers schedule, off, 4000K, 3400K and 2700K; VPN offers subscriptions,
 exact server selection with latency and public config editing.
 Emoji searches pinned Unicode data and copies the selected character to the clipboard.
-Utility views return to Settings; VPN submenus return to VPN.
+VPN submenus retain a button to return to the VPN menu.
 DND is available in notification history.
 
 The app launcher opens with META on the focused monitor.
