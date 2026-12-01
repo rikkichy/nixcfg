@@ -145,8 +145,6 @@ before describing the installed machine's startup behavior as verified.
 The guard is replaced atomically on reload and deliberately survives service
 stop, including a configuration rollback. For recovery, boot the retained
 known-working generation; do not flush the firewall as a connectivity workaround.
-The isolated [VM regression](reference/mihomo.md#kill-switch-verification)
-does not replace these operator checks.
 
 Edit the public template `common/dotfiles/mihomo.yaml`. The compiled Rust
 [`mihomo-config` renderer](reference/mihomo.md#public-template-private-runtime-rendering)

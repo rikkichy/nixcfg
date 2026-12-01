@@ -106,8 +106,6 @@ private keys must have no group/other permissions. The complete PK/KEK/db pairs 
 For SSD replacement on the same motherboard, restore the existing identity rather than generating new keys.
 Decrypt/extract backups into a root-only directory outside the checkout (for example `/run/ssd-restore/sbctl`).
 The installer retains its private `/run/nixcfg-install.*/sbctl` staging copy on failure for recovery.
-Signing-backup validation has a regression check:
-`nix shell nixpkgs#openssl --command bash scripts/test-install-signing.sh`.
 Remove that specific staging directory after successful recovery/installation, or let the live ISO reboot clear `/run`.
 Keep a separate encrypted backup: `/run` is volatile. Validation does not prove firmware trusts these certificates.
 After installation, an EFI signature mismatch stops the installer before account/password enrollment.

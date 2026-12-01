@@ -123,22 +123,12 @@ The trust boundary includes root, the Mihomo process and authenticated
 controller clients. It does not isolate malicious privileged code or prevent
 a controller client from deliberately selecting direct routing. LAN access
 and LAN DNS remain available. Service status alone does not establish that
-packets are being blocked; use the regression and operator packet capture.
+packets are being blocked; verify with operator packet capture.
 
 ## Kill-switch verification
 
-The standalone regression boots disposable VMs with synthetic addresses and
-credentials, actual Mihomo, the production guard module and a local proxy peer:
-
-```sh
-nix-build hosts/nix/tests/mihomo-killswitch.nix --arg nixpkgs '(builtins.getFlake "git+file:///etc/nixos").inputs.nixpkgs.outPath' --no-out-link
-```
-
-It exercises TCP/UDP and IPv6 denial, packet capture, existing connections,
-forwarded traffic, real TUN/proxy failure and recovery, atomic reload and
-failed-start ordering. Broker probes also prove a working peer, so a network
-outage cannot pass the denial checks. The public template also needs `mihomo -t` validation
-with synthetic runtime fields, never private input copies. Host activation,
+Use `mihomo -t` to validate the public template with synthetic runtime fields,
+never private input copies. Host activation,
 real provider connectivity, physical-interface packet capture and cold boot
 remain operator acceptance steps in the [runbook](../nix-networking.md#activation-and-recovery-acceptance).
 

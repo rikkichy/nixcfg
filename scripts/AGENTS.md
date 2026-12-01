@@ -25,7 +25,7 @@ Paths in prose are repository-relative.
 
 ## Checks
 
-Use existing isolated regression checks for changed behavior. Packaged `--help` + installer `--plan`
-exercise only those read-only surfaces, not real installation, live PAM, firmware enrollment or cold boot.
-Wallpaper checks require [wallpaper reference](../docs/reference/wallpapers.md) + isolated state;
-never use live desktop or private credentials as test fixture.
+Packaged `--help` and installer `--plan` exercise read-only paths, not real
+installation, live PAM, firmware enrollment or cold boot.
+For wallpaper picker verification, follow the [wallpaper reference](../docs/reference/wallpapers.md)
+and use isolated state, never the live desktop or private credentials.

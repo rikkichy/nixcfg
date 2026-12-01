@@ -219,8 +219,6 @@ forever. The extension clears that system prompt, pins the initial instructions
 to the first user message in session state, and prepends updated instructions
 only to the new user turn when the system prompt changes so `antigravity-cli`
 can restore its checkpoint across `/restart` instead of replaying the full chat.
-Its tests restart with a changed system prompt and require the earlier messages
-to stay byte-identical, with no duplicate state entries during the tool loop.
 Other providers are unchanged.
 
 ## Discord

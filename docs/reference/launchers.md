@@ -52,10 +52,6 @@ Blue-light changes require both process success and an `ok` response.
 Emoji uses pinned fully-qualified Unicode data and copies through `wl-copy`.
 Generation/revision guards prevent stale process results from changing newer views.
 
-Run the parser and preview-scheduling tests with
-`node hosts/nix/dotfiles/ricing/quickshell/utility-data.test.cjs` and
-`node hosts/nix/dotfiles/ricing/quickshell/launcher-previews.test.cjs`.
-
 ## Nix maintenance entries
 
 Three flat desktop entries open held Foot terminals: `nh os switch`,

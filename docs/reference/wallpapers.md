@@ -148,17 +148,3 @@ are fatal and retain the animated record.
   revision; identical filenames in different collections or subfolders cannot
   collide. Full-frame keys hash the absolute source path. Animated labels omit
   the extension; selection uses the complete path.
-
-#### Picker regression check
-
-`scripts/test-wallpaper-picker.sh` takes built `wpp` and `awpp` executable paths
-from the Nix store and needs `jq`, `ffmpeg`, `ffprobe`, and `bwrap` on Linux.
-Rejected apply requests run with only the Nix store and disposable fixtures
-mounted, so they cannot alter the real wallpaper state or reach the user bus.
-The test checks fallback from the three-second keyframe seek on short clips,
-that listing and rejected selections create no preview caches, new revisions
-and cache keys for backdated edits and size-only changes, and that failed
-same-revision regeneration keeps the old frame without
-listing it as fresh, portrait bounds and newline-containing collection names
-across cache/list round trips, and subfolder labels with hidden folders excluded
-and same-named files kept separate.
