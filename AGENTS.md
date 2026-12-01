@@ -37,7 +37,7 @@ Earlier wins ties:
 - Audit finding needs reachable failure path + genuinely missing guarantee. Accepted documented tradeoff ≠ bug without new evidence. Label uncertain findings "needs verification".
 - Answer from repo first. Ask only for unresolved requirements or materially different tradeoffs. UI redesign or multi-layer feature: propose design, get agreement before implementing. Never relocate existing controls unasked.
 - Shared contract change: first enumerate every affected host and layer (system modules, Home Manager, packages, runtime consumers, tests, docs). Update all consumers together.
-- Preserve unrelated/concurrent work. Commit only session-owned changes by explicit paths or hunks; never `git add -A` or `git add .`. Editing/committing ≠ permission to push or deploy.
+- Use `git add .` to stage changes. Editing or committing does not authorize pushing or deploying.
 
 ## Security and operational boundaries
 
