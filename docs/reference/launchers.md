@@ -25,7 +25,7 @@ Tool entries use icon names backed by Mignon artwork. Native theme inheritance s
 
 Wallpaper tiles open the same launcher's gallery through `wpp`/`awpp` and
 `desktop wallpaper MODE DIRECTORY` IPC. The gallery has large 16:9 previews,
-filename search and a Settings return button. Metadata-only lists include cached
+filename search and a header with only a Settings return button. Metadata-only lists include cached
 thumbnail paths. Four bounded workers generate small JPEG previews for either
 gallery, serving visible rows before prefetch. Qt decodes only visible thumbnails:
 prefetch warms files, not `Image` items, because Qt's LIFO image loader must see

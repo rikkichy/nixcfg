@@ -442,8 +442,9 @@ PanelWindow {
                     onClicked: utilities.open("")
                 }
                 Text {
+                    visible: launcher.utilityMode
                     Layout.fillWidth: true
-                    text: launcher.utilityMode ? utilities.title : launcher.mode === "animated-wallpapers" ? "Animated wallpapers" : "Wallpapers"
+                    text: utilities.title
                     color: Theme.textOnSurface
                     font.family: Theme.fontFamily
                     font.styleName: "Bold Rounded"
@@ -451,6 +452,7 @@ PanelWindow {
                     elide: Text.ElideRight
                 }
                 ExpressiveButton {
+                    visible: launcher.utilityMode
                     implicitWidth: 48
                     description: "Close launcher"
                     onClicked: launcher.close()
