@@ -9,6 +9,11 @@
     obsidian-headless
   ];
 
+  systemd.tmpfiles.rules = [
+    "d /home/ri/vaults 0700 ri users -"
+    "d /home/ri/vaults/Obsidian 0700 ri users -"
+  ];
+
   systemd.services.obsidian-sync = {
     description = "Continuous Obsidian vault sync";
     wantedBy = [ "multi-user.target" ];

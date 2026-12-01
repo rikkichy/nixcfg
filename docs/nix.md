@@ -142,9 +142,6 @@ the loaded policies. Verify the browser shortcut, web-link defaults and new-tab
 page in the desktop session. Incognito windows retain Chrome's own new-tab page.
 An earlier `~/.config/chromium` profile is not used or removed by this configuration.
 
-OpenBot is not installed on the desktop. Its independent
-[server container](nixos-server.md#openbot-agent-server) is managed on `nixos-server`.
-
 Strata is available from the apps grid after activation. Update the desktop app
 through its [Nix package](../hosts/nix/pkgs/strata.nix), not the in-app desktop
 updater. On first launch, use **Download** to install the signed NVIDIA engine,
