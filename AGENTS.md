@@ -53,6 +53,7 @@ Earlier wins ties:
 ## Verification
 
 - Do not run verification unless the user explicitly requests it. This includes tests, linters, diagnostics, evals, builds, smoke checks, and UI previews run to validate changes. A request to edit or commit is not permission to verify. This rule takes precedence over verification instructions in scoped files and runbooks.
+- When the user requests tests, run them inline in the Python eval tool. Do not write test code to files, even temporary ones.
 - If verification is requested, report exactly what ran, what passed, and what remains unverified. Passing eval, build, process start, or a hook does not prove runtime behavior.
 - Preserve accessibility and reduced-motion behavior in UI changes.
 - Operator-only boot, authentication, activation, live-service checks stay pending until approved and done. Give concrete steps; wait for confirmation before calling them verified.
