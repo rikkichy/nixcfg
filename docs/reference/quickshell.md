@@ -15,7 +15,7 @@ Both service and CLI select `expressive`.
 
 Quickshell is a toolkit, not a preconfigured desktop. `ShellRoot` owns singleton services and IPC. `Variants` creates a `PanelWindow` per screen. Use native `Quickshell.Hyprland`, `Services.Pipewire`, `Services.Mpris`, `Services.SystemTray`, `Services.Notifications`, `Networking` and `Bluetooth` models. Read the pinned package's `.qmltypes` or matching upstream tag rather than relying on older API examples.
 
-The `desktop` IPC target exposes `toggle launcher|microphone|sound|network|bluetooth|notifications|calendar`, `close`, `dismissAll`, `dnd`, `hide`, `reveal` and `status`. Bare Super toggles the app launcher; Super+K opens Sound.
+Hyprland delivers the launcher, Settings, Sound, VPN and emoji shortcuts to the running shell through `GlobalShortcut`. The launcher and Settings trigger on release. The native shortcuts and the `desktop` IPC `toggle` method share the same panel selection logic. IPC also exposes `wallpaper`, `close`, `dismissAll`, `dnd`, `hide`, `reveal` and `status`.
 
 ```sh
 quickshell -c expressive ipc call desktop toggle sound
@@ -30,7 +30,7 @@ Do not name an IPC method `show`: the CLI consumes it as its own subcommand. IPC
 - Occupied workspaces appear beneath the centered rail clock. Filter native `workspace.toplevels.values`, not a fixed range or just the focused workspace. `monitor.activeWorkspace` describes ordinary workspaces. Special selection reads `lastIpcObject.specialWorkspace`. One root raw-event handler refreshes monitors on `activespecial`/`activespecialv2`. Active specials take precedence for the highlight. Special icons follow names, not temporary IDs.
 - Workspace, monitor, audio and service objects can disappear. Guard null pointers. Never cache deleted native objects in persistent JS state.
 - `PwObjectTracker` binds selected audio nodes. Wait for `node.ready` before audio reads/writes. Device selection writes `preferredDefaultAudioSink` or `preferredDefaultAudioSource`. Volume is a fraction, not a percentage.
-- NetworkManager support is native. Unknown protected networks use `nmtui` for credentials. Bluetooth pairing/details use Blueman. Do not add a second secrets agent or show silent success for asynchronous requests.
+- NetworkManager support is native. Unknown protected networks use `nmtui` for credentials. Bluetooth pairing/details use Blueman. Network and Bluetooth rows are built for the presented section and kept when that section closes. Scan control and failure observers live independently of the visual rows, so switching sections does not discard an outstanding connection error. Do not add a second secrets agent or show silent success for asynchronous requests.
 - Tray activation, secondary activation and scrolling use the native item. `TrayMenu.qml` opens DBus menu models through `QsMenuOpener` and renders Qt Quick `Menu` windows, including submenus, separators and checked actions. Use `Popup.Window`, not platform menus or rail-clipped `Popup.Item`. Loaders own menu entries: detach with `takeItem`/`takeMenu`, never destructive `removeItem`/`removeMenu`. Release opener models after close-event dispatch.
 - Notifications require `tracked = true` during delivery. A `RetainableLock` holds expired history and image data. Closing releases the entry. Actions are disabled after expiry. D-Bus timeouts are milliseconds despite the misleading upstream header comment. Critical/zero-timeout notifications remain until explicitly closed. Identical replacement payloads emit no update signal, so this API cannot restart their timer.
 
@@ -46,7 +46,7 @@ Use Qt Controls' `visualFocus`, not `activeFocus`, for outlines. Mouse clicks re
 
 `Launcher.qml` is a separate centered, screen-bounded panel shared by app, desktop-tool and utility modes, using the same compositor animation and focus-grab policy. It is mutually exclusive with the rail popovers. A popover's cleared grab dismisses only that popover, never a newly opened launcher. The grid uses native `GridView` navigation; the search `TextField` uses `focusReason` for keyboard-only rings because it has no `visualFocus` property. QML's JavaScript engine lacks `flatMap` and object spread; use supported array operations for metadata snapshots. GIO visibility and launch semantics live in `desktop-apps.py`; see [Launchers](launchers.md). `UtilityPicker.qml` supplies native VPN, night-light, power and emoji models to the same grid.
 
-Each search rebuilds the grid's visible tiles, so tiles stay cheap: wallpaper clipping loads only in gallery modes, and every app, tool and utility icon tints and clips in one `MultiEffect` layer with a shared circular mask. A tonal circle backdrop sits behind it, and a slight zoom lets rounded-square theme icons fill the circle like full-bleed app art. The grid keeps a plain array model because score ordering moves rows, and diffing moves through `ScriptModel` crashes Quickshell 0.3.2's delegate model. Order-preserving lists (rail workspaces, notification popups and history) use identity-compared `ScriptModel`s so existing delegates and decoded images survive updates.
+Each search collects matching entries before sorting, then rebuilds the grid's visible tiles. Each tile loads only its gallery preview, emoji glyph or icon artwork. Icons tint and clip in one `MultiEffect` layer with a shared circular mask. A tonal circle backdrop sits behind it, and a slight zoom lets rounded-square theme icons fill the circle like full-bleed app art. The grid keeps a plain array model because score ordering moves rows, and diffing moves through `ScriptModel` crashes Quickshell 0.3.2's delegate model. Order-preserving lists (rail workspaces, notification popups and history) use identity-compared `ScriptModel`s so existing delegates and decoded images survive updates.
 
 ## Shared component contracts
 
@@ -61,7 +61,7 @@ Each search rebuilds the grid's visible tiles, so tiles stay cheap: wallpaper cl
 
 `Theme.qml` uses `FileView` to read the writable runtime `quickshell/colors.json` under the user's config directory. It explicitly reloads on changes and preserves the last valid palette. Never deploy it as a store symlink. Matugen ownership is in `hosts/nix/modules/home/matugen.nix`. Follow [palette contracts](palettes.md) for palette changes.
 
-A changed palette blends every role from the colors currently on screen over 220 ms, so consumers need no per-component colour animation. Existing `Behavior on color` blocks must stay disabled while `Theme.morphing`; per-frame retargeting otherwise restarts them every frame and holds the old colour until the morph ends. At the same time every `ExpressiveButton` shares one inverted `Theme.popScale` bounce: a 90 ms squeeze to 0.88, then an elastic release past rest. It is a `Scale` transform, separate from the press spring on `scale`. The first load, identical reloads and `QS_REDUCED_MOTION=1` apply instantly without a pop.
+A changed palette blends every role from the colors currently on screen over 220 ms, so consumers need no per-component colour animation. Transition endpoints are parsed once; an interrupted morph still takes its starting colors through the same hex representation. Existing `Behavior on color` blocks must stay disabled while `Theme.morphing`; per-frame retargeting otherwise restarts them every frame and holds the old colour until the morph ends. At the same time every `ExpressiveButton` shares one inverted `Theme.popScale` bounce: a 90 ms squeeze to 0.88, then an elastic release past rest. It is a `Scale` transform, separate from the press spring on `scale`. The first load, identical reloads and `QS_REDUCED_MOTION=1` apply instantly without a pop.
 
 Colour properties use `textOn*`, avoiding QML's `on*` handler-name interpretation. Icon-only buttons use a centered `BoxIcon` content item and an accessible description. `AbstractButton.icon` is a final native property. Font family is `Google Sans Flex`. Emphasized text uses `Bold Rounded`, not `Rounded` plus a weight that the named style overrides.
 
@@ -81,7 +81,7 @@ quickshell = prev.quickshell.overrideAttrs (old: {
 ```
 
 A Quickshell `Process` that fails to start becomes stopped without emitting
-`exited`; `UtilityPicker.qml` therefore treats that transition as completion.
+`exited`; utility commands and gallery workers treat that transition as a failure.
 
 The fixed thumb geometry of the audio switch in `ControlCenter.qml` is adapted
 from [QmlMaterial's `Switch.qml`](https://github.com/hypengw/QmlMaterial/blob/main/qml/control/Switch.qml)

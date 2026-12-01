@@ -3,20 +3,20 @@ local fn   = require("hyprland.functions")
 
 hl.bind(
     "SUPER + SUPER_L",
-    hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop toggle launcher"),
+    hl.dsp.global("nixcfg-expressive:launcher"),
     { release = true }
 )
 
 for _, key in ipairs({ "Alt_L", "Alt_R", "Super_L", "Super_R" }) do
     hl.bind(
         "SUPER + ALT + " .. key,
-        hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop toggle tools"),
+        hl.dsp.global("nixcfg-expressive:tools"),
         { release = true }
     )
 end
 
 hl.bind(vars.kbClearNotifs, hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop dismissAll"), { locked = true })
-hl.bind(vars.kbShowPanels, hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop toggle sound"))
+hl.bind(vars.kbShowPanels, hl.dsp.global("nixcfg-expressive:sound"))
 
 hl.bind("CTRL + SUPER + SHIFT + R", hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop hide"), { release = true })
 hl.bind("CTRL + SUPER + ALT + R", hl.dsp.exec_cmd("systemctl --user restart quickshell.service"), { release = true })
@@ -124,7 +124,7 @@ hl.bind(vars.kbBrowser, hl.dsp.exec_cmd(vars.browser))
 hl.bind(vars.kbEditor, hl.dsp.exec_cmd(vars.editor))
 hl.bind(vars.kbFileExplorer, hl.dsp.exec_cmd(vars.fileExplorer))
 hl.bind("CTRL + ALT + V", hl.dsp.exec_cmd(vars.audioSettings))
-hl.bind(vars.kbVpnPicker, hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop toggle vpn"))
+hl.bind(vars.kbVpnPicker, hl.dsp.global("nixcfg-expressive:vpn"))
 
 local screenshotDir = "$HOME/Pictures/Screenshots"
 
@@ -138,4 +138,4 @@ hl.bind("SUPER + SHIFT + ALT + S", hl.dsp.exec_cmd("hyprshot -m window -o " .. s
 
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd(vars.sleepGestureCmd), { locked = true })
 
-hl.bind("SUPER + Period", hl.dsp.exec_cmd("quickshell -c expressive ipc call desktop toggle emoji"))
+hl.bind("SUPER + Period", hl.dsp.global("nixcfg-expressive:emoji"))

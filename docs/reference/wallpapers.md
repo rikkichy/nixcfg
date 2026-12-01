@@ -18,10 +18,13 @@ hidden folders such as Filen's `.filen.trash.local` are skipped. Nested labels
 prefix the folder path, as in `Space / Deep · nebula.png`, so search also
 matches folder names. Preview is a fresh cached thumbnail path or an empty string.
 Both helpers support `--preview PATH DIRECTORY`, validating and generating one
-cached thumbnail and returning JSON `{preview}`. `--apply PATH DIRECTORY` rechecks collection membership before
-any side effects. Paths travel as argv and preview URLs are
-encoded by QML. Missing still collections offer the built-in default; opening
-the gallery never applies it automatically.
+cached thumbnail and returning JSON `{preview,revision}`. The shell accepts the
+result only for the listed revision. `--apply PATH DIRECTORY` rechecks collection
+membership before any side effects. Ordinary previews and applies validate the
+exact path without walking sibling directories. The built-in still is eligible
+only when the collection is missing or empty; an unreadable collection reports
+an error. Paths travel as argv and QML encodes preview URLs. Opening the gallery
+never applies the built-in still automatically.
 Selecting a still displays it through awww and stops animated playback.
 It then calls private `theme-apply`, which runs these steps in order:
 1. Generate Matugen application palettes, including Quickshell semantic roles.

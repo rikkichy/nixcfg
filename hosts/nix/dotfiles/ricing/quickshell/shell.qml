@@ -67,6 +67,27 @@ ShellRoot {
         appLauncher.close();
     }
 
+    component PanelShortcut: GlobalShortcut {
+        appid: "nixcfg-expressive"
+        property bool triggerOnRelease: false
+        onPressed: if (!triggerOnRelease)
+            desktop.togglePanel(name, null, null)
+        onReleased: if (triggerOnRelease)
+            desktop.togglePanel(name, null, null)
+    }
+
+    PanelShortcut {
+        name: "launcher"
+        triggerOnRelease: true
+    }
+    PanelShortcut {
+        name: "tools"
+        triggerOnRelease: true
+    }
+    PanelShortcut { name: "sound" }
+    PanelShortcut { name: "vpn" }
+    PanelShortcut { name: "emoji" }
+
     Launcher {
         id: appLauncher
     }

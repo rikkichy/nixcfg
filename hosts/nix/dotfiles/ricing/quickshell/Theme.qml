@@ -28,6 +28,12 @@ Singleton {
             outlineVariant: "#49454f",
             error: "#ffb4ab"
         })
+    readonly property var resolvedPalette: {
+        const resolved = {};
+        for (const key in fallbacks)
+            resolved[key] = channels(Qt.color(palette[key] || fallbacks[key]));
+        return resolved;
+    }
     readonly property color surface: role("surface")
     readonly property color surfaceContainer: role("surfaceContainer")
     readonly property color surfaceContainerHigh: role("surfaceContainerHigh")
@@ -52,11 +58,15 @@ Singleton {
     readonly property int radiusLarge: 28
     readonly property int radiusExtraLarge: 36
 
+    function channels(color) {
+        return { color, r: color.r, g: color.g, b: color.b };
+    }
+
     function role(key) {
-        const target = Qt.color(palette[key] || fallbacks[key]);
+        const target = resolvedPalette[key];
         if (morph >= 1)
-            return target;
-        const start = Qt.color(previousPalette[key]);
+            return target.color;
+        const start = previousPalette[key];
         return Qt.rgba(start.r + (target.r - start.r) * morph, start.g + (target.g - start.g) * morph,
                        start.b + (target.b - start.b) * morph, 1);
     }
@@ -67,7 +77,7 @@ Singleton {
         if (animate) {
             const shown = {};
             for (const key in fallbacks)
-                shown[key] = role(key).toString();
+                shown[key] = channels(Qt.color(role(key).toString()));
             previousPalette = shown;
         }
         morphAnimation.stop();

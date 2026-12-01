@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQml.Models
 import Quickshell
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
@@ -25,6 +26,60 @@ Item {
     function launch(command) {
         shell.closePanel();
         Quickshell.execDetached(command);
+    }
+
+    function connectBluetooth(device) {
+        for (let index = 0; index < bluetoothObservers.count; index++) {
+            const observer = bluetoothObservers.objectAt(index);
+            if (observer && observer.target === device) {
+                observer.connecting = true;
+                device.connect();
+                return;
+            }
+        }
+        bluetoothError = "Bluetooth device is no longer available.";
+    }
+
+    Instantiator {
+        model: Networking.devices
+        delegate: Instantiator {
+            id: deviceObserver
+            required property var modelData
+            property Binding scanner: Binding {
+                target: deviceObserver.modelData?.type === DeviceType.Wifi ? deviceObserver.modelData : null
+                property: "scannerEnabled"
+                value: root.shell.panel === "network" && root.showNetworks && Networking.wifiEnabled
+                restoreMode: Binding.RestoreBindingOrValue
+            }
+            model: deviceObserver.modelData?.networks || null
+            delegate: Connections {
+                required property var modelData
+                target: modelData
+                function onConnectionFailed(reason) {
+                    root.networkError = (modelData.name || "Network") + ": " + ConnectionFailReason.toString(reason) + ". Open network settings to check credentials.";
+                }
+            }
+        }
+    }
+
+    Instantiator {
+        id: bluetoothObservers
+        model: Bluetooth.devices
+        delegate: Connections {
+            required property var modelData
+            property bool connecting: false
+            target: modelData
+            function onStateChanged() {
+                if (!connecting)
+                    return;
+                if (modelData.state === BluetoothDeviceState.Connected)
+                    connecting = false;
+                else if (modelData.state === BluetoothDeviceState.Disconnected) {
+                    connecting = false;
+                    root.bluetoothError = "Could not connect to " + (modelData.name || modelData.address) + ". Open Bluetooth settings for details or pairing.";
+                }
+            }
+        }
     }
 
     PwObjectTracker {
@@ -275,18 +330,12 @@ Item {
                             text: Networking.backend === NetworkBackendType.None ? "Network service unavailable" : Networking.devices.values.length === 0 ? "No network devices available" : "Internet · " + NetworkConnectivity.toString(Networking.connectivity)
                         }
                         Repeater {
-                            model: Networking.devices
+                            model: root.section === "network" ? Networking.devices : null
                             delegate: ColumnLayout {
                                 id: networkDevice
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: 4
-                                Binding {
-                                    target: networkDevice.modelData.type === DeviceType.Wifi ? networkDevice.modelData : null
-                                    property: "scannerEnabled"
-                                    value: root.shell.panel === "network" && root.showNetworks && Networking.wifiEnabled
-                                    restoreMode: Binding.RestoreBindingOrValue
-                                }
                                 Label {
                                     Layout.fillWidth: true
                                     color: Theme.textOnSurfaceVariant
@@ -295,7 +344,6 @@ Item {
                                 Repeater {
                                     model: networkDevice.modelData.networks
                                     delegate: GroupButton {
-                                        id: networkButton
                                         required property var modelData
                                         Layout.fillWidth: true
                                         visible: root.showNetworks || modelData.connected
@@ -311,12 +359,6 @@ Item {
                                                 modelData.connect();
                                             else
                                                 root.launch(["foot", "-e", "nmtui"]);
-                                        }
-                                        Connections {
-                                            target: networkButton.modelData
-                                            function onConnectionFailed(reason) {
-                                                root.networkError = (networkButton.modelData.name || "Network") + ": " + ConnectionFailReason.toString(reason) + ". Open network settings to check credentials.";
-                                            }
                                         }
                                     }
                                 }
@@ -365,11 +407,9 @@ Item {
                             color: root.adapter ? Theme.error : Theme.textOnSurfaceVariant
                         }
                         Repeater {
-                            model: Bluetooth.devices
+                            model: root.section === "bluetooth" ? Bluetooth.devices : null
                             delegate: GroupButton {
-                                id: bluetoothButton
                                 required property var modelData
-                                property bool connecting: false
                                 Layout.fillWidth: true
                                 visible: modelData.connected || (root.showBluetooth && (modelData.paired || modelData.bonded))
                                 text: (modelData.name || modelData.address) + " · " + BluetoothDeviceState.toString(modelData.state)
@@ -378,25 +418,10 @@ Item {
                                 description: (modelData.connected ? "Disconnect " : "Connect ") + (modelData.name || modelData.address)
                                 onClicked: {
                                     root.bluetoothError = "";
-                                    if (modelData.connected) {
+                                    if (modelData.connected)
                                         modelData.disconnect();
-                                    } else {
-                                        connecting = true;
-                                        modelData.connect();
-                                    }
-                                }
-                                Connections {
-                                    target: bluetoothButton.modelData
-                                    function onStateChanged() {
-                                        if (!bluetoothButton.connecting)
-                                            return;
-                                        if (bluetoothButton.modelData.state === BluetoothDeviceState.Connected)
-                                            bluetoothButton.connecting = false;
-                                        else if (bluetoothButton.modelData.state === BluetoothDeviceState.Disconnected) {
-                                            bluetoothButton.connecting = false;
-                                            root.bluetoothError = "Could not connect to " + (bluetoothButton.modelData.name || bluetoothButton.modelData.address) + ". Open Bluetooth settings for details or pairing.";
-                                        }
-                                    }
+                                    else
+                                        root.connectBluetooth(modelData);
                                 }
                             }
                         }

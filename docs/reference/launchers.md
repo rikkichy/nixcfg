@@ -14,7 +14,7 @@ Source ownership paths below are repository-relative.
 
 `UtilityPicker.qml` supplies the launcher's native VPN, blue-light, power and emoji views. `UtilityData.js` parses exact VPN rows and pinned Unicode data. `quickshell.nix` supplies command dependencies and `QS_EMOJI_DATA`/`QS_VPN_CONFIG`.
 
-Bare Meta calls `quickshell -c expressive ipc call desktop toggle launcher` to open the apps-only grid on the focused monitor. Meta+Alt calls `desktop toggle tools`. The same chord dismisses its mode; the other chord changes modes. Quickshell supplies desktop metadata and change signals. GIO supplies separate app/tool visibility sets and performs launches because Quickshell 0.3.2 does not expose desktop visibility restrictions or fully implement desktop-file execution. Metadata snapshots must not retain native objects. The helper receives mode, exact desktop ID and optional action ID as separate argv items; it rechecks visibility and action membership at launch. GIO preserves terminal, working-directory and field-code semantics. `xdg-terminal-exec` uses the managed `foot.desktop` preference.
+Bare Meta opens the apps-only grid on the focused monitor, and Meta+Alt opens Settings. Both use the [native shortcut path](quickshell.md#ownership-and-api-boundaries). The same chord dismisses its mode; the other chord changes modes. Quickshell supplies desktop metadata and change signals. GIO supplies separate app/tool visibility sets and performs launches because Quickshell 0.3.2 does not expose desktop visibility restrictions or fully implement desktop-file execution. Metadata snapshots must not retain native objects. The helper receives mode, exact desktop ID and optional action ID as separate argv items; it rechecks visibility and action membership at launch. GIO preserves terminal, working-directory and field-code semantics. `xdg-terminal-exec` uses the managed `foot.desktop` preference.
 
 The GIO visibility snapshot loads at shell start and refreshes on native desktop-entry
 changes, so the first open needs no scan. Opening an unchanged Apps or Settings view does not spawn another scan.
@@ -37,7 +37,7 @@ the background. Applies run one at a time: a reopened gallery shows “Applying 
 with disabled tiles until it finishes. Failures arrive as a critical `notify-send`
 notification and in the shell log. Other process completions are scoped to the opened
 view so an old request cannot close or overwrite a newer one.
-Utility tiles and shortcuts use `desktop toggle night-light|vpn|power|emoji`.
+Utility desktop entries use `desktop toggle night-light|vpn|power|emoji`.
 
 ## Picker input safety
 

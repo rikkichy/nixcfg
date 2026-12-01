@@ -128,11 +128,15 @@ let
     '';
   };
 
-  mkPicker = { name, defaultDir, ipcMode, extensions, cacheName, onEmpty, label, preview, apply, runtimeInputs }:
+  mkPicker = { name, defaultDir, ipcMode, extensions, cacheName, fallback ? null, label, preview, apply, runtimeInputs }:
+    let
+      extensionFilter = lib.concatMapStringsSep " -o " (ext: "-iname '*.${ext}'") extensions;
+    in
     pkgs.writeShellApplication {
       inherit name;
       runtimeInputs = with pkgs; [ quickshell jq coreutils findutils ] ++ runtimeInputs;
       text = ''
+        chosen=""
         case "$#:''${1-}" in
           0:) dir="${defaultDir}" ;;
           2:--list) dir="$2" ;;
@@ -149,12 +153,54 @@ let
           exit 1
         }
 
-        mapfile -d "" -t files < <(find "$dir" -mindepth 1 -name '.*' -type d -prune -o -type f \
-          \( ${lib.concatMapStringsSep " -o " (ext: "-iname '*.${ext}'") extensions} \) \
-          -printf '%p\0%T@:%s\0' 2>/dev/null)
+        scan_collection() {
+          if [[ -d "$dir" ]]; then
+            find "$dir" -mindepth 1 -name '.*' -type d -prune -o -type f \
+              \( ${extensionFilter} \) -printf '%p\0%T@:%s\0'
+            return
+          fi
+          local parent="$dir"
+          while [[ ! -e "$parent" && "$parent" != / ]]; do
+            parent="''${parent%/*}"
+            parent="''${parent:-/}"
+          done
+          [[ -d "$parent" && -x "$parent" ]] || die "Cannot read collection $dir"
+        }
+
+        fallback=${lib.escapeShellArg (if fallback == null then "" else "${fallback}")}
+        prefix="''${dir%/}/"
         empty=false
-        if [ "''${#files[@]}" -eq 0 ]; then
-          ${onEmpty}
+        if [[ "$1" == --list || ( -n "$fallback" && "$chosen" == "$fallback" ) ]]; then
+          exec {scan_fd}< <(scan_collection)
+          scan_pid=$!
+          mapfile -d "" -t files <&"$scan_fd"
+          exec {scan_fd}<&-
+          wait "$scan_pid" || die "Cannot read collection $dir"
+          if [[ ! -v files[0] ]]; then
+            [[ -n "$fallback" ]] || die "No videos in $dir"
+            empty=true
+            files=("$fallback" builtin)
+          fi
+        fi
+
+        if [[ "$1" != --list ]]; then
+          if [[ -n "$fallback" && "$chosen" == "$fallback" ]]; then
+            "$empty" || die "Selection is no longer in $dir"
+            revision=builtin
+          else
+            relative="''${chosen#"$prefix"}"
+            [[ "$chosen" == "$prefix"* && -n "$relative" && "/$relative" != */.*/* ]] \
+              || die "Selection is no longer in $dir"
+            if ! IFS= read -r -d "" canonical < <(realpath -e -z -- "$chosen") || [[ "$chosen" != "$canonical" ]]; then
+              die "Selection is no longer in $dir"
+            fi
+            revision=$(find "$chosen" -maxdepth 0 -type f \( ${extensionFilter} \) -printf '%T@:%s')
+            [[ -n "$revision" ]] || die "Selection is no longer in $dir"
+          fi
+          if [[ "$1" == --apply ]]; then
+            ${apply}
+            exit 0
+          fi
         fi
 
         cache="''${XDG_CACHE_HOME:-${config.xdg.cacheHome}}/${cacheName}/thumbs/v2"
@@ -166,10 +212,10 @@ let
           for ((i = 0; i < ''${#files[@]}; i += 2)); do
             f="''${files[$i]}"
             revision="''${files[$((i + 1))]}"
-            preview="$cache/''${f#"$dir/"}/$revision.jpg"
+            preview="$cache/''${f#"$prefix"}/$revision.jpg"
             if [ ! -s "$preview" ] || [ "$f" -nt "$preview" ]; then preview=""; fi
             printf '%s\0%s\0%s\0' "$f" "$revision" "$preview"
-          done | jq -Rs --argjson builtin "$empty" --arg dir "$dir/" '
+          done | jq -Rs --argjson builtin "$empty" --arg dir "$prefix" '
             [split("\u0000") | .[:-1] | range(0; length; 3) as $i |
               (.[$i] | ltrimstr($dir) | split("/")) as $parts |
               {name: (if $builtin then "Built-in default" else
@@ -179,25 +225,9 @@ let
           exit 0
         fi
 
-        valid=false
-        for ((i = 0; i < ''${#files[@]}; i += 2)); do
-          f="''${files[$i]}"
-          if [ "$chosen" = "$f" ] && [ -f "$f" ] && [ ! -L "$f" ]; then
-            valid=true
-            break
-          fi
-        done
-        if ! "$valid"; then
-          die "Selection is no longer in $dir"
-        fi
-        if [ "$1" = --preview ]; then
-          preview="$cache/''${chosen#"$dir/"}/''${files[$((i + 1))]}.jpg"
-          ${preview}
-          jq -n --arg preview "$preview" '{preview: $preview}'
-          exit 0
-        fi
-
-        ${apply}
+        preview="$cache/''${chosen#"$prefix"}/$revision.jpg"
+        ${preview}
+        jq -n --arg preview "$preview" --arg revision "$revision" '{preview: $preview, revision: $revision}'
       '';
     };
 in
@@ -211,10 +241,7 @@ in
       ipcMode = "wallpapers";
       extensions = [ "jpg" "jpeg" "png" "webp" ];
       cacheName = "wallpaper";
-      onEmpty = ''
-        empty=true
-        files=(${defaultWallpaper} builtin)
-      '';
+      fallback = defaultWallpaper;
       label = ".";
       preview = ''
         ${wallpaperFrame}/bin/wallpaper-frame --preview-image "$chosen" "$preview"
@@ -233,9 +260,6 @@ in
       ipcMode = "animated-wallpapers";
       extensions = [ "mp4" "webm" "mkv" "mov" "gif" ];
       cacheName = "animated-wallpaper";
-      onEmpty = ''
-        die "No videos in $dir"
-      '';
       label = ''sub("\\.[^.]*$"; "")'';
       preview = ''
         ${wallpaperFrame}/bin/wallpaper-frame --preview-video "$chosen" "$preview" \

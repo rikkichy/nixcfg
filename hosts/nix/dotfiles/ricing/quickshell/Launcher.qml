@@ -54,10 +54,14 @@ PanelWindow {
     readonly property var results: {
         if (!query)
             return entries;
-        return entries.map(app => ({ app, score: score(app.nameKey, query) || (app.keywords.includes(query) ? 1 : 0) }))
-            .filter(result => result.score > 0)
-            .sort((a, b) => b.score - a.score || a.app.name.localeCompare(b.app.name))
-            .map(result => result.app);
+        const matches = [];
+        for (const app of entries) {
+            const rank = score(app.nameKey, query) || (app.keywords.includes(query) ? 1 : 0);
+            if (rank > 0)
+                matches.push({ app, score: rank });
+        }
+        matches.sort((a, b) => b.score - a.score || a.app.name.localeCompare(b.app.name));
+        return matches.map(result => result.app);
     }
 
     function score(name, query) {
@@ -103,7 +107,7 @@ PanelWindow {
         if (!opened || !wallpaperMode || wallpaperListProcess.running)
             return;
         wallpaperListProcess.generation = generation;
-        wallpaperListProcess.exec([wallpaperHelper, "--list", directory]);
+        wallpaperListProcess.run([wallpaperHelper, "--list", directory]);
     }
 
     function fileUrl(path, revision) {
@@ -155,8 +159,7 @@ PanelWindow {
             worker.key = entry.previewKey;
             worker.revision = entry.revision;
             worker.generation = generation;
-            worker.preview = "";
-            worker.exec([wallpaperHelper, "--preview", entry.path, directory]);
+            worker.run([wallpaperHelper, "--preview", entry.path, directory]);
         }
     }
 
@@ -182,7 +185,7 @@ PanelWindow {
         if (wallpaperMode) {
             if (wallpaperApply.running)
                 return;
-            wallpaperApply.exec([wallpaperHelper, "--apply", app.path, directory]);
+            wallpaperApply.run([wallpaperHelper, "--apply", app.path, directory]);
             close();
             return;
         }
@@ -258,85 +261,97 @@ PanelWindow {
             }
         }
     }
-    Process {
+    component WallpaperProcess: Process {
+        property bool pending: false
+        signal completed(int code, int status)
+
+        function run(args) {
+            pending = true;
+            exec(args);
+        }
+
+        function finish(code, status) {
+            if (!pending)
+                return;
+            pending = false;
+            completed(code, status);
+        }
+
+        onExited: (code, status) => finish(code, status)
+        onRunningChanged: if (!running)
+            finish(-1, -1)
+    }
+
+    WallpaperProcess {
         id: wallpaperListProcess
         property int generation: -1
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!launcher.opened || wallpaperListProcess.generation !== launcher.generation || !launcher.wallpaperMode)
-                    return;
-                try {
-                    const entries = JSON.parse(text);
-                    if (!Array.isArray(entries) || !entries.every(entry => entry
-                            && typeof entry.name === "string"
-                            && typeof entry.path === "string" && entry.path.startsWith("/")
-                            && typeof entry.preview === "string"
-                            && (entry.preview.startsWith("/") || entry.preview === "")
-                            && typeof entry.revision === "string"))
-                        throw new Error("Invalid wallpaper list");
-                    launcher.wallpapers = entries.map(entry => ({
-                        name: entry.name,
-                        nameKey: entry.name.toLocaleLowerCase(),
-                        keywords: "",
-                        path: entry.path,
-                        revision: entry.revision,
-                        previewKey: launcher.previewKey(entry.path, entry.revision),
-                        preview: entry.preview ? launcher.fileUrl(entry.preview, entry.revision)
-                            : launcher.previewCache.get(launcher.previewKey(entry.path, entry.revision)) || ""
-                    }));
-                } catch (error) {
-                    launcher.errorMessage = "Could not read wallpapers.";
-                    console.warn(error);
-                }
-            }
-        }
+        stdout: StdioCollector { id: wallpaperListOutput }
         stderr: StdioCollector { id: wallpaperListErrors }
-        onExited: (exitCode, exitStatus) => {
+        onCompleted: (exitCode, exitStatus) => {
             if (!launcher.opened || generation !== launcher.generation) {
-                Qt.callLater(() => launcher.loadWallpapers());
+                Qt.callLater(launcher.loadWallpapers);
                 return;
             }
             launcher.wallpaperLoading = false;
-            if (exitCode !== 0 || exitStatus !== 0)
-                launcher.errorMessage = wallpaperListErrors.text.trim() || "Could not read wallpapers.";
+            if (exitCode !== 0 || exitStatus !== 0) {
+                launcher.errorMessage = (exitCode < 0 ? "" : wallpaperListErrors.text.trim()) || "Could not read wallpapers.";
+                return;
+            }
+            try {
+                const entries = JSON.parse(wallpaperListOutput.text);
+                if (!Array.isArray(entries) || !entries.every(entry => entry
+                        && typeof entry.name === "string"
+                        && typeof entry.path === "string" && entry.path.startsWith("/")
+                        && typeof entry.preview === "string"
+                        && (entry.preview.startsWith("/") || entry.preview === "")
+                        && typeof entry.revision === "string"))
+                    throw new Error("Invalid wallpaper list");
+                launcher.wallpapers = entries.map(entry => ({
+                    name: entry.name,
+                    nameKey: entry.name.toLocaleLowerCase(),
+                    keywords: "",
+                    path: entry.path,
+                    revision: entry.revision,
+                    previewKey: launcher.previewKey(entry.path, entry.revision),
+                    preview: entry.preview ? launcher.fileUrl(entry.preview, entry.revision)
+                        : launcher.previewCache.get(launcher.previewKey(entry.path, entry.revision)) || ""
+                }));
+            } catch (error) {
+                launcher.errorMessage = "Could not read wallpapers.";
+                console.warn(error);
+            }
         }
     }
     Instantiator {
         id: previewWorkers
         model: 4
-        delegate: Process {
-            id: previewWorker
+        delegate: WallpaperProcess {
             property string key: ""
             property string revision: ""
             property int generation: -1
-            property string preview: ""
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    if (!launcher.opened || previewWorker.generation !== launcher.generation)
-                        return;
-                    try {
-                        const result = JSON.parse(text);
-                        if (!result || typeof result.preview !== "string" || !result.preview.startsWith("/"))
-                            throw new Error("Invalid wallpaper preview");
-                        previewWorker.preview = launcher.fileUrl(result.preview, previewWorker.revision);
-                    } catch (error) {
-                        console.warn(error);
-                    }
-                }
-            }
+            stdout: StdioCollector { id: previewOutput }
             stderr: StdioCollector { id: previewErrors }
-            onExited: (exitCode, exitStatus) => {
+            onCompleted: (exitCode, exitStatus) => {
                 if (launcher.opened && generation === launcher.generation) {
-                    const success = exitCode === 0 && exitStatus === 0 && preview;
-                    launcher.previewStates.set(key, success ? preview : null);
-                    if (success) {
-                        launcher.previewCache.delete(key);
+                    let preview = null;
+                    if (exitCode === 0 && exitStatus === 0) {
+                        try {
+                            const result = JSON.parse(previewOutput.text);
+                            if (!result || typeof result.preview !== "string" || !result.preview.startsWith("/") || result.revision !== revision)
+                                throw new Error("Wallpaper preview does not match the listed revision");
+                            preview = launcher.fileUrl(result.preview, revision);
+                        } catch (error) {
+                            console.warn(error);
+                        }
+                    } else {
+                        console.warn((exitCode < 0 ? "" : previewErrors.text.trim()) || "Wallpaper preview unavailable: " + command[2]);
+                    }
+                    launcher.previewStates.set(key, preview);
+                    launcher.previewCache.delete(key);
+                    if (preview) {
                         launcher.previewCache.set(key, preview);
                         if (launcher.previewCache.size > 128)
                             launcher.previewCache.delete(launcher.previewCache.keys().next().value);
-                    } else {
-                        launcher.previewCache.delete(key);
-                        console.warn(previewErrors.text.trim() || "Wallpaper preview unavailable: " + command[2]);
                     }
                     launcher.previewStatesChanged();
                 }
@@ -345,13 +360,13 @@ PanelWindow {
             }
         }
     }
-    Process {
+    WallpaperProcess {
         id: wallpaperApply
         stderr: StdioCollector { id: applyErrors }
-        onExited: (exitCode, exitStatus) => {
+        onCompleted: (exitCode, exitStatus) => {
             if (exitCode === 0 && exitStatus === 0)
                 return;
-            const reason = applyErrors.text.trim() || "The wallpaper could not be applied.";
+            const reason = (exitCode < 0 ? "" : applyErrors.text.trim()) || "The wallpaper could not be applied.";
             console.warn(reason);
             Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=critical", "--", "Wallpaper could not be applied", reason]);
         }
@@ -615,52 +630,60 @@ PanelWindow {
                                     }
                                 }
                             }
-                            Rectangle {
+                            Loader {
                                 anchors.centerIn: parent
-                                width: 48
-                                height: 48
-                                radius: 24
-                                visible: !launcher.wallpaperMode && !tile.modelData.glyph
-                                color: Theme.surfaceContainerHighest
+                                active: !launcher.wallpaperMode
+                                sourceComponent: tile.modelData.glyph ? glyphArtwork : iconArtwork
                             }
-                            Item {
-                                anchors.centerIn: parent
-                                width: 48
-                                height: 48
-                                visible: !launcher.wallpaperMode && appIcon.status === Image.Ready
-                                layer.enabled: visible
-                                layer.effect: MultiEffect {
-                                    colorization: 1
-                                    colorizationColor: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                                    maskEnabled: true
-                                    maskSource: iconMask
-                                    maskThresholdMin: 0.5
-                                    maskSpreadAtMin: 1
+                            Component {
+                                id: iconArtwork
+                                Item {
+                                    width: 48
+                                    height: 48
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 24
+                                        color: Theme.surfaceContainerHighest
+                                    }
+                                    Item {
+                                        anchors.fill: parent
+                                        visible: appIcon.status === Image.Ready
+                                        layer.enabled: visible
+                                        layer.effect: MultiEffect {
+                                            colorization: 1
+                                            colorizationColor: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                            maskEnabled: true
+                                            maskSource: iconMask
+                                            maskThresholdMin: 0.5
+                                            maskSpreadAtMin: 1
+                                        }
+                                        Image {
+                                            id: appIcon
+                                            anchors.centerIn: parent
+                                            width: 56
+                                            height: 56
+                                            source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
+                                            sourceSize: Qt.size(56, 56)
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                        }
+                                    }
+                                    BoxIcon {
+                                        anchors.centerIn: parent
+                                        width: 40
+                                        height: 40
+                                        visible: appIcon.status !== Image.Ready
+                                        name: "boxicons-layers-filled"
+                                        tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                    }
                                 }
-                                Image {
-                                    id: appIcon
-                                    anchors.centerIn: parent
-                                    width: 56
-                                    height: 56
-                                    source: !launcher.wallpaperMode && tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
-                                    sourceSize: Qt.size(56, 56)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
+                            }
+                            Component {
+                                id: glyphArtwork
+                                Text {
+                                    text: tile.modelData.glyph || ""
+                                    font.pixelSize: 36
                                 }
-                            }
-                            BoxIcon {
-                                anchors.centerIn: parent
-                                width: 40
-                                height: 40
-                                visible: !launcher.wallpaperMode && !tile.modelData.glyph && appIcon.status !== Image.Ready
-                                name: "boxicons-layers-filled"
-                                tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                            }
-                            Text {
-                                anchors.centerIn: parent
-                                visible: !!tile.modelData.glyph
-                                text: tile.modelData.glyph || ""
-                                font.pixelSize: 36
                             }
                         }
                         Text {
