@@ -12,9 +12,8 @@ let
     templates = let cfg = config.xdg.configHome; in {
       quickshell = template ../../dotfiles/ricing/matugen/templates/quickshell.json "${cfg}/quickshell/colors.json";
       gtk3 = template ../../dotfiles/ricing/matugen/templates/gtk.css "${cfg}/gtk-3.0/gtk.css";
-      gtk4 = template ../../dotfiles/ricing/matugen/templates/gtk.css "${cfg}/gtk-4.0/gtk.css";
+      gtk4 = template ../../dotfiles/ricing/matugen/templates/gtk4.css "${cfg}/gtk-4.0/gtk.css";
       thunar3 = template ../../dotfiles/ricing/matugen/templates/thunar.css "${cfg}/gtk-3.0/thunar.css";
-      thunar4 = template ../../dotfiles/ricing/matugen/templates/thunar.css "${cfg}/gtk-4.0/thunar.css";
       hypr = template ../../dotfiles/ricing/matugen/templates/hypr-scheme.lua "${cfg}/hypr/scheme/current.lua";
       hyprtoolkit = template ../../dotfiles/ricing/matugen/templates/hyprtoolkit.conf "${cfg}/hypr/hyprtoolkit.conf";
       terminal = template ../../../../common/dotfiles/matugen/templates/terminal-colors.conf terminalColours;
@@ -100,7 +99,7 @@ let
       extension=png
       if [ "$mode" != full ]; then
         extension=jpg
-        encode=(-vf scale=640:360:force_original_aspect_ratio=decrease:out_range=full -pix_fmt yuvj420p -q:v 3)
+        encode=(-vf scale=640:360:force_original_aspect_ratio=decrease:out_range=full -pix_fmt yuv420p -color_range pc -q:v 3)
         if [ "$mode" = --preview-image ]; then
           seek=()
         else

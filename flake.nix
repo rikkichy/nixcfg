@@ -44,6 +44,7 @@
       nixcfgPath = "/etc/nixos";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
+      darwinPkgs = nixpkgs.legacyPackages.aarch64-darwin;
       homeManager = {
         useGlobalPkgs = true;
         useUserPackages = true;
@@ -60,16 +61,18 @@
       cacheTargets.${system} = cacheTargets;
       packages.${system} = cacheTargets // {
         install = pkgs.callPackage ./install.nix { };
+        filen-beta = pkgs.callPackage ./common/pkgs/filen-beta.nix { };
         hysteria-setup = pkgs.callPackage ./hysteria-setup.nix { };
         attic-setup = pkgs.callPackage ./attic-setup.nix { };
         secureboot-setup = pkgs.callPackage ./secureboot-setup.nix { };
         vts-opendeck = inputs.vts-opendeck.packages.${system}.default;
       };
-      packages.aarch64-darwin.hysteria-setup =
-        nixpkgs.legacyPackages.aarch64-darwin.callPackage ./hysteria-setup.nix { };
+      packages.aarch64-darwin = {
+        filen-beta = darwinPkgs.callPackage ./common/pkgs/filen-beta.nix { };
+        hysteria-setup = darwinPkgs.callPackage ./hysteria-setup.nix { };
+      };
 
       nixosConfigurations.nixos-server = nixpkgs.lib.nixosSystem {
-        inherit system;
         specialArgs = { inherit inputs nixcfgPath; };
         modules = [
           ./hosts/nixos-server
@@ -98,7 +101,6 @@
       };
 
       nixosConfigurations.nix = nixpkgs.lib.nixosSystem {
-        inherit system;
         specialArgs = { inherit inputs nixcfgPath; };
         modules = [
           ./hosts/nix

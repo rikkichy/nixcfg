@@ -33,7 +33,6 @@
   };
 
   services.udev.packages = [
-    pkgs.yubikey-personalization
     pkgs.wooting-udev-rules
 
     (pkgs.writeTextDir "lib/udev/rules.d/70-lc87.rules" ''

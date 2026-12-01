@@ -365,7 +365,7 @@ Cache misses can compile external modules locally, even when the kernel itself i
 Build and boot-check this combination on the actual desktop before relying on it.
 
 Use the [first-build cache procedure](nix.md#updates-and-prebuilt-systems) before the new trust settings are active.
-Later, `nh os build --no-nom path:/etc/nixos --hostname nix --no-update-lock-file` builds without activation.
+Later, `nh os build --no-rom path:/etc/nixos --hostname nix --no-update-lock-file` builds without activation.
 No content-addressed-derivation bootstrap is required.
 
 Limine Secure Boot signing, configuration/artifact hash authentication and TPM

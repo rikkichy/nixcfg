@@ -75,7 +75,6 @@ in
         "file://${config.home.homeDirectory}/GamesExternal"
       ];
     };
-    gtk4.extraConfig.gtk-application-prefer-dark-theme = 0;
   };
 
   services.mpris-proxy.enable = true;

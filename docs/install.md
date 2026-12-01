@@ -51,10 +51,26 @@ login, and key-only SSH on port 22. SSH password/keyboard-interactive
 authentication and root login are disabled. No desktop session is enabled.
 
 Both Linux hosts use the shared UEFI Limine policy in
-`common/modules/nixos-limine.nix`, retaining ten generations. The desktop keeps
-its one-second menu timeout. The server displays the menu for five seconds.
-Darwin does not import this module. LUKS/FIDO2 policy is independent of the loader.
+`common/modules/nixos-limine.nix`, with Nixpkgs' Rust `limine-install-ng`
+installer and a ten-generation limit. It writes `/boot/limine/limine.conf`
+and `/boot/efi/limine/BOOTX64.EFI` on the existing ESP. The desktop keeps
+its one-second menu timeout, measured boot and Secure Boot signing with the
+existing sbctl identity. The server keeps its five-second menu timeout and
+UEFI entry without desktop signing. LUKS/FIDO2 policy is independent of the loader.
 
+On existing systems, changing the installer is a bootloader update. Before
+separately approved activation, retain a known-working generation, a recovery
+ISO, a working disk passphrase and a backup of the matching EFI image,
+configuration and referenced boot files. The Rust installer reports failures
+from config-hash enrollment and signing; the ESP update can still be partial.
+Stop and repair an installation failure before rebooting.
+
+**Operator acceptance is pending.** Before reboot, inspect the Limine firmware
+entry and configuration; on the desktop, check the installed signature and
+enrolled config hash using the [Secure Boot runbook](nix-security.md#secure-boot-with-limine).
+After separately approved cold boots, check generation selection and disk
+unlock with token and passphrase on both hosts, plus
+[TPM measurements](nix-security.md#measured-boot) on the desktop.
 
 Before installation, ensure that the checkout contains the server's FIDO2 SSH public
 key in `hosts/nixos-server/default.nix`. Cloning does not include edits on another

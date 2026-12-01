@@ -1,6 +1,7 @@
 {
   boot.loader.limine = {
     enable = true;
+    enableNg = true;
     efiSupport = true;
     maxGenerations = 10;
   };

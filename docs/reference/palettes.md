@@ -30,10 +30,19 @@ Only the colorscheme code is deployed by Home Manager.
 Palettes are generated only after display acceptance. See the canonical
 [wallpaper state machine](wallpapers.md) for apply ordering, failures and success-record semantics.
 Matugen writes `hypr/scheme/current.lua`, `hypr/hyprtoolkit.conf`,
-`quickshell/colors.json`, both GTK and Thunar styles,
+`quickshell/colors.json`, both GTK styles and the Thunar stylesheet,
 btop and Qt palettes, and terminal colours.
 GTK3/GTK4 outputs remain separate entries: this matugen pin loses earlier paths
 in multi-output templates.
+
+GTK3 keeps the named colors, selection styling and `thunar.css` import in
+`gtk.css`. The pinned Thunar uses GTK3. GTK4 uses `gtk4.css` to provide the
+palette through libadwaita's CSS custom properties. Libadwaita derives its
+standalone accent and uses `color-mix()` for selection tints. Application CSS
+that still reads deprecated named colors uses the theme's compatibility values.
+The GTK4 dark preference comes from `org.gnome.desktop.interface`'s dconf
+`color-scheme` setting.
+
 Consequences:
 
 - **Never put those paths under `xdg.configFile`.** Home Manager files are

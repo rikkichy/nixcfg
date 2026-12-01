@@ -10,7 +10,7 @@
       command = "/run/current-system/sw/bin/fish";
       keybind = [ "global:ctrl+cmd+enter=toggle_quick_terminal" ];
       background-opacity = 0.4;
-      background-blur-radius = 20;
+      background-blur = 20;
       font-family = "DepartureMono Nerd Font";
       font-size = 18;
       cursor-style = "block";
@@ -19,7 +19,7 @@
       adjust-cell-height = 2;
       window-padding-balance = true;
       resize-overlay = "never";
-      scrollback-limit = 10000;
+      scrollback-limit-bytes = 10000;
     };
   };
 }

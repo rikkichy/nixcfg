@@ -140,8 +140,9 @@ are fatal and retain the animated record.
   regardless of creation order.
 - `wallpaper-frame VIDEO OUTPUT` extracts the full-resolution backing PNG using
   accurate three-second seeking, retrying empty output from the start.
-  `--preview-image` and `--preview-video` select bounded full-range JPEG output;
-  video previews use keyframe-only decoding near three seconds and retry from
+  `--preview-image` and `--preview-video` select bounded JPEG output, scaling to
+  full range and passing `yuv420p` with explicit full range to the encoder.
+  Video previews use keyframe-only decoding near three seconds and retry from
   the start when no usable frame is produced.
   Nonempty outputs are reused when the source is not newer. Extraction stages
   beside the destination and replaces it only after successful nonempty output.

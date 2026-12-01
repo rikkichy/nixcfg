@@ -1,5 +1,5 @@
 ---
-description: Explore a change read-only and produce an implementation plan
+description: Explore a nixcfg change read-only and produce an implementation plan
 argument-hint: "<goal>"
 ---
 Plan this change without modifying files: $@

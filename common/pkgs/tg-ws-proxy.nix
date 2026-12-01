@@ -6,7 +6,7 @@
 
 python3Packages.buildPythonApplication {
   pname = "tg-ws-proxy";
-  version = "1.11.1-unstable-${builtins.substring 0 8 (src.rev or "00000000")}";
+  version = "1.12.0";
   inherit src;
 
   pyproject = true;
@@ -40,6 +40,9 @@ python3Packages.buildPythonApplication {
 
   postPatch = ''
     substituteInPlace pyproject.toml \
+      --replace-fail 'license = { name = "MIT", file = "LICENSE" }' 'license = "MIT"
+    license-files = ["LICENSE"]' \
+      --replace-fail '  "License :: OSI Approved :: MIT License",' "" \
       --replace-fail 'tg-ws-proxy-tray-win = "windows:main"' "" \
       --replace-fail 'tg-ws-proxy-tray-macos = "macos:main"' "" \
       --replace-fail 'tg-ws-proxy-tray-linux = "linux:main"' "" \

@@ -5,7 +5,7 @@ Related: [Desktop Linux](nix.md) · [macOS](ne.md) · [Server](nixos-server.md)
 ## Rebuild commands
 
 All three hosts import the system module `common/modules/nh.nix`, which installs
-`nh`, sets `NH_FLAKE=/etc/nixos`, enables flakes and sets default substituters. Use `nh os switch --no-nom` on desktop
+`nh`, sets `NH_FLAKE=/etc/nixos`, enables flakes and sets default substituters. Use `nh os switch --no-rom` on desktop
 `nix`, `nh os switch` on the server, and `nh darwin switch --hostname ne` on the Mac.
 Keep `--hostname ne` when the Mac's
 local hostname differs from the flake attribute. The server does not need
@@ -17,7 +17,7 @@ for OS commands. For an explicit checkout/host, use
 Switching activates the configuration and requires separate operator approval.
 Source edits and successful verification do not grant that approval.
 All three hosts use `nh` from the main Nixpkgs input, with its built-in progress renderer.
-`--no-rom` selects native Nix output. The examples use its alias `--no-nom`.
+`--no-rom` selects native Nix output.
 
 `--no-update-lock-file` rejects implicit pin changes. See the
 [desktop prebuild workflow](nix.md#updates-and-prebuilt-systems) to retain a
@@ -118,6 +118,9 @@ Nix's grammar downloads on first use, so a fresh offline installation needs a po
 AST rewrites are syntax-based, not symbol-aware. Use LSP for references and renames.
 Diagnostics and AST matches do not prove builds, activation, boot, or runtime behavior.
 See [AGENTS.md](../AGENTS.md) for repository development policy.
+
+In this checkout, `/nixcfg-plan <goal>` starts a read-only repository plan and
+`/nixcfg-review [focus]` reviews the complete working-tree diff.
 
 Repository instructions use nested `AGENTS.md` files beside the source.
 OMP automatically loads the root-to-working-directory chain when a session starts.

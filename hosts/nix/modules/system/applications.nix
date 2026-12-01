@@ -14,6 +14,7 @@ in
     google-chrome
 
     filen-cli
+    inputs.self.packages.${stdenv.hostPlatform.system}.filen-beta
 
 
     yubioath-flutter
@@ -91,7 +92,12 @@ in
       TranslateEnabled = false;
       PasswordManagerEnabled = false;
       AutofillAddressEnabled = false;
-      AutofillCreditCardEnabled = false;
+      AutofillSettings = [
+        {
+          url_pattern = "*";
+          blocked_types = [ "payments" ];
+        }
+      ];
       SavingBrowserHistoryDisabled = true;
       SearchSuggestEnabled = false;
       DefaultSearchProviderName = "Google";

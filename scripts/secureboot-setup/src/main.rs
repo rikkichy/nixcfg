@@ -412,7 +412,7 @@ fn activate(session: &Session, repository: &Path) -> Result<()> {
     session.confirm("Activate the reviewed checkout with nh os switch and update signed EFI boot files?")?;
     let mut flake = OsString::from("path:");
     flake.push(repository);
-    session.run(Command::new("nh").args(["os", "switch", "--bypass-root-check", "--no-nom", "--hostname", "nix"]).arg(flake), false)?;
+    session.run(Command::new("nh").args(["os", "switch", "--bypass-root-check", "--no-rom", "--hostname", "nix"]).arg(flake), false)?;
     Ok(())
 }
 fn firmware_step(enrolled: bool) {

@@ -382,6 +382,8 @@ macOS may ask once to allow its Keychain item; choose **Always Allow**.
 so end the running one with `launchctl kill TERM gui/$(id -u)/org.nix-community.home.filen-sync`.
 Failure modes are in [packages](reference/packages.md#filen).
 
+For the separate manual `filen-beta` command, see the [Rust beta runbook](reference/packages.md#rust-beta-for-manual-use).
+
 ## Project environments
 
 Project toolchains belong to each project's flake: enter its checkout with `nix develop`.

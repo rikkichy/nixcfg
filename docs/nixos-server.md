@@ -126,6 +126,8 @@ timezone. `ri` can manage Docker and NetworkManager. Docker membership is
 root-equivalent. Pruning may remove stopped containers and unused resources,
 but does not opt into volume pruning. PC/SC access is granted only to `ri` for
 context/card operations. SSH authentication does not forward a client YubiKey.
+The server uses the [shared YubiKey USB rule](reference/boot-auth-secrets.md#yubikey-usb-device-access-on-both-linux-hosts)
+for local devices.
 
 Both Linux hosts share NetworkManager and Avahi. Mihomo/TUN, the `vpn` command
 and VPN secret provisioning belong only to the desktop host `nix`.

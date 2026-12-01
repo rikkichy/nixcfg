@@ -54,11 +54,6 @@ let
     };
     enable_a_ping = false;
     media_router.enable_media_router = false;
-    privacy_sandbox.m1 = {
-      topics_enabled = false;
-      fledge_enabled = false;
-      ad_measurement_enabled = false;
-    };
     webrtc.ip_handling_policy = "default_public_interface_only";
     net.network_prediction_options = 3;
     vertical_tabs.enabled = true;

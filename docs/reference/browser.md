@@ -27,11 +27,17 @@ require user consent; neither the profile nor a Nix switch locks Launch Services
 `chrome://policy` shows the loaded policies and their source.
 
 Translation and the browser password manager are disabled by policy, and Google is
-the managed default search engine. Address and payment-card autofill and address-bar
-search suggestions are off on both hosts (`AutofillAddressEnabled`,
-`AutofillCreditCardEnabled`, `SearchSuggestEnabled`): mandatory on the desktop,
-recommended on the Mac. Address autofill also gates Autocomplete, the dropdown of
-previously typed field values such as emails and usernames.
+the managed default search engine. Address-bar search suggestions
+(`SearchSuggestEnabled`) are off on both hosts: mandatory on the desktop,
+recommended on the Mac.
+
+On the desktop, mandatory [`AutofillSettings`](https://chromeenterprise.google/policies/#AutofillSettings)
+blocks filling and saving payment methods on all sites. `AutofillAddressEnabled`
+remains off because it also gates Autocomplete, the history of previously typed
+field values. The replacement filters recognized data types without disabling
+form history for every field. The Mac keeps `AutofillAddressEnabled` and
+`AutofillCreditCardEnabled` off as user-overridable defaults because
+`AutofillSettings` is mandatory-only.
 
 Browsing history is not saved. The desktop enforces `SavingBrowserHistoryDisabled`, which
 also turns off tab sync. Chrome ignores that policy at recommended level, so on the
@@ -116,7 +122,7 @@ Seeded values are ordinary user settings, not policy, and stay changeable in Set
   misspelled key, and `in_product_help.ntp_promos.disabled`). The desktop's managed
   `NewTabPageLocation` replaces that page there.
 - third-party cookies blocked (`profile.cookie_controls_mode = 1`), hyperlink-auditing
-  pings, Cast media router, Privacy Sandbox ad APIs and usage/crash reporting off
+  pings, Cast media router and usage/crash reporting off
 - WebRTC exposes only the default public interface (`webrtc.ip_handling_policy =
   "default_public_interface_only"`), hiding local addresses without forcing relays
 - `strict-origin-isolation` and `origin-keyed-processes-by-default` enabled through
@@ -125,7 +131,7 @@ Seeded values are ordinary user settings, not policy, and stay changeable in Set
   shows them in `--enable-features`. DNS over HTTPS is left at Chrome's default because
   the desktop resolves through Mihomo.
 
-Chrome 157 has no recommendable policy for most of these, and Mac Chrome treats
+Chrome has no recommendable policy for most of these, and Mac Chrome treats
 plain user defaults as recommended policy only. To apply the seed to an existing
 profile, close the browser and move its data directory aside before activation.
 Chrome's `settingsPrivate` API and `navigator.permissions` in a disposable

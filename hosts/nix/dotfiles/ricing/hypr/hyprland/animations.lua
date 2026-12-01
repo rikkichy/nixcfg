@@ -4,8 +4,8 @@ hl.config({
     },
 })
 
-hl.curve("expressiveSpatial", { type = "spring", mass = 1, stiffness = 800, dampening = 2 * 0.6 * math.sqrt(800) })
-hl.curve("expressivePaging", { type = "spring", mass = 1, stiffness = 800, dampening = 2 * 0.85 * math.sqrt(800) })
+hl.curve("expressiveSpatial", { type = "spring", mass = 1, stiffness = 800, damping = 2 * 0.6 * math.sqrt(800) })
+hl.curve("expressivePaging", { type = "spring", mass = 1, stiffness = 800, damping = 2 * 0.85 * math.sqrt(800) })
 hl.curve("emphasizedAccel", { type = "bezier", points = { { 0.3, 0 }, { 0.8, 0.15 } } })
 hl.curve("emphasizedDecel", { type = "bezier", points = { { 0.05, 0.7 }, { 0.1, 1 } } })
 hl.curve("standard", { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })

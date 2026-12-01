@@ -1,5 +1,5 @@
 ---
-description: Review the complete working-tree diff with subsystem-specific context
+description: Review the complete nixcfg working-tree diff with subsystem-specific context
 argument-hint: "[focus]"
 ---
 Review all staged, unstaged, deleted, and untracked work in this repository, including OMP resources. Identify the affected hosts and shared subsystems, and read their directory-scoped instructions and engineering references before judging the changes.

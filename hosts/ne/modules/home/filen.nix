@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
   home = config.home.homeDirectory;
@@ -19,7 +19,10 @@ let
 in
 
 {
-  home.packages = [ pkgs.filen-cli ];
+  home.packages = [
+    pkgs.filen-cli
+    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.filen-beta
+  ];
 
   launchd.agents.filen-sync = {
     enable = true;

@@ -21,8 +21,8 @@ to `extraInstallCommands`. Use that path instead of a separate
 
 ## Filen
 
-Both the desktop and the Mac use the unmodified Nixpkgs `filen-cli`; the Electron
-desktop client is not installed. `hosts/nix/modules/home/applications.nix` and
+Both the desktop and the Mac use the unmodified Nixpkgs `filen-cli` for sync.
+The Electron desktop client is not installed. `hosts/nix/modules/home/applications.nix` and
 `hosts/ne/modules/home/filen.nix` declare each host's sync pairs as a store JSON
 file and run `filen sync <file> --continuous` as the `filen-sync` systemd user
 service in the graphical session or the launchd agent of the same name.
@@ -41,12 +41,34 @@ service in the graphical session or the launchd agent of the same name.
 - Sync state lives in the data directory's `sync`; deletions go to each local
   folder's `.filen.trash.local`, which dot-file exclusion keeps out of the cloud.
 
+### Rust beta for manual use
+
+Both hosts also install `filen-beta`. Before switching the system, run it directly:
+
+```fish
+nix run path:/etc/nixos#filen-beta -- whoami
+```
+
+After an approved switch, use `filen-beta whoami`. The command selects Filen's
+`nixcfg-beta` profile for separate saved login, logs, and sync state, and
+disables self-updates. Run it from the checkout or another directory without
+existing Filen auth files; the beta can still discover an auth file in its
+working directory. Use a disposable sync pair for trials, separate from the
+pairs already managed by `filen-sync`.
+
+[`common/pkgs/filen-beta.nix`](../../common/pkgs/filen-beta.nix) pins Filen's
+official [release binaries](https://github.com/FilenCloudDienste/filen-cli-releases)
+by SHA-256. The Linux package uses the musl binary and the Mac uses the native
+Apple Silicon binary. First use may fetch the binary from GitHub and assemble
+a local store output; the beta is outside the [published cache targets](../nixos-server.md#targets-and-publication-boundary).
+
 ## Telegram proxy
 
 `common/pkgs/tg-ws-proxy.nix` packages only the headless
 `tg-ws-proxy` server. Its runtime dependencies are certifi, cryptography, HTTPX
-and HTTP/2. Wheel metadata excludes tray-only requirements. No platform tray
-entry points, UI modules or updater are shipped. The optional `--log-file`
+and HTTP/2. The wheel declares `MIT` and includes upstream's `LICENSE` file
+via PEP 639. Dependency metadata excludes tray-only requirements. No platform
+tray entry points, UI modules or updater are shipped. The optional `--log-file`
 path retains `utils.logging_setup`.
 
 ## Project and editor ownership

@@ -99,7 +99,10 @@ static void lift(void) {
 
 static void show(struct wl_buffer *buffer) {
 	wl_surface_attach(shield, buffer, 0, 0);
-	wl_surface_damage(shield, 0, 0, width, height);
+	if (wl_surface_get_version(shield) >= WL_SURFACE_DAMAGE_BUFFER_SINCE_VERSION)
+		wl_surface_damage_buffer(shield, 0, 0, width, height);
+	else
+		wl_surface_damage(shield, 0, 0, width, height);
 	wl_surface_commit(shield);
 }
 
@@ -381,10 +384,10 @@ static const struct wl_seat_listener seat_listener = { .capabilities = seat_capa
 static void registry_global(void *data, struct wl_registry *registry, uint32_t name, const char *interface,
                             uint32_t version) {
 	(void)data;
-	(void)version;
-	if (!strcmp(interface, wl_compositor_interface.name))
-		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 1);
-	else if (!strcmp(interface, wl_shm_interface.name))
+	if (!strcmp(interface, wl_compositor_interface.name)) {
+		uint32_t supported = WL_SURFACE_DAMAGE_BUFFER_SINCE_VERSION;
+		compositor = wl_registry_bind(registry, name, &wl_compositor_interface, version < supported ? version : supported);
+	} else if (!strcmp(interface, wl_shm_interface.name))
 		shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
 	else if (!strcmp(interface, wl_seat_interface.name) && !seat) {
 		seat = wl_registry_bind(registry, name, &wl_seat_interface, 1);

@@ -34,6 +34,11 @@ A raw Lua error aborts the rest of a file without a log line. Bad `hl.*` argumen
 - Monitor rules use `desc:` from `hyprctl monitors`, without the trailing port name, not a connector name. An unmatched rule is not an error: the fallback `output = ""` rule takes over at the preferred mode. `mode = "highrr"` sorts refresh before resolution and is wrong as a blanket fallback.
 - `hyprctl dispatch` takes Lua as of 0.56. Legacy `hyprctl dispatch closewindow address:0x…` is a syntax error. Lua form: `hyprctl repl 'hl.dispatch(hl.dsp.window.close({ window = "address:0x…" }))'`. This closes a window. Use only an intended disposable target.
 
+Since [Hyprland 0.57](https://github.com/hyprwm/Hyprland/releases/tag/v0.57.0),
+the Lua spring coefficient in `hyprland/animations.lua` is `damping`. Convert
+Material's damping ratio with `2 * dampingRatio * sqrt(stiffness * mass)`.
+Native springs settle physically; Bézier speeds are in 100 ms units.
+
 The special-workspace opacity rule in `hyprland/rules.lua` dims overlays
 over fullscreen windows. Spotify and Discord (including the Discord web
 app) are exempt so their windows stay opaque over games.
@@ -44,6 +49,12 @@ app) are exempt so their windows stay opaque over games.
 - Waydroid per-app windows have class `waydroid.<package>`; the full UI is `Waydroid`.
 - Hyprland reverses slide direction on exit, so a `top` slide sends a drawer back down.
 - Close and move events can precede the window's final state, and closing windows are still mapped during the event. Workspace follow-up logic coalesces and rechecks after close/move and focus settle. Move events expose only the destination, so it retains each window's previous workspace ID.
+
+The [Waydroid pinch overlay](../nix.md#desktop-service-policy) in
+`hosts/nix/pkgs/waydroid-pinch/main.c` binds `wl_compositor` up to version 4 and
+uses `wl_surface.damage_buffer` where available. Older compositor versions
+receive surface-coordinate damage. The overlay uses unscaled buffers sized to
+the surface, so both paths invalidate the same area.
 
 ## Tearing and direct scanout
 

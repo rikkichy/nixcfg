@@ -45,9 +45,9 @@ is desktop-only. Fresh-install disk erasure is never an existing-system recovery
 ## Rebuilds and desktop tools
 
 After separate activation approval, apply configuration changes with
-`nh os switch --no-nom --no-update-lock-file`. See [shared rebuild behavior](shared.md#rebuild-commands)
+`nh os switch --no-rom --no-update-lock-file`. See [shared rebuild behavior](shared.md#rebuild-commands)
 for checkout selection, environment precedence and elevation.
-`--no-nom` selects native Nix output, independent of the selected kernel.
+`--no-rom` selects native Nix output, independent of the selected kernel.
 META+ALT exposes three Nix commands in held terminals:
 - **Switch** (`nh os switch`)
 - **Update** (`nh os switch --update`; update all inputs, rebuild and switch)
@@ -94,12 +94,9 @@ and fullscreen windows inside the special workspace. Hyprland blur is disabled
 globally, including for popups and input methods. The opacity rule does not change dimming.
 
 Window opening adapts [Material 3 Expressive fast spatial spring tokens](https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ExpressiveMotionTokens.kt).
-Hyprland 0.56.2 uses `dampening = 2 * dampingRatio * sqrt(stiffness * mass)`,
-not Material's damping ratio directly. Its native springs settle physically and
-ignore the required `speed` field; Bezier speeds are in 100ms units.
+The [Hyprland reference](reference/hyprland.md#lua-and-monitor-pitfalls) records
+the conversion from Material's damping ratio to Hyprland's `damping` coefficient.
 Tune stiffness for spring responsiveness and damping ratio for bounce.
-The [current animation wiki](https://wiki.hypr.land/configuring/core/animations/)
-uses newer API spelling; keep `dampening` for this installed version.
 
 Wallpaper, animated wallpaper, color picker, emoji, blue-light filter, VPN and session tools
 are available through META+ALT.
@@ -183,6 +180,8 @@ Then run `systemctl --user restart filen-sync` and check
 [packages](reference/packages.md#filen). `filen logout` removes the saved login.
 The saved login's key lives in the GNOME keyring, unlocked by the session; without
 saved credentials the CLI blocks on an interactive login prompt.
+
+For the separate manual `filen-beta` command, see the [Rust beta runbook](reference/packages.md#rust-beta-for-manual-use).
 
 ### Desktop audio
 
@@ -575,7 +574,7 @@ wallpaper, terminal and wallpaper-record application.
 `quickshell.service` runs the pinned Quickshell package with
 `hosts/nix/dotfiles/ricing/quickshell/`. The unit's restart trigger includes the QML store path,
 so a configuration rebuild updates the unit as well as its files. After separate
-activation approval, apply with `nh os switch --no-nom`. No manual notification daemon
+activation approval, apply with `nh os switch --no-rom`. No manual notification daemon
 or wallpaper daemon should run alongside the managed ones.
 
 The left rail contains a folded tray toggle, notifications, the centered
@@ -794,7 +793,7 @@ To avoid ordinary local compilation, inspect the build plan after updating:
 nix build --dry-run --no-update-lock-file \
   'path:/etc/nixos#nixosConfigurations.nix.config.system.build.toplevel'
 mkdir -p ~/.local/state
-nh os build --no-nom path:/etc/nixos --hostname nix --no-update-lock-file \
+nh os build --no-rom path:/etc/nixos --hostname nix --no-update-lock-file \
   --max-jobs 0 --out-link ~/.local/state/nixcfg-next
 ```
 
@@ -807,7 +806,7 @@ The normal build below permits local work with bounded parallelism.
 
 ```sh
 mkdir -p ~/.local/state
-nh os build --no-nom /etc/nixos --hostname nix --no-update-lock-file \
+nh os build --no-rom /etc/nixos --hostname nix --no-update-lock-file \
   --max-jobs 2 --cores 8 --out-link ~/.local/state/nixcfg-next
 ```
 
@@ -817,12 +816,12 @@ activated. The result link retains the built system against garbage collection.
 With separate activation approval, switch that exact snapshot:
 
 ```sh
-nh os switch --no-nom ~/.local/state/nixcfg-next --ask
+nh os switch --no-rom ~/.local/state/nixcfg-next --ask
 ```
 
 The link is a snapshot: later edits are excluded, and a failed build can leave
 an older result. For next-boot staging, use
-`nh os boot --no-nom /etc/nixos --hostname nix --no-update-lock-file`.
+`nh os boot --no-rom /etc/nixos --hostname nix --no-update-lock-file`.
 Keep known-good generations for
 [Limine recovery](nix-security.md#limine-boot-menu-recovery).
 **Garbage collection — nh clean all** removes older generations, keeping one per profile.
@@ -831,5 +830,5 @@ Keep known-good generations for
 through Git. Tracked modifications are visible without committing. New source
 files need `git add` (or `git add -N` to mark intent without staging their contents).
 For approved activation with untracked source files, use
-`nh os switch --no-nom path:/etc/nixos --hostname nix --no-update-lock-file`.
+`nh os switch --no-rom path:/etc/nixos --hostname nix --no-update-lock-file`.
 Neither mode makes plaintext safe in the tree.
