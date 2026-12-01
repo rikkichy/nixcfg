@@ -210,10 +210,10 @@ let
         if [ "$1" = --list ]; then
           for ((i = 0; i < ''${#files[@]}; i += 2)); do
             f="''${files[$i]}"
-            revision="''${files[$((i + 1))]}"
-            preview="$cache/''${f#"$prefix"}/$revision.jpg"
+            listed_revision="''${files[$((i + 1))]}"
+            preview="$cache/''${f#"$prefix"}/$listed_revision.jpg"
             if [ ! -s "$preview" ] || [ "$f" -nt "$preview" ]; then preview=""; fi
-            printf '%s\0%s\0%s\0' "$f" "$revision" "$preview"
+            printf '%s\0%s\0%s\0' "$f" "$listed_revision" "$preview"
           done | jq -Rs --argjson builtin "$empty" --arg dir "$prefix" '
             [split("\u0000") | .[:-1] | range(0; length; 3) as $i |
               (.[$i] | ltrimstr($dir) | split("/")) as $parts |
