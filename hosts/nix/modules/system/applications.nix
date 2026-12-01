@@ -34,6 +34,7 @@ in
     obsidian
     bitwarden-desktop
     onlyoffice-desktopeditors
+    strata
 
     discord
     telegram-desktop

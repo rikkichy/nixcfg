@@ -145,6 +145,12 @@ An earlier `~/.config/chromium` profile is not used or removed by this configura
 OpenBot is not installed on the desktop. Its independent
 [server container](nixos-server.md#openbot-agent-server) is managed on `nixos-server`.
 
+Strata is available from the apps grid after activation. Update the desktop app
+through its [Nix package](../hosts/nix/pkgs/strata.nix), not the in-app desktop
+updater. On first launch, use **Download** to install the signed NVIDIA engine,
+then select a model and its storage folder. Engine and model downloads are
+managed by Strata, not by NixOS activation.
+
 **META + E** opens Thunar, the default folder handler. Tumbler provides
 thumbnails, and xfconf stores its preferences. File Roller and Catfish remain
 available as standalone applications.

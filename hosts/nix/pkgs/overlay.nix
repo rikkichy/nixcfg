@@ -9,6 +9,7 @@ final: prev: {
 
   waydroid-pinch = final.callPackage ./waydroid-pinch { };
   mosu = final.callPackage ./mosu.nix { };
+  strata = final.callPackage ./strata.nix { };
 
   google-sans-rounded =
     final.callPackage ./ricing/google-sans-rounded.nix { };
