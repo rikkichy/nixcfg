@@ -32,12 +32,12 @@ Earlier wins ties:
 ## Workflow
 
 - Before diagnosing/editing: follow directory guidance below for every affected path, read its engineering reference + operator runbook. Route by symptom and ownership, even for terse requests.
-- Read implementation, callers, tests, documented intent before claims. Suggested diagnosis: verify, not endorse.
-- Structure: ast-grep. Definitions/references/renames: LSP. Nix option/value claims: `nix eval --raw` (strings) or `--json` (structured).
+- Read implementation, callers, and documented intent before making claims. Treat suggested diagnoses as hypotheses.
+- Structure: ast-grep. Definitions/references/renames: LSP.
 - Audit finding needs reachable failure path + genuinely missing guarantee. Accepted documented tradeoff ≠ bug without new evidence. Label uncertain findings "needs verification".
 - Answer from repo first. Ask only for unresolved requirements or materially different tradeoffs. UI redesign or multi-layer feature: propose design, get agreement before implementing. Never relocate existing controls unasked.
 - Shared contract change: first enumerate every affected host and layer (system modules, Home Manager, packages, runtime consumers, tests, docs). Update all consumers together.
-- Preserve unrelated/concurrent work. Commit session-owned changes after verification (flake builds read Git). Stage only those, by explicit paths or hunks; never `git add -A` or `git add .`. Editing/committing ≠ permission to push or deploy.
+- Preserve unrelated/concurrent work. Commit only session-owned changes by explicit paths or hunks; never `git add -A` or `git add .`. Editing/committing ≠ permission to push or deploy.
 
 ## Security and operational boundaries
 
@@ -52,11 +52,9 @@ Earlier wins ties:
 
 ## Verification
 
-- After implementation, run relevant existing checks once: LSP diagnostics, targeted Nix eval/builds, affected test suites. Shared changes: every affected host. Prose-only edits: no host rebuilds.
-- Passing eval, build, process start, or green hook ≠ runtime proof. Exercise changed path, observe requested outcome, incl. relevant failure, cancellation, recovery cases.
-- UI changes: inspect actual surface, screenshot, narrow-window behavior where relevant. Keep accessibility + reduced-motion behavior. Never ship unseen visuals.
-- Regression checks catch consumer-visible behavior, boundaries, failure modes. Not source-text restatement or mock-was-called proof.
-- Check what real gate runs. Missing prerequisites, skipped suites, degraded checks, untested platforms ≠ passes. Report exact commands, outcomes, coverage limits.
+- Do not run verification unless the user explicitly requests it. This includes tests, linters, diagnostics, evals, builds, smoke checks, and UI previews run to validate changes. A request to edit or commit is not permission to verify. This rule takes precedence over verification instructions in scoped files and runbooks.
+- If verification is requested, report exactly what ran, what passed, and what remains unverified. Passing eval, build, process start, or a hook does not prove runtime behavior.
+- Preserve accessibility and reduced-motion behavior in UI changes.
 - Operator-only boot, authentication, activation, live-service checks stay pending until approved and done. Give concrete steps; wait for confirmation before calling them verified.
 - Performance claims need actual effective config, comparable current controls, representative independent samples, retained results. Disclose confounders, incomplete coverage. Never call unapplied setting an optimization.
 
@@ -64,7 +62,7 @@ Earlier wins ties:
 
 - This file: contributor policy + ownership/runbook index. Nested `AGENTS.md` files: local constraints. Linked runbooks + `docs/reference/`: detailed procedures, engineering contracts. Each fact in canonical location only, not competing tables, transient audit snapshots, private agent memory.
 - Docs describe current design + reasons, backed by source pointers or reproducible checks. Link authoritative values, never copy drifting inventories. Never widen security/privacy guarantee beyond demonstrated behavior.
-- Update affected canonical docs in same commit as permanent change, after available verification. Separate implemented behavior from pending operator acceptance. No invented docs edits to satisfy a gate.
+- Update affected canonical docs in the same commit as the permanent change. Separate implemented behavior from pending operator acceptance. No invented docs edits to satisfy a gate.
 - Rewriting stale sections: keep valid rationale, documented constraints. History, failed approaches, changelog language → commit history, not runbooks.
 - Scoped instructions: short, subtree-specific. No duplicated ancestor rules, no inlined runbooks. Fix stale paths, remove obsolete names, no compatibility prose.
 
