@@ -455,9 +455,9 @@ fallback tests. Separately review its disk and PIV access.
 
 ## Mihomo private inputs
 
-These inputs are consumed by [Mihomo on this desktop](nix-networking.md#vpn-mihomo).
-Subscription files are the only provisioning source; no encrypted-secret
-activation or dedicated HWID file is used.
+These inputs are consumed by Mihomo on both [desktop](nix-networking.md#vpn-mihomo)
+and [server](nixos-server.md#vpn-mihomo). Subscription files are the only
+provisioning source; no encrypted-secret activation or dedicated HWID file is used.
 
 ### Private inputs and first provisioning
 

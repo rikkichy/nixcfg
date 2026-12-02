@@ -1,29 +1,12 @@
-{ pkgs, ... }:
+{ ... }:
 
 {
   imports = [
     ../../../../common/modules/nixos-networking.nix
-    ./mihomo-killswitch.nix
+    ../../../../common/modules/nixos-mihomo.nix
   ];
 
   networking.modemmanager.enable = false;
-
-  environment.systemPackages = [ pkgs.vpn ];
-
-  services.mihomo = {
-    enable = true;
-    tunMode = true;
-    processesInfo = false;
-  };
-
-  systemd.services.mihomo.serviceConfig = {
-    Restart = "on-failure";
-    RestartSec = "5s";
-  };
-
-  networking.networkmanager.unmanaged = [ "interface-name:mihomo" ];
-  networking.firewall.trustedInterfaces = [ "mihomo" ];
-  networking.firewall.checkReversePath = "loose";
 
   networking.firewall.interfaces =
     let

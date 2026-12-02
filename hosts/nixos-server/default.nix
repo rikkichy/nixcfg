@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   imports = [
@@ -7,10 +7,19 @@
     ../../common/modules/nixos-yubikey.nix
     ../../common/modules/nixos-limine.nix
     ../../common/modules/nixos-networking.nix
+    ../../common/modules/nixos-mihomo.nix
     ./modules/system/services.nix
     ./modules/system/hysteria.nix
     ./modules/system/attic.nix
-    ./modules/system/hermes-agent.nix
+  ];
+
+  assertions = [
+    {
+      assertion =
+        !(config.systemd.services.mihomo-killswitch.enable or false)
+        || (!config.systemd.services.hysteria.enable && !config.services.atticd.enable);
+      message = "The Mihomo egress guard does not support public Hysteria2 or Attic ingress.";
+    }
   ];
 
   networking.hostName = "nixos-server";

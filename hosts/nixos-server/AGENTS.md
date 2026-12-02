@@ -9,8 +9,9 @@ when changing common imports. Paths below repository-relative.
 - `default.nix` owns identity, explicit imports, users, SSH + remote sudo policy.
 - `hardware.nix` owns server storage; `home.nix` imports portable shell, not desktop modules.
 - `modules/system/` owns services, Hysteria, and Attic; `dotfiles/` holds their public templates.
-- Never import desktop hardware, PAM enrollment, gaming/LAN ports, Quickshell, or Mihomo.
-  Server needs no `/etc/mihomo` inputs. Keep architecture + state versions explicit.
+- Keep desktop hardware, PAM enrollment, application ports, and UI out of this host.
+- For Mihomo changes, read the [shared routing contract](../../docs/reference/mihomo.md)
+  and [server VPN runbook](../../docs/nixos-server.md#vpn-mihomo).
 
 ## Access and recovery boundaries
 

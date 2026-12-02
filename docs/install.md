@@ -153,7 +153,7 @@ Keep the recovery shell until the installer's final authentication checks succee
 Only after successful installation and reboot approval, run `sudo reboot`.
 
 - **Desktop:** Unlock the disk and enter the `ri` session. Follow the [first-login steps](#8-reboot) for the keyring, Flatpak apps, and private VPN inputs. Use the [Secure Boot checkpoints](nix-security.md#secure-boot-with-limine) before changing firmware trust.
-- **Server:** [Unlock encrypted root at the console](nixos-server.md#encrypted-root-console-unlock), then [check SSH and remote sudo](nixos-server.md#ssh-and-remote-sudo) before closing console recovery access.
+- **Server:** [Unlock encrypted root at the console](nixos-server.md#encrypted-root-console-unlock), then [check SSH and remote sudo](nixos-server.md#ssh-and-remote-sudo) before closing console recovery access. See [server VPN provisioning](nixos-server.md#vpn-mihomo) before relying on Internet access after boot.
 
 Use packaged `--help` or read-only `--plan` for the installer surface.
 Help and plan output do not prove disk installation, live PAM, or physical cold boot.

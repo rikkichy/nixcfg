@@ -129,111 +129,45 @@ context/card operations. SSH authentication does not forward a client YubiKey.
 The server uses the [shared YubiKey USB rule](reference/boot-auth-secrets.md#yubikey-usb-device-access-on-both-linux-hosts)
 for local devices.
 
-Both Linux hosts share NetworkManager and Avahi. Mihomo/TUN, the `vpn` command
-and VPN secret provisioning belong only to the desktop host `nix`.
-The server does not import desktop gaming/LAN firewall ports. The first approved
-network migration belongs at the console/KVM. It replaces dhcpcd ownership and
-disables IPv6, so an existing SSH connection can drop. Verify addressing, DNS
-and SSH before leaving that console. No network activation is automatic here.
-
-`nixos-server` has no Mihomo service or configuration renderer.
-It needs no `/etc/mihomo` inputs.
+Both Linux hosts share NetworkManager and Avahi. The server does not import
+desktop gaming/LAN firewall ports. The first approved network migration
+belongs at the console/KVM. It replaces dhcpcd ownership and disables IPv6,
+so an existing SSH connection can drop. Verify addressing, DNS and SSH
+before leaving that console. No network activation is automatic here.
 
 OMP is installed and updated through the [shared Bun launcher](shared.md#shared-shell-and-editor), not the system package cache.
 
-## Hermes Agent
+Hermes Agent and Obsidian Headless sync are not configured on the server.
+Applying this configuration stops the managed services but does not delete the
+local vault, application state, or credentials.
 
-[`hermes-agent.nix`](../hosts/nixos-server/modules/system/hermes-agent.nix)
-runs the upstream [Hermes Agent](https://github.com/NousResearch/hermes-agent)
-messaging package pinned by `flake.nix` and `flake.lock` as `hermes-agent.service`.
-It polls Telegram over outbound HTTPS and starts at boot when
-`/etc/hermes/gateway.env` is nonempty. The service uses a
-private systemd user, with persistent agent state in `/var/lib/hermes` and a
-working directory at `/var/lib/hermes-workspace`. Unlisted Telegram DMs are
-ignored; disable group joins for the bot in BotFather for DM-only use.
+## VPN (Mihomo)
 
-Hermes can read and write the live [synced Obsidian vault](#obsidian-headless)
-at `/run/hermes-obsidian`. The BindFS mount grants access to the Hermes service
-group, and creates files and directories on disk with private permissions under
-the Obsidian sync user's ownership. Edits, renames, and deletions in the mount
-affect the live vault and can sync to other devices. The service hides
-`.obsidian` and host home directories, and the mount does not follow symlinks.
-Complete Obsidian's vault setup first so the `.obsidian` directory exists;
-Hermes won't start if it can't mount the vault and hide that directory.
+The server uses the same [split routing and fail-closed egress guard](reference/mihomo.md)
+as `nix`, with the same [`vpn` CLI](nix-networking.md#scoped-routing-and-server-selection)
+and no desktop picker. When the tunnel is down, the guard blocks direct
+Internet egress from the host and forwarded containers. Local IPv4 access
+on the private subnets allowed by the guard remains available. The guard
+does not support direct replies to public clients, so the server configuration
+rejects enabling public Hysteria2 or Attic alongside it.
 
-If upgrading from a running read-only Hermes mount, stop it before the approved
-switch with `sudo systemctl stop 'run-hermes\x2dobsidian.mount'`. This also
-stops Hermes. After switching, `sudo systemctl start hermes-agent` starts
-Hermes and pulls in the mount with the new options.
+Before approving activation, follow the [private subscription file procedure](nix-security.md#private-inputs-and-first-provisioning)
+on the server. Its own firmware UUID is used for provider authorization;
+confirm that both providers allow this device. On a fresh install, provision
+the files in the installed root, not the live ISO's `/etc`, or use the server
+console before relying on public Internet access.
 
-On the server, create a bot with [BotFather](https://t.me/BotFather) and obtain
-your [numeric Telegram user ID](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/telegram).
-With separate approval to provision the credentials, create the private file:
-
-```fish
-sudo install -d -m 0700 /etc/hermes
-sudo touch /etc/hermes/gateway.env
-sudo chmod 0600 /etc/hermes/gateway.env
-sudo vim -n -i NONE -u NONE /etc/hermes/gateway.env
-```
-
-Set these five entries, substituting your own values. This example uses
-OpenRouter; use a model slug available to your account.
-
-```dotenv
-TELEGRAM_BOT_TOKEN=<BotFather token>
-TELEGRAM_ALLOWED_USERS=<numeric Telegram user ID>
-HERMES_INFERENCE_PROVIDER=openrouter
-HERMES_MODEL=<OpenRouter model slug>
-OPENROUTER_API_KEY=<OpenRouter API key>
-```
-
-Systemd copies the file into a private credential directory at unit start. Keep
-the source file root-owned, outside Git and the Nix store. After approved
-activation with `nh os switch path:/etc/nixos --hostname nixos-server`, send the
-bot a DM from the allowed account to check both Telegram and model access.
-Ask it to create and then edit a non-sensitive test note under
-`/run/hermes-obsidian`. Check that the edit arrives on another synced device.
-Note content used in a reply may be sent to the configured model provider
-or to Telegram.
-Use `sudo systemctl status hermes-agent` and `sudo journalctl -u hermes-agent`
-to inspect startup and connection errors. After an approved credential edit,
-run `sudo systemctl restart hermes-agent` to load the new values.
-
-## Obsidian Headless
-
-`hosts/nixos-server/modules/system/services.nix` installs the pinned Nixpkgs
-`obsidian-headless` package and permits its unfree license specifically.
-The [upstream `ob` CLI](https://github.com/obsidianmd/obsidian-headless) syncs
-and publishes vaults without the desktop app; it is not a web notes editor.
-Run it as `ri`, not root. Account credentials and vault contents remain
-application-owned and must stay outside this checkout and the Nix store.
-
-`obsidian-sync.service` runs `ob sync --continuous` as `ri`, using
-`/home/ri/vaults/Obsidian` and the account credentials under `/home/ri`.
-It starts at boot without an SSH login and restarts after exit with a 10-second
-delay. Changes are watched continuously, not on a timer; network availability
-and Obsidian Sync determine propagation latency.
-
-Stop any manually running continuous sync before approved activation so only
-one process owns the vault. If the vault is not yet configured, perform initial
-setup after activation with the service stopped:
-
-```sh
-sudo systemctl stop obsidian-sync
-ob login
-ob sync-list-remote
-ob sync-setup --vault "Obsidian" --path ~/vaults/Obsidian --device-name nixos-server
-sudo systemctl start obsidian-sync
-```
-
-Enter account and vault encryption passwords at the interactive prompts,
-not in command arguments. Check synchronization with
-`journalctl -u obsidian-sync -f`. For account or vault changes, stop the service
-first and start it again after setup. Authentication failures require operator
-attention; automatic restarts do not replace login.
+Switch from the console/KVM with a known-working generation retained. Check
+fresh LAN SSH, `systemctl is-active mihomo-killswitch mihomo`, and
+`ip -br addr show mihomo`. Use a destination covered by the [routing rules](../common/dotfiles/mihomo.yaml)
+to verify provider access, not just `vpn status`. Follow the
+[stop and recovery acceptance procedure](nix-networking.md#activation-and-recovery-acceptance)
+before relying on fail-closed behavior; boot the retained generation if the
+switch must be undone, since the guard survives a live rollback.
 
 ## Public package cache (Attic)
+
+The public cache requires a configuration without the [Mihomo egress guard](#vpn-mihomo).
 
 `hosts/nixos-server/modules/system/attic.nix` is **disabled until provisioned**.
 Enabling `services.atticd.enable` runs the pinned Nixpkgs Attic module, including
@@ -417,6 +351,8 @@ HTTP 400 is not authentication proof. Upload metadata belongs in the
 checks merely to force a smoke test.
 
 ## Remote SSH over Hysteria2
+
+Public Hysteria2 requires a configuration without the [Mihomo egress guard](#vpn-mihomo).
 
 The opt-in `hosts/nixos-server/modules/system/hysteria.nix` service transports
 SSH over Hysteria2 with Salamander obfuscation. It is disabled until provisioned.

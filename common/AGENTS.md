@@ -73,8 +73,7 @@ Source edits do not authorize switch or app restart against user's live session.
   existing `cryptroot` mapping, preserves password fallback, uses each
   host's PAM identity; never reuse desktop enrollment on server.
   Read selected host's [desktop](../hosts/nix/AGENTS.md) or [server](../hosts/nixos-server/AGENTS.md) guidance.
-- Mihomo desktop-only despite shared source placement. Changes to
-  `nixos-mihomo-secrets.nix`, `dotfiles/mihomo.yaml`, `pkgs/mihomo-config/`, or `pkgs/vpn.nix`
-  require [networking contract](../docs/reference/mihomo.md).
+- For `nixos-mihomo*.nix`, `dotfiles/mihomo.yaml`, `pkgs/mihomo-config/`, or
+  `pkgs/vpn.nix`, read the shared [Mihomo contract](../docs/reference/mihomo.md).
   Keep secrets + firmware identity runtime-only, serialized safely outside store;
   keep TUN, unmanaged-interface, firewall names synchronized; preserve authenticated loopback control.

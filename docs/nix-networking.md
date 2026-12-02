@@ -3,9 +3,9 @@
 [Desktop operations](nix.md) · [Security and secrets](nix-security.md) · [Installation](install.md)
 
 Host `nix` only: the Ryzen/NVIDIA desktop, user `ri`, checkout `/etc/nixos`.
-Run repository commands there. The server and macOS host do not use these
-VPN services. Source edits do not authorize activation, service restarts,
-subscription changes or live application/network tests. Obtain operator approval.
+Run repository commands there. The server uses the same VPN policy with a
+[separate activation runbook](nixos-server.md#vpn-mihomo). Source edits do not
+authorize activation, service restarts, subscription changes or live tests.
 
 For missing private inputs, use
 [first provisioning](nix-security.md#private-inputs-and-first-provisioning)
@@ -20,8 +20,8 @@ before reconnecting the phone. Source edits alone do not change the live firewal
 
 ## VPN (mihomo)
 
-`services.mihomo.enable = true` in `hosts/nix/modules/system/networking.nix`
-starts the tunnel at boot. Configuration changes take effect after an approved
+The [shared Mihomo module](../common/modules/nixos-mihomo.nix) starts the
+tunnel at boot. Configuration changes take effect after an approved
 activation. The following controls require the service to be running.
 There is no app to launch. The web dashboard is disabled. The localhost controller at
 `127.0.0.1:9090` remains available to the VPN picker and CLI with bearer-token
@@ -51,10 +51,10 @@ does not match these rules. Native gameplay is not guaranteed to use the proxy.
 
 Discord uses the default direct route through Mihomo, not the selected proxy.
 
-`hosts/nix/modules/system/mihomo-killswitch.nix` installs an independent
-kernel OUTPUT/FORWARD guard before NetworkManager and Mihomo start. Public
-egress outside the TUN is denied for applications and forwarded containers,
-including existing connections. IPv6 egress is denied except on loopback.
+The [shared egress guard](reference/mihomo.md#kernel-egress-guard) starts
+before NetworkManager and Mihomo. Public egress outside the TUN is denied
+for applications and forwarded containers, including existing connections.
+IPv6 egress is denied except on loopback.
 Only the trusted Mihomo service account can open direct public IPv4 connections,
 for direct-routed traffic, subscription retrieval, resolver bootstrap and proxy
 transport. The source module owns the exact LAN, discovery and DHCP exceptions.
@@ -101,7 +101,7 @@ vpn subscription quattro         # select Quattro's remembered server
 vpn list                         # active subscription's nodes and latency
 vpn use <pattern>                # fastest matching node in that subscription
 vpn select <name>                # exact node in that subscription
-vpn ip                           # public IP and country through the selected proxy
+vpn ip                           # public IP and country for the Cloudflare trace request
 ```
 
 Selection persists in Mihomo's cache. `vpn use` is a one-time manual choice,

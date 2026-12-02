@@ -535,8 +535,8 @@ Unlock root at the local console with the server-side FIDO2 token or LUKS
 passphrase. Ordinary SSH is available only after boot.
 PIV identities, private service data and VPN subscription provisioning are separate.
 Only the explicitly supplied sbctl backup is restored; other private state is not copied.
-Desktop Mihomo reads two root-only /etc/mihomo/*.url files and the firmware UUID
-at runtime; it does not provision or persist an HWID file.
+The VPN kill switch blocks direct Internet egress if Mihomo cannot start.
+Provision the private inputs in the installed root using the host VPN runbook.
 DONE
 }
 

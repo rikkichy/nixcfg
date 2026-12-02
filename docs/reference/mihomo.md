@@ -1,11 +1,11 @@
-# Mihomo networking — desktop host nix
+# Mihomo networking — Linux hosts
 
-Sources: `hosts/nix/modules/system/{networking,mihomo-killswitch}.nix`,
-`common/modules/nixos-mihomo-secrets.nix`, `common/dotfiles/mihomo.yaml`,
-`common/pkgs/{mihomo-config,vpn.nix}`.
-Mihomo, the `vpn` command and tunnel-specific network rules are desktop-only.
-`nixos-server` imports neither the VPN service nor its secret renderer.
-Operator procedures: [VPN in docs/nix-networking.md](../nix-networking.md#vpn-mihomo).
+Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`,
+`common/dotfiles/mihomo.yaml`, and `common/pkgs/{mihomo-config,vpn.nix}`.
+Both Linux hosts use the same TUN and egress policy; the UI and per-interface
+application ports stay on the desktop.
+Operator procedures: [desktop VPN](../nix-networking.md#vpn-mihomo) and
+[server VPN](../nixos-server.md#vpn-mihomo).
 Read [private-input safety](boot-auth-secrets.md#subscription-provisioning-and-retained-identity-boundaries)
 before changing subscription inputs.
 
@@ -23,8 +23,8 @@ Missing or unknown runtime placeholder fields fail before either output is publi
 Keep runtime placeholders `${name}` unquoted in the public template. The renderer
 supplies serialized scalars. Write `$$` for a literal dollar sign in that template.
 The renderer also generates the controller's random bearer token on each render.
-It atomically writes a mode-`0400` authorization-header file owned by the desktop
-user. The header lives directly under root-owned `/run`, not in a user-writable
+It atomically writes a mode-`0400` authorization-header file owned by `ri`.
+The header lives directly under root-owned `/run`, not in a user-writable
 directory. All temporary files are created privately before publication.
 Never substitute raw secret text. Never put secret strings into Nix, `writeText`,
 derivation inputs, command arguments, logs, or documentation.
@@ -65,10 +65,9 @@ Mihomo restart reruns the renderer.
 Keep the TUN device name synchronized across:
 
 - `tun.device` in `common/dotfiles/mihomo.yaml`.
-- `networking.networkmanager.unmanaged` in
-  `hosts/nix/modules/system/networking.nix`.
-- `networking.firewall.trustedInterfaces` in that same module.
-- The OUTPUT/FORWARD interface rules in `hosts/nix/modules/system/mihomo-killswitch.nix`.
+- `networking.networkmanager.unmanaged` and `networking.firewall.trustedInterfaces`
+  in `common/modules/nixos-mihomo.nix`.
+- The OUTPUT/FORWARD interface rules in `common/modules/nixos-mihomo-killswitch.nix`.
 
 The current device is `mihomo`. IPv6 is disabled, reverse-path filtering is
 loose, and LAN application ports are scoped to the physical interfaces. Do not
@@ -97,8 +96,9 @@ Keep the upstream sandbox.
 
 ## Kernel egress guard
 
-`mihomo-killswitch.nix` owns a separate nftables `inet mihomo_guard` table,
-without migrating the existing iptables firewall used by Docker and Waydroid.
+`common/modules/nixos-mihomo-killswitch.nix` owns a separate nftables
+`inet mihomo_guard` table without migrating the existing iptables firewall
+used by Docker and Waydroid.
 Its OUTPUT and FORWARD hooks default to drop, independently of other tables'
 accept rules. There is no established/related exemption: moving an existing
 connection onto a physical route must not leak it.

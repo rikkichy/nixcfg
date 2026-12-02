@@ -50,7 +50,7 @@ Read [services/performance](../../docs/reference/services-performance.md) before
   AppImage sandboxes do not necessarily see host preload; inspect actual namespace.
 - Prefer package-shipped units with explicit targets. Keep slow installation/update oneshots out of
   login critical path; bound startup, report failures, never hide them with `|| true`.
-- Mihomo + its private renderer are desktop-only. Read [networking engineering](../../docs/reference/mihomo.md)
-  and [the networking runbook](../../docs/nix-networking.md) before changing them, incl. shared source files.
+- For shared Mihomo changes, read [networking engineering](../../docs/reference/mihomo.md)
+  and [the desktop VPN runbook](../../docs/nix-networking.md).
   Keep secret inputs runtime-only, authenticated loopback control, aligned TUN names, scoped firewall rules,
   upstream sandbox. Controller status alone is not tunnel/connectivity proof.
