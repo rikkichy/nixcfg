@@ -16,7 +16,7 @@ Item {
     property string subscription: ""
     property string server: ""
     readonly property string title: host.mode === "night-light" ? "Blue-light filter"
-        : host.mode === "power" ? "Power" : host.mode === "emoji" ? "Emoji"
+        : host.mode === "emoji" ? "Emoji"
         : page === "subscriptions" ? "VPN subscriptions" : page === "nodes" ? "VPN servers" : "VPN"
     signal resetSearch()
 
@@ -69,9 +69,6 @@ Item {
                     status = "Current temperature: " + output.trim() + " K";
                 }
             });
-        } else if (host.mode === "power") {
-            entries = [UtilityData.entry("Shutdown", "system-shutdown", "power", "poweroff"),
-                       UtilityData.entry("Reboot", "system-reboot", "power", "reboot")];
         } else if (host.mode === "emoji") {
             if (emojiEntries.length) {
                 entries = emojiEntries;
@@ -118,8 +115,6 @@ Item {
         busy = true;
         if (entry.action === "sun") {
             request(["hyprctl", "hyprsunset"].concat(entry.value), () => open(""), true, true);
-        } else if (entry.action === "power") {
-            request(["systemctl", entry.value], () => host.close(), false, true);
         } else if (["subscription", "select"].includes(entry.action)) {
             request(["vpn", entry.action, entry.value], () => open(""), false, true);
         } else if (entry.action === "edit") {

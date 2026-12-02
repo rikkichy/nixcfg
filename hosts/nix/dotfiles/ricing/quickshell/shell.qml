@@ -24,7 +24,7 @@ ShellRoot {
         closePanel()
 
     function togglePanel(name, targetScreen, trigger) {
-        if (["launcher", "tools", "night-light", "vpn", "power", "emoji"].includes(name)) {
+        if (["launcher", "tools", "night-light", "vpn", "emoji"].includes(name)) {
             const mode = name === "launcher" ? "apps" : name;
             const screen = targetScreen || focusedScreen;
             if (!screen)

@@ -6,13 +6,13 @@ Source ownership paths below are repository-relative.
 
 ## Ownership and launcher visibility
 
-- `hosts/nix/modules/home/desktop-tools.nix`: general, wallpaper and Nix maintenance desktop entries; utility entries call Quickshell IPC directly.
+- `hosts/nix/modules/home/desktop-tools.nix`: general, wallpaper and Nix maintenance desktop entries; picker entries for VPN, blue-light and emoji call Quickshell IPC directly.
 - `hosts/nix/modules/home/matugen.nix`: wallpaper pickers and theming dependencies. See [wallpapers](wallpapers.md).
 - `hosts/nix/dotfiles/ricing/hypr/hyprland/keybinds.lua`: launcher release bindings.
 - `hosts/nix/dotfiles/ricing/quickshell/Launcher.qml` and `desktop-apps.py`: shared app/tool grid, native index integration and GIO visibility/launch bridge. `hosts/nix/modules/home/quickshell.nix` packages the helper and configures Foot as the XDG terminal.
 - `hosts/nix/pkgs/ricing/mignon-icon-theme.nix`: pinned Mignon icon package. `applications.nix` selects `Mignon-pastel-dark` for GTK and Qt. Broken upstream aliases are omitted, preserving inherited icon fallback.
 
-`UtilityPicker.qml` supplies the launcher's native VPN, blue-light, power and emoji views. `UtilityData.js` parses exact VPN rows and pinned Unicode data. `quickshell.nix` supplies command dependencies and `QS_EMOJI_DATA`/`QS_VPN_CONFIG`.
+`UtilityPicker.qml` supplies the launcher's native VPN, blue-light and emoji views. `UtilityData.js` parses exact VPN rows and pinned Unicode data. `quickshell.nix` supplies command dependencies and `QS_EMOJI_DATA`/`QS_VPN_CONFIG`.
 
 Bare Meta opens the apps-only grid on the focused monitor, and Meta+Alt opens Settings. Both use the [native shortcut path](quickshell.md#ownership-and-api-boundaries). The same chord dismisses its mode; the other chord changes modes. Quickshell supplies desktop metadata and change signals. GIO supplies separate app/tool visibility sets and performs launches because Quickshell 0.3.2 does not expose desktop visibility restrictions or fully implement desktop-file execution. Metadata snapshots must not retain native objects. The helper receives mode, exact desktop ID and optional action ID as separate argv items; it rechecks visibility and action membership at launch. GIO preserves terminal, working-directory and field-code semantics. `xdg-terminal-exec` uses the managed `foot.desktop` preference.
 
@@ -37,7 +37,7 @@ the background. Applies run one at a time: a reopened gallery shows “Applying 
 with disabled tiles until it finishes. Failures arrive as a critical `notify-send`
 notification and in the shell log. Other process completions are scoped to the opened
 view so an old request cannot close or overwrite a newer one.
-Utility desktop entries use `desktop toggle night-light|vpn|power|emoji`.
+Utility picker entries use `desktop toggle night-light|vpn|emoji`.
 
 ## Picker input safety
 
@@ -46,8 +46,8 @@ VPN nodes go to `vpn select` as one exact argument, never regex-based `vpn use`.
 Preserve subscription identifiers and server trailing spaces from TSV rows.
 Mihomo semantics belong to [Linux host guidance](../../hosts/nix/AGENTS.md).
 
-Power desktop tiles open the power chooser. Selection invokes `systemctl poweroff`
-or `reboot`; failures remain visible in the launcher and shell log.
+Shutdown and Reboot invoke `systemctl poweroff` and `systemctl reboot` directly.
+Settings tracks the command's exit status so failures remain visible in the launcher and shell log.
 Blue-light changes require both process success and an `ok` response.
 Emoji uses pinned fully-qualified Unicode data and copies through `wl-copy`.
 Generation/revision guards prevent stale process results from changing newer views.

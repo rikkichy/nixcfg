@@ -18,7 +18,7 @@ PanelWindow {
     property string directory: ""
     property int generation: 0
     readonly property bool wallpaperMode: mode === "wallpapers" || mode === "animated-wallpapers"
-    readonly property bool utilityMode: ["night-light", "vpn", "power", "emoji"].includes(mode)
+    readonly property bool utilityMode: ["night-light", "vpn", "emoji"].includes(mode)
     readonly property string wallpaperHelper: mode === "animated-wallpapers" ? "awpp" : "wpp"
     property var wallpapers: []
     property bool wallpaperLoading: false
@@ -177,7 +177,7 @@ PanelWindow {
             utilities.activate(app);
             return;
         }
-        const utilityTool = !app.action && ({ sunp: "night-light", vpnp: "vpn", bemoji: "emoji", reboot: "power", shutdown: "power" })[app.id];
+        const utilityTool = !app.action && ({ sunp: "night-light", vpnp: "vpn", bemoji: "emoji" })[app.id];
         if (mode === "tools" && utilityTool) {
             open(screen, utilityTool);
             return;
@@ -197,6 +197,8 @@ PanelWindow {
         launchProcess.closeOnSuccess = !wallpaperTool;
         if (wallpaperTool)
             launchProcess.exec([app.id]);
+        else if (mode === "tools" && !app.action && (app.id === "reboot" || app.id === "shutdown"))
+            launchProcess.exec(["systemctl", app.id === "shutdown" ? "poweroff" : "reboot"]);
         else
             launchProcess.exec(["expressive-apps", mode, app.id + ".desktop", ...(app.action ? [app.action] : [])]);
     }
@@ -384,6 +386,7 @@ PanelWindow {
                     launcher.close();
             } else {
                 launcher.errorMessage = launchErrors.text.trim() || "The application could not be started.";
+                console.warn(launcher.errorMessage);
             }
         }
     }

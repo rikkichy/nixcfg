@@ -16,8 +16,8 @@
     bemoji = toolEntry "Emoji" "quickshell -c expressive ipc call desktop toggle emoji" "accessories-character-map";
     sunp = toolEntry "Blue-light filter" "quickshell -c expressive ipc call desktop toggle night-light" "indicator-weather";
     vpnp = toolEntry "VPN" "quickshell -c expressive ipc call desktop toggle vpn" "network-vpn";
-    reboot = toolEntry "Reboot" "quickshell -c expressive ipc call desktop toggle power" "system-reboot";
-    shutdown = toolEntry "Shutdown" "quickshell -c expressive ipc call desktop toggle power" "system-shutdown";
+    reboot = toolEntry "Reboot" "${pkgs.systemd}/bin/systemctl reboot" "system-reboot";
+    shutdown = toolEntry "Shutdown" "${pkgs.systemd}/bin/systemctl poweroff" "system-shutdown";
     wpp = toolEntry "Wallpaper" "wpp" "accessories-image-viewer";
     awpp = toolEntry "Animated wallpaper" "awpp" "totem";
     nix-switch = terminalEntry "Switch"

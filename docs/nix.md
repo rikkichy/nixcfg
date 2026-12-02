@@ -110,8 +110,8 @@ Press the same chord again to dismiss it; META switches back to applications.
 Tools and desktop actions stay hidden from the main app grid.
 **Color picker** runs Hyprpicker and copies the selected color to the clipboard.
 Settings labels the maintenance tools **Switch**, **Update** and **Clean**.
-Power actions are separate **Reboot** and **Shutdown** tiles; either opens the
-Quickshell power chooser. Selecting an action there executes it.
+Activating **Reboot** or **Shutdown** requests that action immediately, without
+a second chooser or confirmation.
 
 Hyprland has no global audio or media hotkeys. Use the sound panel (**META + K**)
 or application controls. Manual window resizing uses **META + right mouse drag**
@@ -119,6 +119,8 @@ only. **META + ALT + \\** remains the picture-in-picture shortcut.
 
 **META + D** toggles the communication workspace and starts Discord if it has
 no window. Telegram shares the workspace when launched separately.
+Discord loads its desktop core and native modules from its Nix package.
+Update it through Nix rather than resetting the user profile or installing modules manually.
 This workspace alone uses the master layout.
 Discord occupies approximately 81% of the width on the left, and Telegram occupies 19% on the right. Both windows are full-height.
 Opening either app restores this arrangement. Toggling the workspace preserves
@@ -727,7 +729,7 @@ in the launcher. Utility command failures also remain visible in the launcher.
 No command runner is exposed. Utility desktop IDs remain searchable, but the old
 `sunp`, `vpnp`, `powermenu` and `bemoji` executable wrappers are not installed.
 Use `quickshell -c expressive ipc call desktop toggle MODE`, where MODE is
-`night-light`, `vpn`, `power` or `emoji`. Async results are scoped to the opened
+`night-light`, `vpn` or `emoji`. Async results are scoped to the opened
 view so an earlier request cannot overwrite or close a newer one.
 
 ```sh
