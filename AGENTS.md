@@ -33,7 +33,7 @@ Earlier wins ties:
 
 - Before diagnosing/editing: follow directory guidance below for every affected path, read its engineering reference + operator runbook. Route by symptom and ownership, even for terse requests.
 - Read implementation, callers, and documented intent before making claims. Treat suggested diagnoses as hypotheses.
-- Structure: ast-grep. Definitions/references/renames: LSP.
+- Structure: ast-grep.
 - Audit finding needs reachable failure path + genuinely missing guarantee. Accepted documented tradeoff ≠ bug without new evidence. Label uncertain findings "needs verification".
 - Answer from repo first. Ask only for unresolved requirements or materially different tradeoffs. UI redesign or multi-layer feature: propose design, get agreement before implementing. Never relocate existing controls unasked.
 - Shared contract change: first enumerate every affected host and layer (system modules, Home Manager, packages, runtime consumers, tests, docs). Update all consumers together.

@@ -92,31 +92,18 @@ On macOS, the CPU breakdown uses the core-tier names and physical core counts
 reported by the OS. If the breakdown is unavailable, the tool shows only the total.
 GPU load uses `ioreg` on macOS and `nvidia-smi` on Linux.
 
-`common/modules/language-servers.nix` owns the server commands, arguments and
-settings shared by Neovim and OMP. Both clients reference the same Nix-store
-executables without adding language runtimes to the global PATH.
-The shared shell module generates `~/.omp/agent/lsp.json` for OMP's default
-profile. Project LSP overrides and other OMP profiles remain independent.
-OMP detects servers from project-root markers, so launch it from the project root.
-The generated OMP profile disables alternative servers such as nil, pyright and
-pylsp so each language keeps one explicit server even when others are on PATH.
-Neovim attaches a server without file types to every buffer, and the shared
-table's `fileTypes` are OMP extensions, so `common/modules/neovim.nix` maps
-Neovim file types separately.
-
-nixd uses the current host's package set, all three system option sets, and
-the current host's Home Manager options. Its evaluation expressions use
-`/private/etc/nixos` on Darwin because Nix's path fetcher rejects the `/etc` symlink.
-The runtime checkout remains `/etc/nixos`. Both clients use nixfmt for Nix formatting.
-
-The OMP launcher supplies a config overlay enabling native AST search and
-diagnostics after edits and writes without replacing mutable user settings.
+The [managed OMP overlay](../.omp/config.yml) applies across projects without
+replacing mutable user settings. Worktree creation uses a plain Git checkout
+instead of cloning ignored local files such as credentials. The Git guard
+blocks operations such as branch switches and hard resets in a repository's
+main checkout when run through OMP's embedded shell. Automated issue reporting
+and OTLP export are disabled.
 Additional `--config` overlays can override these launcher settings.
 The `omp config get` subcommand reports persisted settings, not this agent-launch overlay.
 Native AST tools are independent of the standalone Nix-managed `ast-grep` CLI.
 Nix's grammar downloads on first use, so a fresh offline installation needs a populated grammar cache.
-AST rewrites are syntax-based, not symbol-aware. Use LSP for references and renames.
-Diagnostics and AST matches do not prove builds, activation, boot, or runtime behavior.
+AST rewrites are syntax-based, not symbol-aware.
+AST matches do not prove builds, activation, boot, or runtime behavior.
 See [AGENTS.md](../AGENTS.md) for repository development policy.
 
 In this checkout, `/nixcfg-plan <goal>` starts a read-only repository plan and
@@ -162,8 +149,7 @@ Darwin uses Nix-managed rustup with mutable, project-owned toolchains.
 Install `rust-src` and `rustfmt` for each project toolchain that needs standard-library navigation and formatting.
 Linux supplies default Rust tools and sources. Project development shells can override them.
 QML language-server support belongs to desktop `nix`, with Qt and Quickshell
-imports shared by both clients. Darwin retains QML syntax support.
-The headless server receives the portable servers, without Qt or Quickshell.
+imports. Darwin retains QML syntax support.
 
 ### LazyVim
 

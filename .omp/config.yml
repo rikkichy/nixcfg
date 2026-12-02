@@ -3,3 +3,11 @@ lsp:
   diagnosticsOnWrite: true
 astGrep:
   enabled: true
+worktree:
+  clone: false
+dev:
+  autoqa: false
+telemetry:
+  otlpExportEnabled: false
+bash:
+  gitGuard: true
