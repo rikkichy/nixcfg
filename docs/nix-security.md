@@ -438,13 +438,17 @@ Each bootloader install (`nh os switch` or `boot`) also performs the two firmwar
   even a partial db update while PK and KEK are immutable, so only db's immutable flag is lifted
   and it is restored on exit, including failure. The install fails unless the CA is then present.
   This changes PCR 7, which nothing on this host seals to.
-- If no `NixOS EAC` firmware entry exists, it creates one, and it keeps that entry first in
-  `BootOrder` so the EAC boot is the default. The Limine installer replaces only entries labelled
-  `Limine` and keeps their position, so Limine stays second and listed in MSI's F11 menu.
+- If no `NixOS EAC` firmware entry exists, it creates one and appends it to `BootOrder`, because
+  MSI's F11 menu lists only `BootOrder` entries. The Limine installer replaces only entries
+  labelled `Limine`.
 
-Adding the CA is a firmware trust change; switching this configuration on a new machine
-performs it. For Limine's generations, rollback or the OBS virtual camera, pick **Limine** in
-the MSI one-time boot menu (F11 during POST); the following reboot returns to the EAC boot.
+The MSI firmware put Limine back first after Linux moved `NixOS EAC` to the front of `BootOrder`,
+so the default is chosen in Limine instead: its `NixOS EAC` menu entry is `default_entry` and uses
+Limine's `efi_boot_entry` protocol, which sets `BootNext` to the firmware entry and resets. The
+firmware then starts CachyOS-signed systemd-boot in a fresh boot, so Limine is not in its measured
+chain. That protocol finds the entry through `BootOrder`. For Limine's generations, rollback or the
+OBS virtual camera, pick a generation in the Limine menu instead. Adding the CA is a firmware
+trust change; switching this configuration on a new machine performs it.
 
 Acceptance in that boot: `uname -r` reports `7.3.5-2-cachyos-eac`,
 `/sys/kernel/security/lockdown` selects `[integrity]`, `/sys/kernel/security/lsm` lists
