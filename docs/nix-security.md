@@ -438,8 +438,9 @@ Each bootloader install (`nh os switch` or `boot`) also performs the two firmwar
   even a partial db update while PK and KEK are immutable, so only db's immutable flag is lifted
   and it is restored on exit, including failure. The install fails unless the CA is then present.
   This changes PCR 7, which nothing on this host seals to.
-- If no `NixOS EAC` firmware entry exists, it creates one with `--create-only`, so Limine stays
-  first in `BootOrder`. The Limine installer replaces only entries labelled `Limine`.
+- If no `NixOS EAC` firmware entry exists, it creates one and appends it to the end of `BootOrder`:
+  MSI's F11 menu lists only `BootOrder` entries, and Limine stays first. The Limine installer
+  replaces only entries labelled `Limine`.
 
 Adding the CA is a firmware trust change; switching this configuration on a new machine
 performs it. To play, pick **NixOS EAC** in the MSI one-time boot menu (F11 during POST),
