@@ -59,8 +59,7 @@ the surface, so both paths invalidate the same area.
 ## Tearing and direct scanout
 
 `hosts/nix/dotfiles/ricing/hypr/hyprland/general.lua` disables
-`general.allow_tearing` globally. This is independent of the TCL's
-fullscreen-only VRR policy.
+`general.allow_tearing` globally. `misc.lua` separately disables VRR on every monitor.
 
 `hyprctl monitors` names unmet conditions, for example:
 

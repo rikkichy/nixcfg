@@ -14,6 +14,7 @@ hl.config({
 
         initial_workspace_tracking   = 2,
         render_unfocused_fps         = 60,
+        vrr                          = 0,
 
         mouse_move_enables_dpms      = true,
         key_press_enables_dpms       = true,

@@ -317,15 +317,14 @@ Running a NixOS switch alone does not enable the profile.
    check for 2560×1440 at about 279.96 Hz, scale 1, and a 10-bit `currentFormat`
    such as `XBGR2101010`. Check that the image stays stable when the display wakes.
 3. Leave BFI off for 280 Hz (TCL limits it to 140 Hz). Leave OLED protection
-   enabled and let pixel refresh complete without cutting power. Enable
-   Adaptive-Sync in the monitor's OSD. VRR is fullscreen-only to avoid
-   desktop flicker. In `hyprctl monitors -j`, check `hardwareDetails.vrrCapable`
-   and confirm `vrr` is off on the desktop and on in a fullscreen game.
-   Hyprland 0.57.2 can skip VRR-only edits on reload; if that happens,
-   reconnect the display when convenient to reapply the rule.
+   enabled and let pixel refresh complete without cutting power. VRR is disabled
+   for every monitor (`misc.vrr = 0` in `hosts/nix/dotfiles/ricing/hypr/hyprland/misc.lua`);
+   no monitor rule overrides it. In `hyprctl monitors -j`, confirm `vrr` is off,
+   including in a fullscreen game. Hyprland 0.57.2 can skip VRR-only edits on
+   reload; if that happens, reconnect the display when convenient to reapply it.
 4. The desktop uses SDR; Hyprland's automatic HDR can switch for a compatible
-   fullscreen HDR client. Chrome is excluded from automatic HDR and VRR to
-   avoid blanking on fullscreen transitions. With another HDR client, verify
+   fullscreen HDR client. Chrome is excluded from automatic HDR to avoid blanking
+   on fullscreen transitions. With another HDR client, verify
    the monitor's HDR indicator turns on during HDR content and off afterward.
    Use **META + K** if you want to route audio to the monitor speakers.
 
@@ -359,8 +358,8 @@ or a newer release. Tournaments are not supported on Linux.
 
 Easy Anti-Cheat Linux v2 only accepts the separate EAC boot, whose CA enrollment and firmware
 entry the bootloader install sets up; see [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
-The EAC boot is the firmware default; pick **Limine** in the F11 boot menu during POST for
-generations and rollback.
+Limine's default entry, **NixOS EAC**, reboots into the EAC boot; pick a generation in the
+Limine menu for a normal boot or rollback.
 
 EAC's own service binary and units are installed by Epic's setup, not by Nix:
 `/usr/local/bin/easyanticheat_eos`, `/usr/lib/systemd/system/easyanticheat_eos.*` and

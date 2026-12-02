@@ -69,7 +69,6 @@ hl.window_rule({ match = { class = "steam" }, rounding = 10 })
 hl.window_rule({
     match       = { class = "google-chrome" },
     no_auto_hdr = true,
-    no_vrr      = true,
 })
 
 hl.window_rule({
