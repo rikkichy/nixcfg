@@ -9,6 +9,7 @@
     ../../common/modules/nixos-networking.nix
     ../../common/modules/nixos-mihomo.nix
     ./modules/system/services.nix
+    ./modules/system/openbot.nix
     ./modules/system/hysteria.nix
     ./modules/system/attic.nix
   ];

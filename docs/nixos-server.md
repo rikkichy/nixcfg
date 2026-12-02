@@ -137,9 +137,56 @@ before leaving that console. No network activation is automatic here.
 
 OMP is installed and updated through the [shared Bun launcher](shared.md#shared-shell-and-editor), not the system package cache.
 
-Hermes Agent and Obsidian Headless sync are not configured on the server.
-Applying this configuration stops the managed services but does not delete the
-local vault, application state, or credentials.
+Hermes Agent is not configured. Applying this configuration does not delete
+its retained state or credentials.
+
+## OpenBot and Obsidian Headless
+
+[The server module](../hosts/nixos-server/modules/system/openbot.nix) runs
+continuous [Obsidian Headless Sync](https://obsidian.md/help/sync/headless) as
+`ri` at its existing vault path. Preserve the vault and account state; keep
+only one sync process for this vault on the server. Back up the vault and stop
+any manually started sync before separately approved activation.
+
+If the vault is already linked, reuse that link. Otherwise, after activation,
+provision it interactively as `ri`:
+
+```sh
+ob login
+ob sync-list-remote
+ob sync-setup --vault "REMOTE_VAULT_NAME" --path ~/vaults/Obsidian --device-name nixos-server
+sudo systemctl start obsidian-sync docker-openbot-server
+```
+
+Use the existing remote vault name. Enter passwords at the prompts, not in
+arguments. The services wait for the vault configuration directory; they
+do not create a replacement vault or sign in automatically.
+
+OpenBot runs the [upstream headless container](https://github.com/nightly-labs/openbot/blob/v0.81.3/docs/docker.md)
+with a pinned [package override](../hosts/nixos-server/pkgs/openbot/default.nix)
+that disables its local analytics and activity reports without disabling the
+Electron sandbox. No ports are published. The upstream account and relay
+services are still used for sign-in and remote access.
+Check for an existing manually managed OpenBot deployment before activation;
+the declared container uses its own persistent volume and does not migrate
+existing accounts, providers, or agent state.
+
+On the server, sign the container into your OpenBot account:
+
+```sh
+sudo docker exec -it openbot-server openbot login --name nixos-server
+```
+
+Select the server in your authenticated OpenBot client. Connect the intended
+provider and add `/vault` under **Agent settings → Folders** for the agent
+that needs it. The container has read/write access to the vault files under
+that path, but not to `.obsidian`, the rest of `ri`'s home, or the Docker
+socket. Vault writes and deletions can sync to other devices. Treat agents
+sharing this container as one trust boundary; content used in a task can go
+to the selected model provider.
+
+Back up the complete OpenBot data volume separately from the vault. OpenBot
+database upgrades may not be reversible by a Nix generation rollback.
 
 ## VPN (Mihomo)
 
