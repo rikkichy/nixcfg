@@ -428,36 +428,23 @@ Constraints:
   because the own-key Limine is in the measured chain. Use the firmware entry.
 - Unsigned out-of-tree modules cannot load there, so the OBS virtual camera is unavailable.
 
-Each step below needs operator approval. Check free ESP space first with `df -h /boot`:
-the kernel and initrd add one more pair beside Limine's generations. After the approved
-switch, require `/boot/EFI/nixos-eac/systemd-bootx64.efi`, `vmlinuz`, `initrd` and
-`/boot/loader/entries/nixos-eac.conf`.
+Check free ESP space with `df -h /boot` before the first switch: the kernel and initrd add one
+more pair beside Limine's generations.
 
-Enroll the CA into db while Secure Boot stays enabled; sbctl signs the update with the local KEK.
-This changes PCR 7, which nothing on this host seals to. Do not repeat a failed enrollment
-blindly: sbctl appends without deduplication.
+Each bootloader install (`nh os switch` or `boot`) also performs the two firmware steps, once:
 
-```fish
-sudo install -D -m 0644 /run/current-system/sw/share/cachyos-eac/cachyos-eac-ca.der /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
-sudo sbctl enroll-keys --append --partial db --custom
-sudo sbctl list-enrolled-keys
-```
+- If firmware db lacks the exact CA certificate, it appends it while Secure Boot stays enabled,
+  signing the update with the local KEK through efitools' `efi-updatevar -a`. sbctl 0.18 refuses
+  even a partial db update while PK and KEK are immutable, so only db's immutable flag is lifted
+  and it is restored on exit, including failure. The install fails unless the CA is then present.
+  This changes PCR 7, which nothing on this host seals to.
+- If no `NixOS EAC` firmware entry exists, it creates one with `--create-only`, so Limine stays
+  first in `BootOrder`. The Limine installer replaces only entries labelled `Limine`.
 
-If enrollment reports an immutable db variable, follow the
-[immutable-flag procedure](#firmware-enrollment-checkpoint) for that one path.
-Require `CachyOS EAC CA` beside all previous db entries.
-
-Create the firmware entry once; `--create-only` keeps Limine first in `BootOrder`:
-
-```fish
-sudo efibootmgr --create-only --disk /dev/(lsblk -no PKNAME (findmnt -no SOURCE /boot)) --part (cat /sys/class/block/(path basename (findmnt -no SOURCE /boot))/partition) --label "NixOS EAC" --loader '\EFI\nixos-eac\systemd-bootx64.efi'
-```
-
-Boot it once; the following reboot returns to Limine:
-
-```fish
-sudo efibootmgr --bootnext (efibootmgr | string match -rg '^Boot([0-9A-F]{4})\* NixOS EAC'); and systemctl reboot
-```
+Adding the CA is a firmware trust change; switching this configuration on a new machine
+performs it. To play, pick **NixOS EAC** in the MSI one-time boot menu (F11 during POST),
+or run `sudo efibootmgr --bootnext (efibootmgr | string match -rg '^Boot([0-9A-F]{4})\* NixOS EAC'); and systemctl reboot`.
+The following reboot returns to Limine.
 
 Acceptance in that boot: `uname -r` reports `7.3.5-2-cachyos-eac`,
 `/sys/kernel/security/lockdown` selects `[integrity]`, `/sys/kernel/security/lsm` lists

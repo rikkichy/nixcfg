@@ -357,9 +357,9 @@ GE-Proton itself and runs it in Steam's FHS runtime. `hosts/nix/pkgs/overlay.nix
 newer upstream `.deb` than Nixpkgs ships; drop that override once Nixpkgs reaches the same
 or a newer release. Tournaments are not supported on Linux.
 
-Easy Anti-Cheat Linux v2 only accepts the separate EAC boot. Its one-time firmware setup,
-constraints and acceptance checks are in [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
-To play, boot it once with the `efibootmgr --bootnext` command there; the next reboot returns to Limine.
+Easy Anti-Cheat Linux v2 only accepts the separate EAC boot, whose CA enrollment and firmware
+entry the bootloader install sets up; see [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
+To play, pick **NixOS EAC** in the F11 boot menu during POST; the next reboot returns to Limine.
 
 EAC's own service binary and units are installed by Epic's setup, not by Nix:
 `/usr/local/bin/easyanticheat_eos`, `/usr/lib/systemd/system/easyanticheat_eos.*` and

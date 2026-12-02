@@ -43,9 +43,34 @@ in
       '';
     };
     secureBoot.signAdditionalFiles.skip = [ "EFI/nixos-eac/systemd-bootx64.efi" "EFI/nixos-eac/vmlinuz" ];
+    extraInstallCommands = with pkgs; ''
+      ca=${eac.ca}/share/cachyos-eac/cachyos-eac-ca.der
+      db=/sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f
+      enrolled() {
+        ${lib.getExe config.boot.loader.limine.secureBoot.sbctl} list-enrolled-keys --json \
+          | ${lib.getExe jq} -e --arg ca "$(${coreutils}/bin/base64 -w0 "$ca")" '.DB | any(.Raw == $ca)' > /dev/null
+      }
+      if ! enrolled; then
+        echo "appending the CachyOS EAC CA to db..."
+        ${e2fsprogs}/bin/chattr -i "$db"
+        trap '${e2fsprogs}/bin/chattr +i "$db"' EXIT
+        ${efitools}/bin/efi-updatevar -a -g "$(${coreutils}/bin/cat /var/lib/sbctl/GUID)" \
+          -k /var/lib/sbctl/keys/KEK/KEK.key -c "$ca" db
+        ${e2fsprogs}/bin/chattr +i "$db"
+        trap - EXIT
+        enrolled
+      fi
+
+      if [[ $(${lib.getExe efibootmgr}) != *" NixOS EAC"* ]]; then
+        echo "creating the NixOS EAC firmware boot entry..."
+        esp=$(${util-linux}/bin/findmnt -no SOURCE ${config.boot.loader.efi.efiSysMountPoint})
+        ${lib.getExe efibootmgr} --quiet --create-only --label "NixOS EAC" \
+          --disk "/dev/$(${util-linux}/bin/lsblk -no PKNAME "$esp")" \
+          --part "$(${coreutils}/bin/cat "/sys/class/block/$(${coreutils}/bin/basename "$esp")/partition")" \
+          --loader '\EFI\nixos-eac\systemd-bootx64.efi'
+      fi
+    '';
   };
 
   programs.nix-ld.enable = true;
-
-  environment.systemPackages = [ eac.ca pkgs.efibootmgr ];
 }
