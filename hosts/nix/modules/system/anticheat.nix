@@ -69,8 +69,19 @@ in
           --part "$(${coreutils}/bin/cat "/sys/class/block/$(${coreutils}/bin/basename "$esp")/partition")" \
           --loader '\EFI\nixos-eac\systemd-bootx64.efi'
       fi
+
+      entries=$(${lib.getExe efibootmgr})
+      eac=$(${gnused}/bin/sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\{0,1\} NixOS EAC.*/\1/p' <<< "$entries")
+      eac=''${eac%%$'\n'*}
+      order=$(${gnused}/bin/sed -n 's/^BootOrder: //p' <<< "$entries")
+      if [[ ,$order, != *,$eac,* ]]; then
+        echo "appending the NixOS EAC entry to the firmware boot order..."
+        ${lib.getExe efibootmgr} --quiet --bootorder "''${order:+$order,}$eac"
+      fi
     '';
   };
 
   programs.nix-ld.enable = true;
+
+  environment.systemPackages = [ pkgs.efibootmgr ];
 }
