@@ -141,6 +141,65 @@ It needs no `/etc/mihomo` inputs.
 
 OMP is installed and updated through the [shared Bun launcher](shared.md#shared-shell-and-editor), not the system package cache.
 
+## Hermes Agent
+
+[`hermes-agent.nix`](../hosts/nixos-server/modules/system/hermes-agent.nix)
+runs the upstream [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+messaging package pinned by `flake.nix` and `flake.lock` as `hermes-agent.service`.
+It polls Telegram over outbound HTTPS and starts at boot when
+`/etc/hermes/gateway.env` is nonempty. The service uses a
+private systemd user, with persistent agent state in `/var/lib/hermes` and a
+working directory at `/var/lib/hermes-workspace`. Unlisted Telegram DMs are
+ignored; disable group joins for the bot in BotFather for DM-only use.
+
+Hermes can read and write the live [synced Obsidian vault](#obsidian-headless)
+at `/run/hermes-obsidian`. The BindFS mount grants access to the Hermes service
+group, and creates files and directories on disk with private permissions under
+the Obsidian sync user's ownership. Edits, renames, and deletions in the mount
+affect the live vault and can sync to other devices. The service hides
+`.obsidian` and host home directories, and the mount does not follow symlinks.
+Complete Obsidian's vault setup first so the `.obsidian` directory exists;
+Hermes won't start if it can't mount the vault and hide that directory.
+
+If upgrading from a running read-only Hermes mount, stop it before the approved
+switch with `sudo systemctl stop 'run-hermes\x2dobsidian.mount'`. This also
+stops Hermes. After switching, `sudo systemctl start hermes-agent` starts
+Hermes and pulls in the mount with the new options.
+
+On the server, create a bot with [BotFather](https://t.me/BotFather) and obtain
+your [numeric Telegram user ID](https://hermes-agent.nousresearch.com/docs/user-guide/messaging/telegram).
+With separate approval to provision the credentials, create the private file:
+
+```fish
+sudo install -d -m 0700 /etc/hermes
+sudo touch /etc/hermes/gateway.env
+sudo chmod 0600 /etc/hermes/gateway.env
+sudo vim -n -i NONE -u NONE /etc/hermes/gateway.env
+```
+
+Set these five entries, substituting your own values. This example uses
+OpenRouter; use a model slug available to your account.
+
+```dotenv
+TELEGRAM_BOT_TOKEN=<BotFather token>
+TELEGRAM_ALLOWED_USERS=<numeric Telegram user ID>
+HERMES_INFERENCE_PROVIDER=openrouter
+HERMES_MODEL=<OpenRouter model slug>
+OPENROUTER_API_KEY=<OpenRouter API key>
+```
+
+Systemd copies the file into a private credential directory at unit start. Keep
+the source file root-owned, outside Git and the Nix store. After approved
+activation with `nh os switch path:/etc/nixos --hostname nixos-server`, send the
+bot a DM from the allowed account to check both Telegram and model access.
+Ask it to create and then edit a non-sensitive test note under
+`/run/hermes-obsidian`. Check that the edit arrives on another synced device.
+Note content used in a reply may be sent to the configured model provider
+or to Telegram.
+Use `sudo systemctl status hermes-agent` and `sudo journalctl -u hermes-agent`
+to inspect startup and connection errors. After an approved credential edit,
+run `sudo systemctl restart hermes-agent` to load the new values.
+
 ## Obsidian Headless
 
 `hosts/nixos-server/modules/system/services.nix` installs the pinned Nixpkgs

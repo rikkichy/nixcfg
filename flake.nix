@@ -17,6 +17,8 @@
 
     preservation.url = "github:nix-community/preservation/00be7f7dd1a11ae0605386f2272288de7cf33abe";
 
+    hermes-agent.url = "github:NousResearch/hermes-agent/v0.23.5";
+
     spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix";
       inputs.nixpkgs.follows = "nixpkgs";
