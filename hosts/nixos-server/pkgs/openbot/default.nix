@@ -1,15 +1,9 @@
-{ appimageTools, fetchurl, nodejs, runCommand }:
+{ appimageTools, callPackage, fetchurl, nodejs, runCommand }:
 
 let
-  version = "0.81.3";
-  upstream = "https://github.com/nightly-labs/openbot";
-  release = appimageTools.extract {
-    pname = "openbot";
-    inherit version;
-    src = fetchurl {
-      url = "${upstream}/releases/download/v${version}/OpenBot-${version}-x86_64.AppImage";
-      hash = "sha256-nThLg7tgtDBjbg/IKzsC1biznyWdg3ubUXR9u4DjFmQ=";
-    };
+  release = callPackage ../../../../common/pkgs/openbot { };
+  contents = appimageTools.extract {
+    inherit (release) pname version src;
   };
 in
 {
@@ -18,7 +12,7 @@ in
     url = "https://raw.githubusercontent.com/nightly-labs/openbot/3555ac0133dd22d624fdd78aa914344abff5b97c/docker/seccomp.json";
     hash = "sha256-ZlKJ5qHEEEX1UWbQsBmTySn3HfeOOjsmTzJSu44LPZ4=";
   };
-  asar = runCommand "openbot-${version}-private.asar" { nativeBuildInputs = [ nodejs ]; } ''
-    node ${./disable-analytics.mjs} ${release}/resources/app.asar "$out"
+  asar = runCommand "openbot-${release.version}-private.asar" { nativeBuildInputs = [ nodejs ]; } ''
+    node ${release.analyticsPatch} ${contents}/resources/app.asar "$out"
   '';
 }

@@ -27,6 +27,7 @@
             "audio.position" = [ "FL" ];
             "stream.dont-remix" = true;
             "node.passive" = true;
+            "node.dont-move" = true;
             "node.dont-fallback" = true;
             "node.linger" = true;
           };

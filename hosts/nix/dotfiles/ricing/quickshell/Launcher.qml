@@ -433,53 +433,68 @@ PanelWindow {
                 onClicked: utilities.open("")
             }
 
-            TextField {
-                id: search
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
-                leftPadding: 24
-                rightPadding: clearSearch.visible ? 64 : 24
-                placeholderText: launcher.utilityMode ? (launcher.mode === "emoji" ? "Search emoji to copy" : "Search " + utilities.title.toLocaleLowerCase()) : launcher.wallpaperMode ? "Search wallpapers" : launcher.mode === "tools" ? "Execute.." : "Launch.."
-                placeholderTextColor: Theme.textOnSurfaceVariant
-                color: Theme.textOnSurface
-                selectionColor: Theme.primary
-                selectedTextColor: Theme.textOnPrimary
-                font.family: Theme.fontFamily
-                font.pixelSize: 18
-                selectByMouse: true
-                Accessible.name: placeholderText
-                background: Rectangle {
-                    radius: height / 2
-                    color: Theme.surfaceContainerHigh
-                    border.width: search.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(search.focusReason) ? 2 : 0
-                    border.color: Theme.primary
-                }
-                onTextEdited: forceActiveFocus(Qt.OtherFocusReason)
-                onAccepted: launcher.launch(grid.currentIndex)
-                Keys.onDownPressed: {
-                    if (grid.count)
-                        grid.forceActiveFocus(Qt.TabFocusReason);
-                }
-                ExpressiveButton {
-                    id: clearSearch
-                    visible: search.text.length > 0
-                    anchors.right: parent.right
-                    anchors.rightMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 48
-                    height: 48
-                    description: "Clear search"
-                    onClicked: {
-                        search.clear();
-                        search.forceActiveFocus(Qt.TabFocusReason);
+                spacing: 16
+
+                TextField {
+                    id: search
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: launcher.wallpaperMode ? 48 : 56
+                    leftPadding: launcher.wallpaperMode ? 18 : 24
+                    rightPadding: clearSearch.visible ? (launcher.wallpaperMode ? 56 : 64) : leftPadding
+                    placeholderText: launcher.utilityMode ? (launcher.mode === "emoji" ? "Search emoji to copy" : "Search " + utilities.title.toLocaleLowerCase()) : launcher.wallpaperMode ? "Search wallpapers" : launcher.mode === "tools" ? "Execute.." : "Launch.."
+                    placeholderTextColor: Theme.textOnSurfaceVariant
+                    color: Theme.textOnSurface
+                    selectionColor: Theme.primary
+                    selectedTextColor: Theme.textOnPrimary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: launcher.wallpaperMode ? 16 : 18
+                    selectByMouse: true
+                    Accessible.name: placeholderText
+                    background: Rectangle {
+                        radius: height / 2
+                        color: Theme.surfaceContainerHigh
+                        border.width: search.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(search.focusReason) ? 2 : 0
+                        border.color: Theme.primary
                     }
-                    contentItem: Item {
-                        BoxIcon {
-                            anchors.centerIn: parent
-                            name: "boxicons-x-filled"
-                            tint: Theme.textOnSurfaceVariant
+                    onTextEdited: forceActiveFocus(Qt.OtherFocusReason)
+                    onAccepted: launcher.launch(grid.currentIndex)
+                    Keys.onDownPressed: {
+                        if (grid.count)
+                            grid.forceActiveFocus(Qt.TabFocusReason);
+                    }
+                    ExpressiveButton {
+                        id: clearSearch
+                        visible: search.text.length > 0
+                        anchors.right: parent.right
+                        anchors.rightMargin: launcher.wallpaperMode ? 0 : 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 48
+                        height: 48
+                        description: "Clear search"
+                        onClicked: {
+                            search.clear();
+                            search.forceActiveFocus(Qt.TabFocusReason);
+                        }
+                        contentItem: Item {
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                name: "boxicons-x-filled"
+                                tint: Theme.textOnSurfaceVariant
+                            }
                         }
                     }
+                }
+
+                Text {
+                    visible: launcher.wallpaperMode && !launcher.wallpaperLoading && !launcher.errorMessage
+                    text: grid.count
+                    color: Theme.textOnSurfaceVariant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: "Wallpaper results: " + text
                 }
             }
 
@@ -491,13 +506,7 @@ PanelWindow {
                         return launcher.errorMessage;
                     if (launcher.utilityMode)
                         return utilities.busy ? "Working…" : utilities.status || launcher.results.length + " entries";
-                    if (!launcher.wallpaperMode)
-                        return "";
-                    if (wallpaperApply.running)
-                        return "Applying wallpaper…";
-                    if (launcher.wallpaperLoading)
-                        return "Loading wallpapers…";
-                    return (launcher.query ? "Search results" : "All wallpapers") + " · " + launcher.results.length;
+                    return launcher.wallpaperMode && wallpaperApply.running ? "Applying wallpaper…" : "";
                 }
                 color: launcher.errorMessage ? Theme.error : Theme.textOnSurfaceVariant
                 font.family: Theme.fontFamily
@@ -513,7 +522,7 @@ PanelWindow {
                 Layout.fillHeight: true
                 readonly property int columns: Math.max(1, Math.floor(width / (launcher.wallpaperMode ? 300 : launcher.utilityMode && launcher.mode !== "emoji" ? 220 : 116)))
                 cellWidth: width / columns
-                cellHeight: launcher.wallpaperMode ? (cellWidth - 32) * 9 / 16 + 64 : 116
+                cellHeight: launcher.wallpaperMode ? (cellWidth - 8) * 9 / 16 + 8 : 116
                 readonly property int previewStart: Math.max(0, Math.floor((contentY - originY) / cellHeight)) * columns
                 readonly property int visibleEnd: Math.min(count, Math.max(0, Math.ceil((contentY - originY + height) / cellHeight)) * columns)
                 readonly property int previewEnd: Math.min(count, visibleEnd + columns)
@@ -550,6 +559,7 @@ PanelWindow {
                         launcher.launch(index);
                     }
                     background: Rectangle {
+                        visible: !launcher.wallpaperMode
                         radius: tile.down ? Theme.radiusSmall : tile.checked ? Theme.radiusLarge : Theme.radiusMedium
                         color: tile.checked ? Theme.secondaryContainer : tile.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
                         border.width: tile.visualFocus || (grid.activeFocus && tile.checked) ? 2 : 0
@@ -559,18 +569,21 @@ PanelWindow {
                     }
                     contentItem: Column {
                         spacing: 8
-                        topPadding: launcher.wallpaperMode ? 4 : 12
+                        topPadding: launcher.wallpaperMode ? 0 : 12
                         Item {
                             width: parent.width
-                            height: launcher.wallpaperMode ? width * 9 / 16 : 48
+                            height: launcher.wallpaperMode ? tile.height : 48
                             Loader {
                                 id: wallpaperFrame
                                 anchors.fill: parent
                                 active: launcher.wallpaperMode
                                 sourceComponent: ClippingRectangle {
                                     readonly property bool failed: wallpaperPreview.status === Image.Error
-                                    radius: Theme.radiusSmall
+                                    radius: Theme.radiusMedium
                                     color: Theme.surfaceContainerHighest
+                                    contentUnderBorder: true
+                                    border.width: tile.checked ? (grid.activeFocus ? 3 : 2) : tile.hovered ? 1 : 0
+                                    border.color: tile.checked ? Theme.primary : Theme.outline
                                     Image {
                                         id: wallpaperPreview
                                         anchors.fill: parent
@@ -662,12 +675,13 @@ PanelWindow {
                             }
                         }
                         Text {
+                            visible: !launcher.wallpaperMode
                             width: parent.width
                             text: tile.modelData.name
                             color: tile.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
                             font.family: Theme.fontFamily
                             font.styleName: tile.checked ? "Bold Rounded" : "Rounded"
-                            font.pixelSize: launcher.wallpaperMode ? 15 : 13
+                            font.pixelSize: 13
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: launcher.utilityMode ? Text.Wrap : Text.NoWrap
                             maximumLineCount: launcher.utilityMode ? 2 : 1
@@ -686,6 +700,30 @@ PanelWindow {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
+                }
+            }
+
+            RowLayout {
+                visible: launcher.wallpaperMode
+                Layout.fillWidth: true
+                spacing: 16
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    text: launcher.wallpaperMode ? launcher.results[grid.currentIndex]?.name ?? "" : ""
+                    color: Theme.textOnSurface
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    elide: Text.ElideLeft
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    text: grid.count > 0 && !wallpaperApply.running ? "Enter Apply · Esc Close" : "Esc Close"
+                    color: Theme.textOnSurfaceVariant
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 14
+                    Accessible.name: grid.count > 0 && !wallpaperApply.running ? "Press Enter to apply or Escape to close" : "Press Escape to close"
                 }
             }
         }

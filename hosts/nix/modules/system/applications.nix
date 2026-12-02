@@ -35,6 +35,7 @@ in
     bitwarden-desktop
     onlyoffice-desktopeditors
     strata
+    openbot
 
     discord
     telegram-desktop

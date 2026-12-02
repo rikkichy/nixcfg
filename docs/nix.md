@@ -145,6 +145,12 @@ updater. On first launch, use **Download** to install the signed NVIDIA engine,
 then select a model and its storage folder. Engine and model downloads are
 managed by Strata, not by NixOS activation.
 
+Open **OpenBot** from the apps grid after activation. To use the headless server,
+sign in with the same account and select `nixos-server` from the server list.
+Update the desktop app through Nix. The [desktop package](../hosts/nix/pkgs/openbot.nix)
+wraps the upstream prebuilt AppImage, disables application analytics, and keeps
+Electron sandboxing enabled. It is not a published cache target.
+
 **META + E** opens Thunar, the default folder handler. Tumbler provides
 thumbnails, and xfconf stores its preferences. File Roller and Catfish remain
 available as standalone applications.
@@ -189,20 +195,59 @@ misidentifies the 2+ Mk II and rejects its channel counts (fixed upstream in
 selecting the USB hardware entry directly bypasses PipeWire and can block
 other apps from using the interface.
 
+#### Wave DX setup
+
+1. Connect the Wave DX by XLR to rear **Input 1**. Leave **+48V** and **LINE**
+   off. Start with **4K** and the high-pass filter off; try the filter only if
+   you hear low rumble or desk vibration.
+2. Speak into the end grille from **8–12 cm**. Set the SSL's **GAIN 1** so normal
+   speech regularly reaches the third green LED and loud peaks only occasionally
+   reach amber. Back off if the red LED lights. Set gain here, not with a
+   software boost; the SSL has enough gain for the Wave DX without a booster.
+3. Use **PHONES A** for monitoring. Keep **STEREO** off and turn **MIX** slightly
+   toward **INPUT** to hear yourself directly. Turn it back to **USB** for
+   Discord's Mic Test so you hear the test return, not the direct mic signal.
+
+See the [Wave DX placement guide](https://help.elgato.com/hc/en-us/articles/9511868579085-Elgato-Wave-DX-How-to-get-the-Best-Sound)
+and [SSL controls guide](https://support.solidstatelogic.com/hc/en-gb/articles/20859917333789-SSL-2-MKII-User-Guide).
+
 PipeWire does not apply a headphone EQ, noise suppression, or a microphone gate.
 In Discord, select **SSL Mic (Input 1)** explicitly. This mono source passes
 only the physical input 1, without effects. Do not select the raw **Analog
 Surround 7.1** input for voice chat: it also carries the interface's playback
 loopback channels. Keep playback on the **SSL 2+ Mk II** output.
-The mic-only source stays available but silent while the SSL is disconnected
-and links to input 1 when the SSL appears. It never falls back to another input.
-WirePlumber waits for the SSL when PipeWire starts before it is plugged in.
+WirePlumber pins the internal capture stream to the SSL's first input, even
+when a mixer requests a stream move. The mic-only source stays available but
+silent while the SSL is disconnected and never falls back to another input.
 
-Read-only inspection:
+With headphones and a quiet room, start with **Voice Activity** and automatic
+input sensitivity. Leave [Krisp](https://support.discord.com/hc/en-us/articles/360040843952-Krisp-FAQ)
+off unless background noise is audible to others. If quiet words are cut off,
+check the activation threshold before raising gain.
 
-```sh
-wpctl status
+If Mic Test is silent, inspect the route while the test is running:
+
+```fish
+wpctl status; pw-link -l | grep -F -C 2 'capture.ssl_mic:'
 ```
+
+Check that Discord is linked to **SSL Mic (Input 1)** and that the SSL's
+`capture_FL` feeds `capture.ssl_mic`. Check mute and volume with
+`wpctl get-volume` using the `ssl_mic` node ID shown by `wpctl status`. If the
+links exist and the source is unmuted, record locally before restarting Discord:
+
+```fish
+set ssl_sample (mktemp --suffix=.wav); and pw-record --target ssl_mic --channels 1 "$ssl_sample"
+```
+
+Speak for a few seconds, press **Ctrl+C**, then listen and remove the sample:
+
+```fish
+pw-play "$ssl_sample"; rm -- "$ssl_sample"
+```
+
+A clear local recording points to Discord's settings or processing; silence
+in both points upstream of Discord.
 
 Arrange an audio interruption when applying PipeWire or WirePlumber changes.
 After separately approved activation, use `wpctl status` to confirm the
@@ -504,9 +549,10 @@ palette files do not hide template changes or missing outputs.
 **Wallpaper collections are user data — restore them from a backup.**
 `wpp` opens the shell launcher's wallpaper gallery over `~/Pictures/Wallpapers`;
 `awpp` opens its animated-wallpaper gallery. Settings tiles use these same views.
-Large landscape previews, filename search and arrow-key navigation replace
-wallpaper menus. Click a tile or press Enter to apply it; Escape cancels.
-Animated previews are still frames, not playback.
+Both galleries show a grid of 16:9 thumbnails. Search by folder or filename;
+use the arrow keys to highlight a thumbnail and see its name at the bottom.
+Click a thumbnail or press Enter to apply it; Escape cancels. Animated
+previews are still frames, not playback.
 A missing or empty still collection offers the shipped gradient for selection.
 Collection directories are not created by the configuration; `WALLPAPER_DIR`
 and `ANIMATED_WALLPAPER_DIR` override them when invoking the helpers.
