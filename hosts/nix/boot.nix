@@ -49,15 +49,6 @@
 
   services.journald.settings.Journal.SyncIntervalSec = "30s";
 
-  boot.extraModulePackages = [
-    config.boot.kernelPackages.nct6687d
-  ];
-  boot.kernelModules = [ "nct6687" ];
-  boot.blacklistedKernelModules = [ "nct6683" ];
-  boot.extraModprobeConfig = ''
-    options nct6687 force=true msi_fan_brute_force=true
-  '';
-
   boot.kernel.sysctl = {
     "vm.max_map_count" = 2147483642;
     "vm.swappiness" = 180;

@@ -355,10 +355,11 @@ and [boot-menu recovery path](#limine-boot-menu-recovery).
 
 The desktop selects the CachyOS kernel through the provider's pinned package set in `hosts/nix/boot.nix`.
 Hardware tuning is documented under [desktop hardware performance](nix.md#desktop-hardware-performance).
-Explicit integrity lockdown and module-signature enforcement are not configured.
+The normal boot configures no explicit integrity lockdown or module-signature enforcement;
+only the [Easy Anti-Cheat boot path](#easy-anti-cheat-boot-path) does.
 Do not assume that the running kernel enforces either policy merely because Secure Boot is enabled.
 
-NVIDIA open modules, the NCT6687 sensor driver, and OBS's v4l2loopback match the selected kernel.
+NVIDIA open modules and OBS's v4l2loopback match the selected kernel.
 The NVIDIA package uses the provider's `latest` branch, where its open-module compatibility patches are applied.
 Keep `hardware.nvidia.open = true` for the RTX 3090.
 Cache misses can compile external modules locally, even when the kernel itself is cached.
@@ -386,9 +387,85 @@ nvidia-smi
 ```
 
 Record the actual running kernel and lockdown state. Verify working NVIDIA
-graphics, NCT6687 sensors, OBS Cam and the documented disk-unlock fallback.
+graphics, OBS Cam and the documented disk-unlock fallback.
 Repeat the Secure Boot and TPM operator checks above. A successful build does
 not prove these runtime or firmware properties.
+
+## Easy Anti-Cheat boot path
+
+Easy Anti-Cheat Linux v2 (Fortnite) starts a protected game only when the TPM event log shows
+a boot chain verified by keys on Epic's well-known list, with lockdown, signed modules, IOMMU,
+disabled kexec and the BPF LSM. No NixOS signing key exists, and Limine is signed by the local
+sbctl key, so `hosts/nix/modules/system/anticheat.nix` adds the `eac` specialisation instead.
+It boots CachyOS's prebuilt, CachyOS-signed `linux-cachyos-eac` kernel and its signed
+NVIDIA open modules through CachyOS-signed systemd-boot, using the NixOS initrd and userspace.
+This mirrors CachyOS's [EAC setup](https://wiki.cachyos.org/configuration/easy_anti_cheat/):
+the local keys stay enrolled, and the CachyOS EAC CA is added to db.
+Epic's [requirements](https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2)
+and CachyOS's claim that Epic trusts that CA are the evidence; whether Fortnite starts on this
+host remains unverified until the acceptance check below passes.
+
+`hosts/nix/pkgs/cachyos-eac.nix` pins the CachyOS packages by hash. Their pacman signatures
+were checked against the CachyOS key `882D CFE4 8E20 51D4 8E25 62AB F3B6 0748 8DB3 5A47`;
+the CA certificate's SHA-256 fingerprint is
+`2D:EC:B6:43:0E:3A:D1:22:1A:4E:6F:D3:20:00:29:7F:13:BE:51:DC:76:AB:76:F4:1F:26:FE:44:C5:E8:36:AD`.
+The CachyOS repository keeps only the latest build, so a failed fetch means the pins need
+updating: take the current `linux-cachyos-eac`, `linux-cachyos-eac-nvidia-open` and
+`systemd-boot-cachyos-signed` from `https://mirror.cachyos.org/repo/x86_64/cachyos/`, verify
+their `.sig` files with that key, then update release, NVIDIA version and hashes together.
+Evaluation fails when the EAC NVIDIA modules differ from the userspace driver selected in
+`hosts/nix/boot.nix`; both must name the same version.
+
+Constraints:
+
+- Never sign the EAC kernel or systemd-boot with sbctl. EAC accepts the CachyOS signature
+  alone, so both are in `boot.loader.limine.secureBoot.signAdditionalFiles.skip`.
+- Never patch or rebuild that kernel; the package refuses `boot.kernelPatches`.
+- Each bootloader install copies systemd-boot, the kernel, the latest generation's
+  specialisation initrd and its entry to fixed ESP paths (`EFI/nixos-eac/`, `loader/`).
+  The EAC entry has no generations; recover by booting Limine normally.
+- Limine's own `eac` specialisation entries boot the same system but fail EAC's checks,
+  because the own-key Limine is in the measured chain. Use the firmware entry.
+- Unsigned out-of-tree modules cannot load there, so the OBS virtual camera is unavailable.
+
+Each step below needs operator approval. Check free ESP space first with `df -h /boot`:
+the kernel and initrd add one more pair beside Limine's generations. After the approved
+switch, require `/boot/EFI/nixos-eac/systemd-bootx64.efi`, `vmlinuz`, `initrd` and
+`/boot/loader/entries/nixos-eac.conf`.
+
+Enroll the CA into db while Secure Boot stays enabled; sbctl signs the update with the local KEK.
+This changes PCR 7, which nothing on this host seals to. Do not repeat a failed enrollment
+blindly: sbctl appends without deduplication.
+
+```fish
+sudo install -D -m 0644 /run/current-system/sw/share/cachyos-eac/cachyos-eac-ca.der /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+sudo sbctl enroll-keys --append --partial db --custom
+sudo sbctl list-enrolled-keys
+```
+
+If enrollment reports an immutable db variable, follow the
+[immutable-flag procedure](#firmware-enrollment-checkpoint) for that one path.
+Require `CachyOS EAC CA` beside all previous db entries.
+
+Create the firmware entry once; `--create-only` keeps Limine first in `BootOrder`:
+
+```fish
+sudo efibootmgr --create-only --disk /dev/(lsblk -no PKNAME (findmnt -no SOURCE /boot)) --part (cat /sys/class/block/(path basename (findmnt -no SOURCE /boot))/partition) --label "NixOS EAC" --loader '\EFI\nixos-eac\systemd-bootx64.efi'
+```
+
+Boot it once; the following reboot returns to Limine:
+
+```fish
+sudo efibootmgr --bootnext (efibootmgr | string match -rg '^Boot([0-9A-F]{4})\* NixOS EAC'); and systemctl reboot
+```
+
+Acceptance in that boot: `uname -r` reports `7.3.5-2-cachyos-eac`,
+`/sys/kernel/security/lockdown` selects `[integrity]`, `/sys/kernel/security/lsm` lists
+`lockdown` and `bpf`, `/proc/sys/kernel/kexec_load_disabled` is `1`, `sudo sbctl status`
+reports Secure Boot enabled, and `nvidia-smi` works. The TPM event log
+([measured boot](#measured-boot)) must show `CachyOS EAC CA` as the authority for both
+systemd-boot and the kernel. Disk unlock is unchanged. A successful start of Fortnite is the
+final check.
 
 ## Touch-only sudo with password fallback
 

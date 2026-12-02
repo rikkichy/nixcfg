@@ -18,6 +18,7 @@ and [existing-system manual recovery](install.md#manual-installation--recovery-r
 - [Rebuilds and desktop tools](#rebuilds-and-desktop-tools)
 - [TCL 27X3B display](#tcl-27x3b-display)
 - [osu!lazer](#osulazer)
+- [Fortnite and Easy Anti-Cheat](#fortnite-and-easy-anti-cheat)
 - [Desktop hardware performance](#desktop-hardware-performance)
 - [Console login](#console-login)
 - [Printing](#printing)
@@ -348,6 +349,31 @@ game's `.exe` in the same entry. For an extracted game, select its `.exe`
 directly. After adding it once, launch it from Heroic's library.
 
 Only run executables you trust: Wine and Proton are not security sandboxes.
+
+## Fortnite and Easy Anti-Cheat
+
+Fortnite runs through the Epic Games Launcher (`epic-games-launcher`), which downloads
+GE-Proton itself and runs it in Steam's FHS runtime. `hosts/nix/pkgs/overlay.nix` pins a
+newer upstream `.deb` than Nixpkgs ships; drop that override once Nixpkgs reaches the same
+or a newer release. Tournaments are not supported on Linux.
+
+Easy Anti-Cheat Linux v2 only accepts the separate EAC boot. Its one-time firmware setup,
+constraints and acceptance checks are in [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
+To play, boot it once with the `efibootmgr --bootnext` command there; the next reboot returns to Limine.
+
+EAC's own service binary and units are installed by Epic's setup, not by Nix:
+`/usr/local/bin/easyanticheat_eos`, `/usr/lib/systemd/system/easyanticheat_eos.*` and
+`/var/lib/easyanticheat_eos`. NixOS's systemd reads `/usr/lib/systemd/system`; the
+impermanence module persists all three paths. nix-ld runs the binary unpatched, because
+patching it would break its appended code signature. The first Fortnite launch asks for an
+administrator password to install it. If that prompt does not appear, install it once in fish:
+
+```fish
+curl -fLo /tmp/easyanticheat_eos_setup https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup; and chmod +x /tmp/easyanticheat_eos_setup; and sudo /tmp/easyanticheat_eos_setup install standalone --uid=(id -u)
+```
+
+The service only runs while a protected game is open and updates itself.
+Remove it with `sudo /usr/local/bin/easyanticheat_eos uninstall standalone`.
 
 ## Desktop hardware performance
 
@@ -816,7 +842,7 @@ The input keeps the provider's own Nixpkgs pin (no `follows`), because only that
 `nix-cachyos-kernel` tracks the provider's [release branch](https://github.com/xddxdd/nix-cachyos-kernel/tree/release), which publishes built kernels.
 That branch can trail the stock kernel version until the provider's CI has built a release.
 Keep its own Nixpkgs input and pinned overlay. A `follows` override or custom kernel options can lose cache matches.
-NVIDIA, NCT6687, and v4l2loopback remain separate matching packages and can require local compilation.
+NVIDIA and v4l2loopback remain separate matching packages and can require local compilation.
 
 Activation is required to install the cache settings in the running daemon, and only root may supply untrusted keys.
 For a separately approved first build before activation, this Fish command uses the evaluated source policy without switching the system:

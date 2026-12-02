@@ -119,8 +119,9 @@ It releases boot targets without waiting for lighting completion. Its detector a
 from the package registry at build time. See [RGB lighting](../nix.md#rgb-lighting) for devices/actions and permission boundaries.
 
 `hosts/nix/boot.nix` selects the cached CachyOS `zen4` LTO kernel and the provider's `latest` NVIDIA branch.
-NCT6687 and v4l2loopback also use that kernel package set.
-No explicit lockdown or module-signature enforcement is configured.
+v4l2loopback also uses that kernel package set.
+The normal boot configures no explicit lockdown or module-signature enforcement; the
+[Easy Anti-Cheat specialisation](../nix-security.md#easy-anti-cheat-boot-path) boots a prebuilt signed kernel that does.
 Read the [kernel policy and recovery checks](../nix-security.md#local-module-signing-and-integrity-lockdown)
 and [cache trust procedure](../nix.md#updates-and-prebuilt-systems) before using additional caches.
 Boot parameters include `vsyscall=none`, `slab_nomerge`, and `page_alloc.shuffle=1`.

@@ -56,6 +56,9 @@ in
         { directory = "/var/lib/NetworkManager"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/bluetooth"; user = "root"; group = "root"; mode = "0700"; }
         { directory = "/var/lib/sbctl"; user = "root"; group = "root"; mode = "0700"; }
+        { directory = "/var/lib/easyanticheat_eos"; user = "-"; group = "-"; mode = "-"; }
+        { directory = "/usr/local/bin"; user = "root"; group = "root"; mode = "0755"; }
+        { directory = "/usr/lib/systemd/system"; user = "root"; group = "root"; mode = "0755"; inInitrd = true; }
         { directory = "/var/lib/private"; user = "root"; group = "root"; mode = "0700"; }
         { directory = "/var/lib/docker"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/waydroid"; user = "-"; group = "-"; mode = "-"; }

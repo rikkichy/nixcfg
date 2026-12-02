@@ -7,6 +7,7 @@
     mangohud
 
     heroic
+    epic-games-launcher
     protonplus
     osu-lazer-bin
 

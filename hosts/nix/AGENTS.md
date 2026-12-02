@@ -34,6 +34,9 @@ Read [boot/authentication engineering](../../docs/reference/boot-auth-secrets.md
 - Enrollment, reboot, physical acceptance need separate approval. Keep authenticated recovery
   shell, working generation, passphrase, recovery ISO. Rollback does not restore enrollment or keys.
   Never reset tokens or remove fallback slots to work around failure.
+- EAC specialisation (`modules/system/anticheat.nix`, `pkgs/cachyos-eac.nix`) boots CachyOS-signed
+  kernel and systemd-boot: never sbctl-sign, patch or rebuild them; keep EAC NVIDIA modules at the
+  userspace driver version. Read [EAC boot path](../../docs/nix-security.md#easy-anti-cheat-boot-path).
 
 ## System and network constraints
 
