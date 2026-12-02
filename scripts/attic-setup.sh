@@ -141,7 +141,8 @@ write_server_credentials() {
     return
   fi
   [[ ! -e /var/lib/atticd/server.db ]] || fail 'An Attic database already exists without its JWT environment file; restore the original key.'
-  openssl genrsa -traditional 4096 > "$workdir/jwt.pem" || fail 'JWT key generation failed.'
+  openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:4096 |
+    openssl pkey -traditional > "$workdir/jwt.pem" || fail 'JWT key generation failed.'
   { printf 'ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64='; base64 -w0 < "$workdir/jwt.pem"; printf '\n'; } > "$workdir/server.env"
   create "$server_dir/server.env" < "$workdir/server.env" || fail 'JWT file already exists or could not be installed; nothing was replaced.'
   validate_server_credentials

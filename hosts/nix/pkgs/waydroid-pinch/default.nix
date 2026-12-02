@@ -27,7 +27,7 @@ stdenv.mkDerivation {
     wayland-scanner client-header ${layerShell} wlr-layer-shell-unstable-v1-client-protocol.h
     wayland-scanner private-code ${layerShell} wlr-layer-shell-unstable-v1-protocol.c
     wayland-scanner private-code ${xdgShell} xdg-shell-protocol.c
-    $CC -O2 -Wall -Wextra -Werror -I. -o waydroid-pinch $src \
+    $CC -std=gnu23 -O2 -Wall -Wextra -Werror -I. -o waydroid-pinch $src \
       wlr-layer-shell-unstable-v1-protocol.c xdg-shell-protocol.c \
       $(pkg-config --cflags --libs wayland-client) -lm
     runHook postBuild

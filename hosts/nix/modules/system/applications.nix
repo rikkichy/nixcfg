@@ -13,8 +13,7 @@ in
   environment.systemPackages = with pkgs; [
     google-chrome
 
-    filen-cli
-    inputs.self.packages.${stdenv.hostPlatform.system}.filen-beta
+    inputs.self.packages.${stdenv.hostPlatform.system}.filen
 
 
     yubioath-flutter
@@ -45,7 +44,7 @@ in
     android-tools
     waydroid-pinch
 
-    wl-clipboard nvtopPackages.nvidia yt-dlp
+    wl-clipboard nvtop yt-dlp
 
     glib
 

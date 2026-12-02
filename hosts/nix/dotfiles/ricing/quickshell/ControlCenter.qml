@@ -49,7 +49,6 @@ Item {
                 target: deviceObserver.modelData?.type === DeviceType.Wifi ? deviceObserver.modelData : null
                 property: "scannerEnabled"
                 value: root.shell.panel === "network" && root.showNetworks && Networking.wifiEnabled
-                restoreMode: Binding.RestoreBindingOrValue
             }
             model: deviceObserver.modelData?.networks || null
             delegate: Connections {

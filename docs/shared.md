@@ -106,8 +106,19 @@ AST rewrites are syntax-based, not symbol-aware.
 AST matches do not prove builds, activation, boot, or runtime behavior.
 See [AGENTS.md](../AGENTS.md) for repository development policy.
 
-In this checkout, `/nixcfg-plan <goal>` starts a read-only repository plan and
-`/nixcfg-review [focus]` reviews the complete working-tree diff.
+In this checkout, both OMP and OpenCode provide `/nixcfg-plan <goal>` for a
+read-only plan, `/nixcfg-review [focus]` for the complete working-tree diff, and
+`/finish` to commit and push the current task's changes.
+
+[OpenCode V2](https://opencode.ai/docs/) loads the
+[project commands](../.opencode/commands/) and
+[shell permission rules](../.opencode/opencode.json) from `.opencode/`.
+The rules ask before direct `git checkout`, `git switch`, and `git reset --hard`
+commands, including in linked worktrees. OpenCode uses its default Git worktree
+strategy. Use the Nix-managed `ast-grep` CLI for structural searches.
+V2 does not provide LSP diagnostics. Its
+[OTLP export](https://opencode.ai/docs/troubleshooting#export-telemetry) is off
+when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset in the client and server environments.
 
 Repository instructions use nested `AGENTS.md` files beside the source.
 OMP automatically loads the root-to-working-directory chain when a session starts.
@@ -163,6 +174,9 @@ keep separate configuration and state.
 First launch does not download plugins. Add extras in Nix instead of `:LazyExtras`.
 Mason and project-local `.lazy.lua` specs are disabled. lazy.nvim identifies a
 plugin by its directory basename, so the plugin root links each plugin under its `pname`.
+
+TODO search still uses `plenary.job` through `todo-comments.nvim`. Keep Plenary
+until that search no longer depends on it; [upstream maintenance has ended](https://github.com/nvim-lua/plenary.nvim/blob/74b06c6c75e4eeb3108ec01852001636d85a932b/README.md#L5-L11).
 
 LazyVim uses the wallpaper palette from Matugen. Generate it with `wallpaper-theme`
 on macOS or select a wallpaper with `wpp`/`awpp` on Linux. Open a new LazyVim

@@ -1,17 +1,19 @@
-{ config, pkgs, lib, ... }:
+{ config, inputs, pkgs, lib, ... }:
 
 let
+  filen = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.filen;
+  filenConfigDir = "${config.xdg.configHome}/filen-cli";
   filenSyncPairs = pkgs.writeText "filen-sync-pairs.json" (builtins.toJSON [
     {
       local = "${config.home.homeDirectory}/Pictures/Wallpapers";
       remote = "/Sync/Pictures/Wallpapers";
-      syncMode = "twoWay";
+      mode = "twoWay";
       excludeDotFiles = true;
     }
     {
       local = "${config.home.homeDirectory}/Videos/Animated Wallpapers";
       remote = "/Sync/Videos/AnimatedWallpapers";
-      syncMode = "twoWay";
+      mode = "twoWay";
       excludeDotFiles = true;
     }
   ]);
@@ -35,14 +37,13 @@ in
 
 {
   home.activation.osuSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    for osudir in "${config.home.homeDirectory}/.local/share/"{osu,morasooma/mosu}; do
-      run mkdir -p "$osudir"
-      for f in game.ini input.json; do
-        if [ ! -e "$osudir/$f" ]; then
-          run cp ${../../dotfiles/gaming/osu}/"$f" "$osudir/$f"
-          run chmod u+w "$osudir/$f"
-        fi
-      done
+    osudir="${config.home.homeDirectory}/.local/share/osu"
+    run mkdir -p "$osudir"
+    for f in game.ini input.json; do
+      if [ ! -e "$osudir/$f" ]; then
+        run cp ${../../dotfiles/gaming/osu}/"$f" "$osudir/$f"
+        run chmod u+w "$osudir/$f"
+      fi
     done
   '';
 
@@ -168,11 +169,14 @@ in
       Description = "Filen two-way sync";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
-      AssertPathExists = "${config.xdg.configHome}/filen-cli/.filen-cli-keep-me-logged-in";
+      ConditionPathExists = "${filenConfigDir}/.nixcfg-sync-enabled";
     };
     Service = {
-      ExecStart = "${lib.getExe pkgs.filen-cli} --skip-update --quiet sync ${filenSyncPairs} --continuous";
+      ExecStart = "${lib.getExe filen} --no-input --quiet sync ${filenSyncPairs}";
+      WorkingDirectory = filenConfigDir;
+      Environment = [ "XDG_CONFIG_HOME=${config.xdg.configHome}" ];
       Restart = "on-failure";
+      RestartPreventExitStatus = 2;
       RestartSec = "30s";
       Slice = "session.slice";
     };
@@ -180,6 +184,8 @@ in
   };
 
   xdg.configFile = {
+    "filen-cli/nixcfg-sync-pairs.json".source = filenSyncPairs;
+
     "qtengine/config.json" = {
       force = true;
       text = builtins.toJSON {

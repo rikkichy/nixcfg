@@ -245,8 +245,8 @@ Attic requires a signed token with push permission for writes.
 
 SQLite, cache signing keys and local NAR storage live under `/var/lib/atticd`
 on the existing encrypted persistent root. No impermanence migration is needed.
-The JWT private key is separately provisioned at `/etc/attic/server.env`, never
-in the checkout or Nix store. Back up both together: SQLite contains the cache's
+The JWT private key is separately provisioned as base64-encoded PKCS#1 PEM in
+`/etc/attic/server.env`, never in the checkout or Nix store. Back up both together: SQLite contains the cache's
 Nix signing key, which is distinct from the JWT key. Stop Attic before a plain
 filesystem copy of its database/storage, or use a consistent snapshot/SQLite
 backup. GC runs every 12 hours and removes paths unused for 90 days by default.
@@ -259,7 +259,7 @@ retention before the disk fills.
 as `cacheTargets.x86_64-linux`, with matching named `packages`.
 The desktop packages and custom wrappers/assets come from the
 **desktop's final pkgs**, not a second import with approximate overlays.
-Quickshell, Hyprland, Filen and the Spicetify CLI use unmodified Nixpkgs packages
+Quickshell, Hyprland and the Spicetify CLI use unmodified Nixpkgs packages
 and are not custom cache targets. Spotify's theme patches run during app
 packaging. Static Bibata Modern Ice cursors come from unmodified Nixpkgs via
 the official cache, not republished through this cache.

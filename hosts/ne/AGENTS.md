@@ -31,7 +31,7 @@ Then bootstrap as normal user with
 | `hosts/ne/modules/home/discord.nix` | Vanilla Nix-packaged Discord + native module staging for Finder |
 | `hosts/ne/modules/home/spotify.nix` | post-copy Spotify palette link + non-destructive native updater guard |
 | `hosts/ne/modules/home/tg-ws-proxy.nix` | loopback Telegram proxy launchd agent with fixed public secret |
-| `hosts/ne/modules/home/filen.nix` | `filen-cli` + two-way Filen sync launchd agent |
+| `hosts/ne/modules/home/filen.nix` | Filen CLI + two-way sync launchd agent |
 | `hosts/ne/dotfiles/` | Marta template + keyboard config |
 
 `flake.nix` imports nix-darwin + Home Manager's Darwin module together, with

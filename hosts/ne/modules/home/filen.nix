@@ -2,40 +2,40 @@
 
 let
   home = config.home.homeDirectory;
+  filen = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.filen;
+  configPath = "Library/Application Support/filen-cli";
   syncPairs = pkgs.writeText "filen-sync-pairs.json" (builtins.toJSON [
     {
       local = "${home}/Pictures/Wallpapers";
       remote = "/Sync/Pictures/Wallpapers";
-      syncMode = "twoWay";
+      mode = "twoWay";
       excludeDotFiles = true;
     }
     {
       local = "${home}/Movies/Animated Wallpapers";
       remote = "/Sync/Videos/AnimatedWallpapers";
-      syncMode = "twoWay";
+      mode = "twoWay";
       excludeDotFiles = true;
     }
   ]);
 in
 
 {
-  home.packages = [
-    pkgs.filen-cli
-    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.filen-beta
-  ];
+  home.packages = [ filen ];
+  home.file."${configPath}/nixcfg-sync-pairs.json".source = syncPairs;
 
   launchd.agents.filen-sync = {
     enable = true;
     config = {
       ProgramArguments = [
-        (lib.getExe pkgs.filen-cli)
-        "--skip-update"
+        (lib.getExe filen)
+        "--no-input"
         "--quiet"
         "sync"
         "${syncPairs}"
-        "--continuous"
       ];
-      KeepAlive.PathState."${home}/Library/Application Support/filen-cli/.filen-cli-keep-me-logged-in" = true;
+      WorkingDirectory = "${home}/${configPath}";
+      KeepAlive.PathState."${home}/${configPath}/.nixcfg-sync-enabled" = true;
       ThrottleInterval = 30;
       ProcessType = "Background";
       StandardOutPath = "${home}/Library/Logs/filen-sync.log";

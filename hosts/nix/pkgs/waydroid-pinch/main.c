@@ -407,7 +407,7 @@ static const struct wl_registry_listener registry_listener = {
 	.global_remove = registry_remove,
 };
 
-static _Noreturn void serve(int sock, const struct sockaddr_un *addr) {
+[[noreturn]] static void serve(int sock, const struct sockaddr_un *addr) {
 	display = wl_display_connect(NULL);
 	if (!display)
 		die("wl_display_connect");

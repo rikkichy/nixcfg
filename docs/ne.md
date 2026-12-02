@@ -193,10 +193,11 @@ directory ahead of Homebrew in PATH. Nix CLI tools take precedence over Brew dup
 removable system profile that restricts Siri, Apple Intelligence features and
 external AI integrations, and blocks known Apple Intelligence model downloads.
 It leaves dictation and Xcode's separate completion models alone. macOS 27 has
-no master off switch. Apple has deprecated some local restriction keys in favor
-of [supervised device management](https://developer.apple.com/documentation/devicemanagement/intelligencesettings),
-so the local profile cannot guarantee that every current or future feature is
-disabled. The model download override follows
+no master off switch. Apple deprecated all ten `com.apple.applicationaccess`
+restriction keys used by this profile in macOS 26.4. The replacements require
+[supervised device management](https://developer.apple.com/documentation/devicemanagement/intelligencesettings),
+so the manually installed profile cannot guarantee that every current or future
+feature is disabled. The model download override follows
 [RemoveMacAI](https://github.com/omlahore/RemoveMacAI/blob/618c31408c84ba6298e00e840e30c627a9ac7434/Sources/removemacai/Profile.swift)
 and is not an Apple-supported setting.
 
@@ -361,28 +362,26 @@ Pin updates follow the [desktop procedure](nix-networking.md#telegram-proxy-tg-w
 
 ## Filen sync
 
-`hosts/ne/modules/home/filen.nix` runs the two-way sync pairs declared there as
-the launchd agent `org.nix-community.home.filen-sync`, mirroring the desktop's
-[Filen sync](nix.md#filen-sync); the Filen desktop app is not installed. The
-login is not declarative: after activation, sign in once as `rii`.
+[`filen.nix`](../hosts/ne/modules/home/filen.nix) runs the wallpaper sync pairs
+as the launchd agent `org.nix-community.home.filen-sync`. Before the first
+switch from the old CLI, unload the old agent from the GUI session:
 
-```sh
-filen --skip-update whoami
+```fish
+launchctl bootout gui/$(id -u)/org.nix-community.home.filen-sync
 ```
 
-Enter the email, password and 2FA code, and answer **y** to **Keep me logged in?**.
-The key goes to the login Keychain, which the GUI login session unlocks, so the
-sync runs as a user launchd agent. launchd starts the agent once
-`~/Library/Application Support/filen-cli/.filen-cli-keep-me-logged-in` exists
-and restarts it 30 s after an exit. Check it with
-`launchctl print gui/$(id -u)/org.nix-community.home.filen-sync` and
-`~/Library/Logs/filen-sync.log`. A `filen-cli` update changes the binary, so
-macOS may ask once to allow its Keychain item; choose **Always Allow**.
-`filen logout` removes the saved login; launchd then stops restarting the agent,
-so end the running one with `launchctl kill TERM gui/$(id -u)/org.nix-community.home.filen-sync`.
-Failure modes are in [packages](reference/packages.md#filen).
+Follow the [shared cutover procedure](reference/packages.md#cut-over-from-the-typescript-cli)
+as `rii`, from `~/Library/Application Support/filen-cli`. If macOS prompts
+for Keychain access during login, allow it for the pinned Filen binary.
+After approving the plan and creating the enable marker there, start the agent:
 
-For the separate manual `filen-beta` command, see the [Rust beta runbook](reference/packages.md#rust-beta-for-manual-use).
+```fish
+launchctl kickstart gui/$(id -u)/org.nix-community.home.filen-sync
+```
+
+Check `~/Library/Logs/filen-sync.log` for the first pass. To pause, remove the
+marker before sending `launchctl kill TERM gui/$(id -u)/org.nix-community.home.filen-sync`;
+removing the marker alone does not stop a running job.
 
 ## Project environments
 

@@ -23,7 +23,7 @@ let
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "filen-beta";
+  pname = "filen-cli";
   version = "0.3.1";
 
   src = fetchurl {
@@ -39,9 +39,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstall
 
     install -Dm755 "$src" "$out/libexec/filen"
-    install -Dm644 ${license} "$out/share/licenses/filen-beta/LICENSE"
-    makeWrapper "$out/libexec/filen" "$out/bin/filen-beta" \
-      --set FILEN_CLI_PROFILE nixcfg-beta \
+    install -Dm644 ${license} "$out/share/licenses/filen-cli/LICENSE"
+    makeWrapper "$out/libexec/filen" "$out/bin/filen" \
       --add-flags --skip-update
 
     runHook postInstall
@@ -51,7 +50,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     description = "Filen cloud storage command-line client (public Rust beta)";
     homepage = "https://github.com/FilenCloudDienste/filen-rs/tree/filen-cli%40v${finalAttrs.version}/filen-cli";
     license = lib.licenses.agpl3Only;
-    mainProgram = "filen-beta";
+    mainProgram = "filen";
     platforms = builtins.attrNames releases;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };

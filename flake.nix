@@ -63,14 +63,14 @@
       cacheTargets.${system} = cacheTargets;
       packages.${system} = cacheTargets // {
         install = pkgs.callPackage ./install.nix { };
-        filen-beta = pkgs.callPackage ./common/pkgs/filen-beta.nix { };
+        filen = pkgs.callPackage ./common/pkgs/filen.nix { };
         hysteria-setup = pkgs.callPackage ./hysteria-setup.nix { };
         attic-setup = pkgs.callPackage ./attic-setup.nix { };
         secureboot-setup = pkgs.callPackage ./secureboot-setup.nix { };
         vts-opendeck = inputs.vts-opendeck.packages.${system}.default;
       };
       packages.aarch64-darwin = {
-        filen-beta = darwinPkgs.callPackage ./common/pkgs/filen-beta.nix { };
+        filen = darwinPkgs.callPackage ./common/pkgs/filen.nix { };
         hysteria-setup = darwinPkgs.callPackage ./hysteria-setup.nix { };
       };
 

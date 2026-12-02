@@ -230,10 +230,10 @@ and Nix store. Retain an encrypted offline backup before changing firmware
 trust. `sbctl --microsoft` includes Microsoft's **public** certificates during
 enrollment. It cannot sign our images with Microsoft's private keys.
 
-Native Limine installation can overlook a signing or configuration-hash enrollment failure.
+The [Rust Limine installer](install.md#interactive-linux-installer) reports
+signing and configuration-hash enrollment failures, but can leave a partial ESP update.
 The guided installer's signature check does not verify the enrolled configuration hash.
-Manually verify both the installed EFI image and its configuration hash before enabling enforcement.
-Installation is not transactional, so repair failures before rebooting.
+Manually verify both before enabling enforcement, and repair any failed update before rebooting.
 
 ### Firmware enrollment checkpoint
 

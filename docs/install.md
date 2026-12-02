@@ -401,7 +401,7 @@ Do not format, replace existing hardware configuration, clone over the installed
 Start with the [Limine / live-ISO recovery runbook](nix-security.md#limine-boot-menu-recovery) when the installed machine cannot boot.
 Use [checkout adoption](#adopt-the-installed-snapshot) only when installed source lacks Git metadata.
 
-Boot the NixOS 26.05 minimal ISO. **Secure Boot must be OFF**.
+Boot the current stable [NixOS x86_64 minimal ISO](https://nixos.org/download/). **Secure Boot must be OFF**.
 The ISO is not signed with custom keys. Firmware can reject it while Secure Boot is enabled.
 
 ### 0. Get a network + become root

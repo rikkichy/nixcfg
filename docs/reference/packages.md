@@ -21,46 +21,44 @@ to `extraInstallCommands`. Use that path instead of a separate
 
 ## Filen
 
-Both the desktop and the Mac use the unmodified Nixpkgs `filen-cli` for sync.
-The Electron desktop client is not installed. `hosts/nix/modules/home/applications.nix` and
-`hosts/ne/modules/home/filen.nix` declare each host's sync pairs as a store JSON
-file and run `filen sync <file> --continuous` as the `filen-sync` systemd user
-service in the graphical session or the launchd agent of the same name.
+The desktop and Mac use the Rust Filen CLI (public beta). The
+[package](../../common/pkgs/filen.nix) hash-pins the official Linux musl and
+Apple Silicon releases and disables self-updates. It is not a
+[published cache target](../nixos-server.md#targets-and-publication-boundary).
 
-- `--skip-update` is required: the CLI otherwise checks for and offers
-  self-updates, which cannot replace a store binary.
-- Login is runtime state, not configuration. "Keep me logged in" stores an
-  encrypted auth config in the data directory (`~/.config/filen-cli`, or
-  `~/Library/Application Support/filen-cli` on the Mac) and its key in the GNOME
-  keyring or login Keychain. The service runs only while that file exists
-  (`AssertPathExists`, launchd `PathState`) because the CLI otherwise blocks on a
-  login prompt. An expired saved login also falls back to that prompt, so the
-  service stays active but idle; the log shows `login from saved credentials`.
-- A missing cloud directory skips only that pair and logs
-  `No such cloud file or directory`; the service keeps running.
-- Sync state lives in the data directory's `sync`; deletions go to each local
-  folder's `.filen.trash.local`, which dot-file exclusion keeps out of the cloud.
+Both `filen-sync` services run two-way sync continuously with `--no-input` and
+the managed `nixcfg-sync-pairs.json`. If a root is missing, the CLI fails instead
+of creating it unattended. Sync conflicts and held deletions need operator review.
+Files replaced or deleted locally go to `.filen-sync-trash` for 30 days;
+remote deletions go to the Filen drive's trash. The CLI writes dotfile exclusions
+to `.filenignore`, which is itself synchronized.
 
-### Rust beta for manual use
+### Cut over from the TypeScript CLI
 
-Both hosts also install `filen-beta`. Before switching the system, run it directly:
+On a fresh install, skip step 1 and start with login after activation.
 
-```fish
-nix run path:/etc/nixos#filen-beta -- whoami
-```
-
-After an approved switch, use `filen-beta whoami`. The command selects Filen's
-`nixcfg-beta` profile for separate saved login, logs, and sync state, and
-disables self-updates. Run it from the checkout or another directory without
-existing Filen auth files; the beta can still discover an auth file in its
-working directory. Use a disposable sync pair for trials, separate from the
-pairs already managed by `filen-sync`.
-
-[`common/pkgs/filen-beta.nix`](../../common/pkgs/filen-beta.nix) pins Filen's
-official [release binaries](https://github.com/FilenCloudDienste/filen-cli-releases)
-by SHA-256. The Linux package uses the musl binary and the Mac uses the native
-Apple Silicon binary. First use may fetch the binary from GitHub and assemble
-a local store output; the beta is outside the [published cache targets](../nixos-server.md#targets-and-publication-boundary).
+1. Stop the old services on [Linux](../nix.md#filen-sync) and [macOS](../ne.md#filen-sync)
+   before switching either host. Preserve protected backups of the legacy config
+   and `sync` state (including `~/.filen-cli` if used), local sync roots, and a
+   recoverable cloud copy. Do not copy one host's sync database to the other.
+2. After an approved switch, use the host's default config directory and no
+   profile override. Run `filen whoami` there: it tries to import the old login,
+   or prompts for a fresh one. Accept **Keep me logged in?** to save it in the
+   system keyring. Decline an on-disk auth export if the keyring is unavailable;
+   fix keyring access before continuing. Confirm the account with
+   `filen --no-input whoami`.
+3. From that directory, run `filen --no-input sync --dry-run ./nixcfg-sync-pairs.json`.
+   The plan makes no file transfers or sync deletions, but can modify local
+   `.filenignore` files and register pairs in `sync-engine.db`. The CLI tries
+   to import the old baseline by the exact local and remote path strings.
+   If a known baseline was not imported, any entries were skipped, or the plan
+   shows unexpected changes, leave the service disabled and investigate.
+4. Only after reviewing the plan on each host, create `.nixcfg-sync-enabled`
+   in its CLI config directory and follow that host's startup instructions.
+   Monitor the first pass before removing any backup. To pause, remove the
+   marker and stop the job; stop it before using `filen logout` or planning again.
+   If reverting, stop both Rust jobs first. A Nix rollback doesn't roll back
+   synced files or sync state; reconcile both roots before resuming the old client.
 
 ## Telegram proxy
 

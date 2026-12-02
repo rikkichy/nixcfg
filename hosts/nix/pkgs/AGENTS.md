@@ -11,9 +11,9 @@ cover AppImages, Filen, Telegram proxy.
   Inventory/services belong to `hosts/nix/modules/system/applications.nix`;
   desktop entries to `hosts/nix/modules/home/desktop-tools.nix`.
   Never import this overlay into Darwin or move Linux runtime policy into `common/`.
-- Prefer official packages/tools + native launchers. Keep Filen unmodified for
-  official substitutes. For `appimageTools.wrapType2`, reuse `finalAttrs.contents`
-  in `extraInstallCommands`; never extract same image twice.
+- Prefer official packages/tools + native launchers. Filen uses pinned upstream release binaries.
+  For `appimageTools.wrapType2`, reuse `finalAttrs.contents` in
+  `extraInstallCommands`; never extract the same image twice.
 - Quickshell stays unpatched for stock binary-cache reuse. Its disabled
   socket-lifetime workaround lives in
   [Quickshell crash boundary](../../../docs/reference/quickshell.md#palette-and-native-crash-boundary);

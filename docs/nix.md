@@ -17,7 +17,7 @@ and [existing-system manual recovery](install.md#manual-installation--recovery-r
 - [Installation](#installation)
 - [Rebuilds and desktop tools](#rebuilds-and-desktop-tools)
 - [TCL 27X3B display](#tcl-27x3b-display)
-- [osu!lazer and Morasooma](#osulazer-and-morasooma)
+- [osu!lazer](#osulazer)
 - [Desktop hardware performance](#desktop-hardware-performance)
 - [Console login](#console-login)
 - [Printing](#printing)
@@ -166,22 +166,17 @@ Spout/OBS frame-rate settings remain independent.
 
 ### Filen sync
 
-The `filen-sync` user service runs the two-way sync pairs declared in
-`hosts/nix/modules/home/applications.nix`. The login is not declarative: after
-activation, sign in once as `ri` in the graphical session, then start the service.
+The `filen-sync` user service runs the pairs declared in
+[`applications.nix`](../hosts/nix/modules/home/applications.nix). Before the
+first switch from the old CLI, run `systemctl --user stop filen-sync` and follow
+the [shared cutover procedure](reference/packages.md#cut-over-from-the-typescript-cli).
+Run the login and plan steps as `ri` in the graphical session, from
+`$XDG_CONFIG_HOME/filen-cli` (`~/.config/filen-cli` by default).
 
-```sh
-filen --skip-update whoami
-```
-
-Enter the email, password and 2FA code, and answer **y** to **Keep me logged in?**.
-Then run `systemctl --user restart filen-sync` and check
-`journalctl --user -u filen-sync`. Package boundaries and failure modes are in
-[packages](reference/packages.md#filen). `filen logout` removes the saved login.
-The saved login's key lives in the GNOME keyring, unlocked by the session; without
-saved credentials the CLI blocks on an interactive login prompt.
-
-For the separate manual `filen-beta` command, see the [Rust beta runbook](reference/packages.md#rust-beta-for-manual-use).
+After approving the plan and creating the enable marker there, run
+`systemctl --user start filen-sync`. Check `journalctl --user -u filen-sync`
+for the first pass. To pause after removing the marker, run
+`systemctl --user stop filen-sync`.
 
 ### Desktop audio
 
@@ -292,12 +287,11 @@ To roll back, remove only the `require` line and run `hyprctl reload`. If the
 screen is unusable, make the same edit from a text console or SSH as `ri` and
 reload the sole Hyprland instance with `hyprctl -i 0 reload`.
 
-## osu!lazer and Morasooma
+## osu!lazer
 
-Vanilla osu! keeps the file and `osu://` associations. Open **Morasooma**
-from the apps grid for its private server. To bring over the existing
-library without doubling its disk usage, follow the
-[reflink setup before the first switch that installs Mosu](reference/osu.md#mosu-profile-and-library).
+osu!lazer handles beatmaps, skins, replays and `osu://` links. See the
+[osu!lazer configuration reference](reference/osu.md) for what is seeded on
+first activation and what the game owns.
 
 ## Downloaded Windows games
 
@@ -371,6 +365,14 @@ release assets, nftables networking). Android 13 renders through ANGLE on
 NVK against the host's open NVIDIA kernel module; hwcomposer presents
 same-GPU dma-bufs to Hyprland. It only supports the official LineageOS 20
 (Android 13) system image; do not switch to newer community images.
+
+Google no longer lists Android 13 in its
+[platform security bulletins](https://source.android.com/docs/security/bulletin/2026/2026-03-01).
+[LineageOS backports fixes](https://lineageos.org/Infrastructure-Apps-Updates/#security-updates),
+but the host build does not verify the installed guest image's patch level.
+On the running guest, check `adb shell getprop ro.build.version.security_patch`
+against the image's release notes. Do not rely on an unverified image for
+sensitive workloads.
 
 `applications.nix` restates upstream's container drop-in (wait for the NVIDIA
 render node; `driver-mode verify-active` before start), because NixOS owns the
