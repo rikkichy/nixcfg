@@ -74,9 +74,13 @@ in
       eac=$(${gnused}/bin/sed -n 's/^Boot\([0-9A-F]\{4\}\)\*\{0,1\} NixOS EAC.*/\1/p' <<< "$entries")
       eac=''${eac%%$'\n'*}
       order=$(${gnused}/bin/sed -n 's/^BootOrder: //p' <<< "$entries")
-      if [[ ,$order, != *,$eac,* ]]; then
-        echo "appending the NixOS EAC entry to the firmware boot order..."
-        ${lib.getExe efibootmgr} --quiet --bootorder "''${order:+$order,}$eac"
+      if [[ $order != "$eac" && $order != "$eac",* ]]; then
+        echo "moving the NixOS EAC entry to the front of the firmware boot order..."
+        rest=",$order,"
+        rest=''${rest//,$eac,/,}
+        rest=''${rest#,}
+        rest=''${rest%,}
+        ${lib.getExe efibootmgr} --quiet --bootorder "$eac''${rest:+,$rest}"
       fi
     '';
   };

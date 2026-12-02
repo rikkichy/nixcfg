@@ -423,7 +423,7 @@ Constraints:
 - Never patch or rebuild that kernel; the package refuses `boot.kernelPatches`.
 - Each bootloader install copies systemd-boot, the kernel, the latest generation's
   specialisation initrd and its entry to fixed ESP paths (`EFI/nixos-eac/`, `loader/`).
-  The EAC entry has no generations; recover by booting Limine normally.
+  The EAC entry has no generations; recover by choosing **Limine** in the F11 boot menu.
 - Limine's own `eac` specialisation entries boot the same system but fail EAC's checks,
   because the own-key Limine is in the measured chain. Use the firmware entry.
 - Unsigned out-of-tree modules cannot load there, so the OBS virtual camera is unavailable.
@@ -438,14 +438,13 @@ Each bootloader install (`nh os switch` or `boot`) also performs the two firmwar
   even a partial db update while PK and KEK are immutable, so only db's immutable flag is lifted
   and it is restored on exit, including failure. The install fails unless the CA is then present.
   This changes PCR 7, which nothing on this host seals to.
-- If no `NixOS EAC` firmware entry exists, it creates one and appends it to the end of `BootOrder`:
-  MSI's F11 menu lists only `BootOrder` entries, and Limine stays first. The Limine installer
-  replaces only entries labelled `Limine`.
+- If no `NixOS EAC` firmware entry exists, it creates one, and it keeps that entry first in
+  `BootOrder` so the EAC boot is the default. The Limine installer replaces only entries labelled
+  `Limine` and keeps their position, so Limine stays second and listed in MSI's F11 menu.
 
 Adding the CA is a firmware trust change; switching this configuration on a new machine
-performs it. To play, pick **NixOS EAC** in the MSI one-time boot menu (F11 during POST),
-or run `sudo efibootmgr --bootnext (efibootmgr | string match -rg '^Boot([0-9A-F]{4})\* NixOS EAC'); and systemctl reboot`.
-The following reboot returns to Limine.
+performs it. For Limine's generations, rollback or the OBS virtual camera, pick **Limine** in
+the MSI one-time boot menu (F11 during POST); the following reboot returns to the EAC boot.
 
 Acceptance in that boot: `uname -r` reports `7.3.5-2-cachyos-eac`,
 `/sys/kernel/security/lockdown` selects `[integrity]`, `/sys/kernel/security/lsm` lists

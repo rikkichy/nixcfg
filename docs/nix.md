@@ -359,7 +359,8 @@ or a newer release. Tournaments are not supported on Linux.
 
 Easy Anti-Cheat Linux v2 only accepts the separate EAC boot, whose CA enrollment and firmware
 entry the bootloader install sets up; see [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
-To play, pick **NixOS EAC** in the F11 boot menu during POST; the next reboot returns to Limine.
+The EAC boot is the firmware default; pick **Limine** in the F11 boot menu during POST for
+generations and rollback.
 
 EAC's own service binary and units are installed by Epic's setup, not by Nix:
 `/usr/local/bin/easyanticheat_eos`, `/usr/lib/systemd/system/easyanticheat_eos.*` and
