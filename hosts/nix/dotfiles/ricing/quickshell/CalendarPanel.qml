@@ -1,22 +1,11 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Quickshell
 
 ColumnLayout {
     id: calendar
     property date displayed: new Date()
     spacing: 16
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
-    Text {
-        text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
-        color: Theme.tertiary
-        font.family: Theme.fontFamily
-        font.pixelSize: 20
-    }
     RowLayout {
         Layout.fillWidth: true
         ExpressiveButton {
@@ -61,21 +50,18 @@ ColumnLayout {
         delegate: Rectangle {
             required property var model
             radius: model.today ? 16 : 24
-            color: model.today ? Theme.tertiaryContainer : "transparent"
+            color: model.today ? Theme.surfaceContainerHigh : "transparent"
             opacity: model.month === grid.month ? 1 : 0.38
             Text {
                 anchors.centerIn: parent
                 text: parent.model.day
-                color: parent.model.today ? Theme.textOnTertiaryContainer : Theme.textOnSurface
+                color: parent.model.today ? Theme.textOnSurfaceVariant : Theme.textOnSurface
                 font.family: Theme.fontFamily
                 font.pixelSize: 17
                 font.bold: parent.model.today
+                Accessible.role: Accessible.StaticText
+                Accessible.name: parent.model.today ? "Today, " + text : text
             }
         }
-    }
-    ExpressiveButton {
-        Layout.fillWidth: true
-        text: "Today"
-        onClicked: calendar.displayed = new Date()
     }
 }
