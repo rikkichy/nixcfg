@@ -663,12 +663,14 @@ clock/calendar, and occupied workspaces. Empty workspaces are
 hidden. Occupied ordinary and special workspaces appear beneath the clock.
 Tray icons expand vertically upward without moving the clock or overlapping
 the notification button. Escape or the toggle collapses them.
-All shell-owned icons use bundled filled Boxicons SVGs through `BoxIcon.qml`.
+The shell uses bundled, palette-tinted SVG icons, primarily filled Boxicons.
+The Sound volume slider uses a filled Material Symbols music note. It sits at
+the end of the unfilled track until there is only room on the filled track.
 Communication uses `message-circle-dots-2-filled`. Music uses `music-library-filled`,
 including missing-artwork placeholders and the sound OSD. Other special workspaces
 use `layers-filled`. Icons follow workspace names rather than temporary IDs.
 Ordinary workspaces retain their numeric labels.
-SVGs, source attribution and the MIT license live in
+SVGs, source attribution and licenses live in
 `hosts/nix/dotfiles/ricing/quickshell/icons/`. Tint layers are enabled only for
 visible, loaded icons. App-provided tray, menu and notification icons remain app-owned.
 Microphone, volume, network and Bluetooth remain at the bottom.
@@ -688,8 +690,8 @@ sound output/media, internet connections, or Bluetooth devices. They use native
 PipeWire, MPRIS, NetworkManager and Bluetooth models. Bluetooth pairing uses
 Blueman, and detailed audio routing uses Pavucontrol.
 Internet shows connectivity warnings, Ethernet link speed, and Wi-Fi signal and
-security. The Wi-Fi switch controls the radio; the available-networks list
-controls discovery and can be collapsed without hiding an active connection.
+security. Wi-Fi networks are always listed while the radio is on. The Internet
+panel scans while open and shows a loading indicator until networks appear.
 Use the **Ethernet** switch to connect or disconnect a wired link. Wi-Fi connections
 have their own **Disconnect** buttons. **Join** shows signal strength, security,
 and adapter before prompting for a personal Wi-Fi password. Use **Network
@@ -697,6 +699,9 @@ settings** for enterprise credentials or to manage saved networks.
 Right-clicking microphone or sound toggles mute. Super+K opens Sound.
 Audio popovers place the device dropdown beside the mute switch in the header,
 above a full-width slider. On means unmuted. Long device names are truncated.
+Sound shows one media player at a time. When several apps have media sessions,
+use the player picker to switch between them. The panel prefers a playing session
+until you choose a player; your selection stays in place until that session closes.
 Wallpaper, night-light, VPN and emoji remain available through the launcher tools.
 Blue-light offers schedule, off, 4000K, 3400K and 2700K; VPN offers subscriptions,
 exact server selection with latency and public config editing.

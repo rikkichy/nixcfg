@@ -1,6 +1,7 @@
 singleton Theme 1.0 Theme.qml
 ExpressiveButton 1.0 ExpressiveButton.qml
 ExpressiveSlider 1.0 ExpressiveSlider.qml
+ExpressiveLoadingIndicator 1.0 ExpressiveLoadingIndicator.qml
 ExpressiveComboBox 1.0 ExpressiveComboBox.qml
 BoxIcon 1.0 BoxIcon.qml
 MenuStyle 1.0 MenuStyle.qml

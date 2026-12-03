@@ -8,6 +8,7 @@ Slider {
     property real endRadius: Theme.radiusSmall
     property color inactiveColor: Theme.secondaryContainer
     readonly property bool firstActive: horizontal && !mirrored
+    readonly property Item activeTrack: firstActive ? beforeTrack : afterTrack
     readonly property Item inactiveTrack: firstActive ? afterTrack : beforeTrack
     property bool initialized: false
     property bool dragging: false

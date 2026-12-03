@@ -14,7 +14,6 @@ Item {
     required property string section
     implicitWidth: 440
     implicitHeight: Math.min(560, content.implicitHeight)
-    property bool showNetworks: true
     property bool showBluetooth: true
     property string networkError: ""
     property string bluetoothError: ""
@@ -134,7 +133,7 @@ Item {
             property Binding scanner: Binding {
                 target: deviceObserver.modelData?.type === DeviceType.Wifi ? deviceObserver.modelData : null
                 property: "scannerEnabled"
-                value: root.shell.panel === "network" && root.showNetworks && root.wifiOn
+                value: root.shell.panel === "network" && root.wifiOn && (deviceObserver.modelData?.nmManaged ?? false)
             }
             model: deviceObserver.modelData?.networks || null
             delegate: Connections {
@@ -210,6 +209,16 @@ Item {
 
     component PanelSwitch: Switch {
         id: toggle
+        required property bool settledChecked
+        readonly property real thumbPosition: pressed ? visualPosition : (mirrored !== settledChecked ? 1 : 0)
+        signal changeRequested(bool targetChecked)
+
+        checked: settledChecked
+        onToggled: {
+            const target = checked;
+            checked = Qt.binding(() => toggle.settledChecked);
+            changeRequested(target);
+        }
         implicitWidth: 52
         implicitHeight: 48
         padding: 0
@@ -228,8 +237,8 @@ Item {
             x: (toggle.width - width) / 2
             y: (toggle.height - height) / 2
             radius: height / 2
-            color: toggle.checked ? Theme.primary : Theme.surfaceContainerHighest
-            border.width: toggle.checked ? 0 : 2
+            color: toggle.settledChecked ? Theme.primary : Theme.surfaceContainerHighest
+            border.width: toggle.settledChecked ? 0 : 2
             border.color: Theme.outline
             opacity: toggle.enabled ? 1 : 0.38
             Behavior on color {
@@ -244,16 +253,15 @@ Item {
                 width: 28
                 height: 28
                 radius: 14
-                x: Math.max(2, Math.min(parent.width - 2 - width, toggle.visualPosition * parent.width - width / 2))
+                x: Math.max(2, Math.min(parent.width - 2 - width, toggle.thumbPosition * parent.width - width / 2))
                 y: (parent.height - height) / 2
-                color: toggle.checked ? Theme.textOnPrimary : Theme.outline
-                scale: (toggle.pressed ? 28 : toggle.checked ? 24 : 16) / 28
+                color: toggle.settledChecked ? Theme.textOnPrimary : Theme.outline
+                scale: (toggle.pressed ? 28 : toggle.settledChecked ? 24 : 16) / 28
                 Behavior on x {
                     enabled: !Theme.reducedMotion && !toggle.pressed
                     NumberAnimation {
-                        duration: 350
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.27, 1.06, 0.18, 1, 1]
+                        duration: Theme.motionDuration
+                        easing.type: Easing.OutCubic
                     }
                 }
                 Behavior on scale {
@@ -333,12 +341,9 @@ Item {
             id: ethernetControl
             PanelSwitch {
                 enabled: row.canActivate
-                checked: row.connected
+                settledChecked: row.connected
                 Accessible.name: row.title + " connection"
-                onToggled: {
-                    checked = Qt.binding(() => row.connected);
-                    root.activateNetwork(row.network);
-                }
+                onChangeRequested: root.activateNetwork(row.network)
             }
         }
         Component {
@@ -427,14 +432,24 @@ Item {
             }
             PanelSwitch {
                 enabled: !!volumeControl.audio
-                checked: volumeControl.audio ? !volumeControl.audio.muted : false
+                settledChecked: volumeControl.audio ? !volumeControl.audio.muted : false
                 Accessible.name: volumeControl.input ? "Microphone enabled" : "Sound enabled"
-                Accessible.description: checked ? "Turn off to mute" : "Turn on to unmute"
-                onToggled: if (volumeControl.audio)
-                    volumeControl.audio.muted = !checked
+                Accessible.description: settledChecked ? "Turn off to mute" : "Turn on to unmute"
+                onChangeRequested: targetChecked => {
+                    if (volumeControl.audio)
+                        volumeControl.audio.muted = !targetChecked;
+                }
             }
         }
+        Label {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            visible: !volumeControl.input
+            text: "Output volume"
+            font.styleName: "Bold Rounded"
+        }
         ExpressiveSlider {
+            id: volumeSlider
             Layout.fillWidth: true
             Layout.minimumHeight: 56
             enabled: !!volumeControl.audio
@@ -446,6 +461,16 @@ Item {
             Accessible.description: "Use left and right arrow keys to adjust the volume"
             onMoved: if (volumeControl.audio)
                 volumeControl.audio.volume = value
+            BoxIcon {
+                readonly property int inset: 12
+                readonly property bool inFill: volumeSlider.inactiveTrack.width < width + 2 * inset
+                parent: inFill ? volumeSlider.activeTrack : volumeSlider.inactiveTrack
+                x: volumeSlider.mirrored ? inset : parent.width - width - inset
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !volumeControl.input && volumeSlider.enabled && parent.width >= width + 2 * inset
+                name: volumeControl.input ? "" : "material-music-note-filled"
+                tint: inFill ? Theme.textOnPrimary : Theme.textOnSecondaryContainer
+            }
         }
     }
 
@@ -467,6 +492,8 @@ Item {
                 spacing: 10
                 readonly property bool networkService: Networking.backend !== NetworkBackendType.None
                 readonly property var wifiDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wifi) : []
+                readonly property bool canDiscoverWifi: wifiDevices.some(device => device?.nmManaged)
+                readonly property bool wifiListEmpty: wifiDevices.every(device => device.networks.values.length === 0)
                 readonly property var wiredDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wired) : []
                 readonly property var connectionStatus: Networking.connectivity
 
@@ -524,22 +551,15 @@ Item {
                     PanelSwitch {
                         id: wifiSwitch
                         enabled: root.hasWifi && Networking.wifiHardwareEnabled && !wifiRequest.running
-                        checked: root.wifiOn
+                        settledChecked: root.wifiOn
                         Accessible.name: "Wi-Fi"
-                        onToggled: {
-                            root.requestedWifi = checked;
-                            checked = Qt.binding(() => root.wifiOn);
+                        onChangeRequested: targetChecked => {
+                            root.requestedWifi = targetChecked;
                             root.networkError = "";
                             wifiRequest.restart();
                             Networking.wifiEnabled = root.requestedWifi;
                         }
                     }
-                }
-                ExpressiveButton {
-                    Layout.fillWidth: true
-                    visible: root.wifiOn
-                    text: (root.showNetworks ? "Hide" : "Show") + " available Wi-Fi networks"
-                    onClicked: root.showNetworks = !root.showNetworks
                 }
                 Repeater {
                     model: internet.wifiDevices
@@ -547,13 +567,12 @@ Item {
                         id: wifiDevice
                         required property var modelData
                         Layout.fillWidth: true
-                        visible: root.wifiOn
+                        visible: root.wifiOn && (modelData?.networks.values.length ?? 0) > 0
                         spacing: 4
                         Repeater {
                             model: wifiDevice.modelData?.networks ?? null
                             delegate: NetworkRow {
                                 required property var modelData
-                                visible: modelData.connected || modelData.stateChanging || root.showNetworks
                                 title: modelData.name || "Unnamed Wi-Fi network"
                                 iconName: "boxicons-wifi-filled"
                                 network: modelData
@@ -563,10 +582,17 @@ Item {
                         }
                     }
                 }
+                ExpressiveLoadingIndicator {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.wifiOn && internet.wifiListEmpty && internet.canDiscoverWifi
+                    running: root.shell.panel === "network"
+                    Accessible.role: Accessible.ProgressBar
+                    Accessible.name: "Looking for Wi-Fi networks"
+                }
                 Label {
                     Layout.fillWidth: true
-                    visible: root.wifiOn && root.showNetworks && internet.wifiDevices.every(device => device.networks.values.length === 0)
-                    text: "No Wi-Fi networks found yet."
+                    visible: root.wifiOn && internet.wifiListEmpty && !internet.canDiscoverWifi
+                    text: "No Wi-Fi networks found."
                     color: Theme.textOnSurfaceVariant
                 }
                 Label {
@@ -783,19 +809,28 @@ Item {
             }
 
             Label {
-                visible: root.section === "sound" && Mpris.players.values.length === 0
+                visible: root.section === "sound" && mediaPanel.players.length === 0
                 Layout.fillWidth: true
                 Layout.leftMargin: 16
                 Layout.rightMargin: 16
                 text: "Nothing playing · Open a media app to see playback controls."
                 color: Theme.textOnSurfaceVariant
             }
-            Repeater {
-                model: root.section === "sound" ? Mpris.players : null
-                delegate: Rectangle {
+            Loader {
+                id: mediaPanel
+                readonly property var players: Mpris.players.values
+                property string selectedPlayer: ""
+                Layout.fillWidth: true
+                active: root.section === "sound" && players.length > 0
+                visible: active
+                onPlayersChanged: if (selectedPlayer && !players.some(player => player?.dbusName === selectedPlayer))
+                    selectedPlayer = ""
+
+                sourceComponent: Rectangle {
                     id: media
-                    required property var modelData
-                    Layout.fillWidth: true
+                    readonly property MprisPlayer player: mediaPanel.players.find(player => player?.dbusName === mediaPanel.selectedPlayer)
+                        ?? mediaPanel.players.find(player => player?.isPlaying) ?? mediaPanel.players[0] ?? null
+                    readonly property string playerName: player?.identity || "Media player"
                     implicitHeight: mediaContent.implicitHeight + 32
                     radius: Theme.radiusExtraLarge
                     color: Theme.surfaceContainerHigh
@@ -804,6 +839,19 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 12
+                        ExpressiveComboBox {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            visible: mediaPanel.players.length > 1
+                            model: visible ? mediaPanel.players.map(player => {
+                                const name = player?.identity || "Media player";
+                                return player?.trackTitle ? name + " · " + player.trackTitle : name;
+                            }) : []
+                            currentIndex: mediaPanel.players.indexOf(media.player)
+                            displayText: media.playerName
+                            Accessible.name: "Select media player"
+                            onActivated: index => mediaPanel.selectedPlayer = mediaPanel.players[index]?.dbusName ?? ""
+                        }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
@@ -818,7 +866,7 @@ Item {
                                     opacity: usableCover ? 1 : 0
                                     anchors.fill: parent
                                     anchors.margins: 4
-                                    source: media.modelData.trackArtUrl
+                                    source: media.player?.trackArtUrl ?? ""
                                     sourceSize.width: 144
                                     sourceSize.height: 144
                                     asynchronous: true
@@ -838,13 +886,14 @@ Item {
                                 spacing: 4
                                 Label {
                                     Layout.fillWidth: true
-                                    text: media.modelData.identity + " · " + MprisPlaybackState.toString(media.modelData.playbackState)
+                                    text: (mediaPanel.players.length > 1 ? "" : media.playerName + " · ")
+                                        + MprisPlaybackState.toString(media.player?.playbackState ?? MprisPlaybackState.Stopped)
                                     font.pixelSize: 12
                                     color: Theme.textOnSurfaceVariant
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: media.modelData.trackTitle || "No track title"
+                                    text: media.player?.trackTitle || "No track title"
                                     font.pixelSize: 21
                                     font.styleName: "Bold Rounded"
                                     maximumLineCount: 2
@@ -853,7 +902,7 @@ Item {
                                 }
                                 Label {
                                     Layout.fillWidth: true
-                                    text: media.modelData.trackArtist || media.modelData.trackAlbum || "Unknown artist"
+                                    text: media.player?.trackArtist || media.player?.trackAlbum || "Unknown artist"
                                     maximumLineCount: 1
                                     elide: Text.ElideRight
                                     color: Theme.textOnSurfaceVariant
@@ -864,28 +913,28 @@ Item {
                             Layout.fillWidth: true
                             spacing: 2
                             Accessible.role: Accessible.Grouping
-                            Accessible.name: "Playback controls for " + media.modelData.identity
+                            Accessible.name: "Playback controls for " + media.playerName
                             PlaybackButton {
                                 position: 0
                                 iconName: "boxicons-skip-previous-filled"
-                                description: "Previous track in " + media.modelData.identity
-                                enabled: media.modelData.canControl && media.modelData.canGoPrevious
-                                onClicked: media.modelData.previous()
+                                description: "Previous track in " + media.playerName
+                                enabled: !!media.player?.canControl && media.player.canGoPrevious
+                                onClicked: media.player?.previous()
                             }
                             PlaybackButton {
                                 position: 1
-                                iconName: media.modelData.isPlaying ? "boxicons-pause-filled" : "boxicons-play-filled"
+                                iconName: media.player?.isPlaying ? "boxicons-pause-filled" : "boxicons-play-filled"
                                 prominent: true
-                                description: (media.modelData.isPlaying ? "Pause" : "Play") + " in " + media.modelData.identity
-                                enabled: media.modelData.canControl && media.modelData.canTogglePlaying
-                                onClicked: media.modelData.togglePlaying()
+                                description: (media.player?.isPlaying ? "Pause" : "Play") + " in " + media.playerName
+                                enabled: !!media.player?.canControl && media.player.canTogglePlaying
+                                onClicked: media.player?.togglePlaying()
                             }
                             PlaybackButton {
                                 position: 2
                                 iconName: "boxicons-skip-next-filled"
-                                description: "Next track in " + media.modelData.identity
-                                enabled: media.modelData.canControl && media.modelData.canGoNext
-                                onClicked: media.modelData.next()
+                                description: "Next track in " + media.playerName
+                                enabled: !!media.player?.canControl && media.player.canGoNext
+                                onClicked: media.player?.next()
                             }
                         }
                     }

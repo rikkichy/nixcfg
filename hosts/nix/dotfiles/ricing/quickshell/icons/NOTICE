@@ -32,3 +32,16 @@ https://api.iconify.design/boxicons/alert-triangle-filled.svg
 Boxicons paths and view boxes are unchanged. Fill is set to white for runtime
 palette tinting in Qt Quick; SVG width and height are explicitly 24 pixels.
 No network access is used to display these icons.
+
+Material Symbols by Google
+Licensed under Apache-2.0; see LICENSE.MaterialSymbols.
+Music Note Rounded (filled):
+https://github.com/google/material-design-icons/blob/master/symbols/web/music_note/materialsymbolsrounded/music_note_fill1_24px.svg
+Fill changed to white for runtime tinting.
+
+Material 3 Expressive loading indicator contours are sampled from matraic's m3e
+ShapePolygon.ts, licensed under MIT; see LICENSE.M3E.
+https://github.com/matraic/m3e/blob/main/packages/web/src/loading-indicator/ShapePolygon.ts
+Qt Quick renders the sampled contours; no web component or runtime is bundled.
+Motion follows the Android Material Components loading indicator timing:
+https://github.com/material-components/material-components-android/blob/master/lib/java/com/google/android/material/loadingindicator/LoadingIndicatorAnimatorDelegate.java
