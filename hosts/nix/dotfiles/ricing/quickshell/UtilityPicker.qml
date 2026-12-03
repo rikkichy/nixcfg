@@ -160,6 +160,7 @@ Item {
         id: utilityCommand
         Process {
             id: worker
+            environment: Theme.externalProcessEnvironment
             property int requestGeneration: -1
             property int requestRevision: -1
             property var callback

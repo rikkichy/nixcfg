@@ -45,6 +45,7 @@ in
       Environment = [
         "PATH=${lib.makeBinPath [ desktopApps pkgs.networkmanager pkgs.foot pkgs.pavucontrol pkgs.blueman pkgs.hyprland pkgs.systemd pkgs.neovim pkgs.wl-clipboard pkgs.libnotify ]}:/etc/profiles/per-user/ri/bin:/run/current-system/sw/bin"
         "QT_QUICK_CONTROLS_STYLE=Basic"
+        "QT_SCALE_FACTOR=1.2"
         "QS_EMOJI_DATA=${pkgs.unicode-emoji.emoji-test}/share/unicode/emoji/emoji-test.txt"
         "QS_VPN_CONFIG=${nixcfgPath}/common/dotfiles/mihomo.yaml"
       ];

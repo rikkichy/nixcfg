@@ -192,8 +192,6 @@ ShellRoot {
             clip: true
             radius: Theme.radiusLarge
             color: Theme.surfaceContainer
-            border.width: 1
-            border.color: Theme.outlineVariant
             focus: true
             Keys.onEscapePressed: desktop.closePanel()
             ColumnLayout {

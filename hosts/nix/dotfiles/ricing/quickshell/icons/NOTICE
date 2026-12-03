@@ -28,6 +28,17 @@ https://api.iconify.design/boxicons/bluetooth-filled.svg
 https://api.iconify.design/boxicons/slider-filled.svg
 https://api.iconify.design/boxicons/check-filled.svg
 https://api.iconify.design/boxicons/alert-triangle-filled.svg
+https://api.iconify.design/boxicons/movie-play-filled.svg
+https://api.iconify.design/boxicons/night-light-filled.svg
+https://api.iconify.design/boxicons/trash-filled.svg
+https://api.iconify.design/boxicons/eyedropper-filled.svg
+https://api.iconify.design/boxicons/smile-filled.svg
+https://api.iconify.design/boxicons/rotate-cw-filled.svg
+https://api.iconify.design/boxicons/power-filled.svg
+https://api.iconify.design/boxicons/swap-horizontal-filled.svg
+https://api.iconify.design/boxicons/arrow-big-down-line-filled.svg
+https://api.iconify.design/boxicons/shield-filled.svg
+https://api.iconify.design/boxicons/image-landscape-filled.svg
 
 Boxicons paths and view boxes are unchanged. Fill is set to white for runtime
 palette tinting in Qt Quick; SVG width and height are explicitly 24 pixels.

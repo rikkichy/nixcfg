@@ -5,9 +5,7 @@ import QtQuick.Shapes
 QtObject {
     component Surface: Rectangle {
         radius: 28
-        color: Theme.surfaceContainer
-        border.width: 1
-        border.color: Theme.outlineVariant
+        color: Theme.surface
     }
     component RowBackground: Rectangle {
         required property T.AbstractButton button

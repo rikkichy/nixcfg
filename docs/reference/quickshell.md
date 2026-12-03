@@ -12,6 +12,8 @@ Expressive UI. Home Manager deploys the runtime files and bundled licenses and
 uses the same store path in `Unit.X-Restart-Triggers`. Contributor guidance is
 not deployed. The GIO helper is packaged separately on the service's PATH.
 Both service and CLI select `expressive`.
+The service's Qt scale applies to shell geometry and text only. Shell-spawned
+commands drop the Qt scale override while keeping the rest of the environment.
 
 Quickshell is a toolkit, not a preconfigured desktop. `ShellRoot` owns singleton services and IPC. `Variants` creates a `PanelWindow` per screen. Use native `Quickshell.Hyprland`, `Services.Pipewire`, `Services.Mpris`, `Services.SystemTray`, `Services.Notifications`, `Networking` and `Bluetooth` models. Read the pinned package's `.qmltypes` or matching upstream tag rather than relying on older API examples.
 
@@ -36,17 +38,19 @@ Do not name an IPC method `show`: the CLI consumes it as its own subcommand. IPC
 
 ## Surface geometry, focus and motion
 
-Rail windows reserve 80px. Popovers are compact overlay-layer windows with top/left anchors, not full-screen surfaces. Click handlers pass their actual button. Keyboard IPC resolves the matching button on the focused monitor. Source geometry determines the anchor, and the shell submits the popover at final, content-sized, screen-clamped bounds.
+Rail windows reserve 80 Qt logical pixels, scaled with the shell. Popovers are compact overlay-layer windows with top/left anchors, not full-screen surfaces. Click handlers pass their actual button. Keyboard IPC resolves the matching button on the focused monitor. Source geometry determines the anchor, and the shell submits the popover at final, content-sized, screen-clamped bounds.
 
 Hyprland alone animates `expressive-panel` with `popin 96%` and the configured layer fade. Do not add QML surface resizing, transform springs or first-frame gates. `QS_REDUCED_MOTION=1` selects `expressive-panel-static`, whose layer rule disables compositor animation. Keep presented content when hiding so the compositor's closing snapshot does not change contents.
 
 Popovers use on-demand layer keyboard focus and a `HyprlandFocusGrab` limited to the mapped popover. Outside clicks dismiss it, including empty rail space. Escape also closes it. Exclusive layer focus redirects outside pointer input into the popup and prevents the grab from clearing. Popover/OSD windows reserve no space. Fullscreen behavior remains compositor-owned.
 
+The launcher, rail popovers and menus use borderless fills. Menu fills contrast with the surrounding panel.
+
 Use Qt Controls' `visualFocus`, not `activeFocus`, for outlines. Mouse clicks retain active focus after the pointer leaves but must not leave keyboard rings. Keep `Qt.StrongFocus` and Tab/Backtab navigation, accessible action labels and reduced-motion behavior. Native controls use the Basic style so custom backgrounds are supported.
 
 `Launcher.qml` is a separate centered, screen-bounded panel shared by app, desktop-tool and utility modes, using the same compositor animation and focus-grab policy. It is mutually exclusive with the rail popovers. A popover's cleared grab dismisses only that popover, never a newly opened launcher. The grid uses native `GridView` navigation; the search `TextField` uses `focusReason` for keyboard-only rings because it has no `visualFocus` property. QML's JavaScript engine lacks `flatMap` and object spread; use supported array operations for metadata snapshots. GIO visibility and launch semantics live in `desktop-apps.py`; see [Launchers](launchers.md). `UtilityPicker.qml` supplies native VPN, night-light, power and emoji models to the same grid.
 
-Each search collects matching entries before sorting, then rebuilds the grid's visible tiles. Each tile loads only its gallery preview, emoji glyph or icon artwork. Icons tint and clip in one `MultiEffect` layer with a shared circular mask. A tonal circle backdrop sits behind it, and a slight zoom lets rounded-square theme icons fill the circle like full-bleed app art. The grid keeps a plain array model because score ordering moves rows, and diffing moves through `ScriptModel` crashes Quickshell 0.3.2's delegate model. Order-preserving lists (rail workspaces, notification popups and history) use identity-compared `ScriptModel`s so existing delegates and decoded images survive updates.
+Each search collects matching entries before sorting, then rebuilds the grid's visible tiles. Each tile loads only its gallery preview, emoji glyph or icon artwork. The app launcher and utility picker icons tint and clip in one `MultiEffect` layer with a shared circular mask. A tonal circle backdrop sits behind it, and a slight zoom lets rounded-square theme icons fill the circle like full-bleed app art. The grid keeps a plain array model because score ordering moves rows, and diffing moves through `ScriptModel` crashes Quickshell 0.3.2's delegate model. Order-preserving lists (rail workspaces, notification popups and history) use identity-compared `ScriptModel`s so existing delegates and decoded images survive updates.
 
 ## Shared component contracts
 
@@ -55,6 +59,7 @@ Each search collects matching entries before sorting, then rebuilds the grid's v
 - **`ExpressiveSlider.qml`.** Shares horizontal/vertical motion across Sound, Microphone and volume OSD. Actual audio changes immediately. The display animates. A passive `PointHandler` uses Qt's axial drag threshold to separate jitter from dragging, which follows directly. Click release must not finish the animation. One native `NumberAnimation` retargets from displayed position while bound `targetPosition` observes settled native state. Keep handle geometry fixed and tracks tied to displayed position. Hiding or disabling motion stops and synchronizes immediately. Keep this handling here, not in callers.
 - **`ExpressiveComboBox.qml` / `MenuStyle.qml`.** Reuse native selection, keyboard-only focus rings, long-name elision and bounded scrolling/dismissal. Reduced motion disables transitions. Device options use `Popup.Item` within the layer surface/focus grab. Tray menus require `Popup.Window`. Shared row/surface rendering belongs in `MenuStyle.qml`.
 - **`BoxIcon.qml` / `PlaybackButton`.** Use bundled, palette-tinted SVGs, never font glyphs or desktop-theme arrows. Tinting samples a hidden, stretched `Image` directly through `MultiEffect`, avoiding a per-icon offscreen layer. Playback reuses `ExpressiveButton` input/accessibility and native MPRIS capability gates. Missing/loading/failed or widescreen artwork uses `music-library-filled`. Narrower artwork preserves aspect ratio. App-provided tray/menu/notification icons remain external. Component sources own exact visual tokens.
+- **Rail glyphs.** `Bar.qml` draws the existing filled Boxicons paths with Qt Quick's curve renderer so fractional shell scaling does not resample small glyph textures. The rail assets use untransformed paths in a 24×24 view box. App-provided tray artwork stays on its existing image path.
 - **Notification history.** Preserve the DND action's 48px target and accessible action label. Native `ListView`/`ScrollView` cards are recycled: retained state belongs in `NotificationCenter`, and actions follow the current entry. Content height is capped. Keep a nonzero initial viewport for short histories. App icons/body images load asynchronously with bounded source sizes.
 
 ## Palette and native crash boundary

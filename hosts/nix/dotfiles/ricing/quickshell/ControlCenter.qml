@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQml.Models
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
 import Quickshell.Networking
@@ -27,7 +28,7 @@ Item {
 
     function launch(command) {
         shell.closePanel();
-        Quickshell.execDetached(command);
+        Quickshell.execDetached({ command, environment: Theme.externalProcessEnvironment });
     }
 
     function needsWifiSetup(network) {

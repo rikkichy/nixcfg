@@ -657,6 +657,8 @@ wallpaper, terminal and wallpaper-record application.
 so a configuration rebuild updates the unit as well as its files. After separate
 activation approval, apply with `nh os switch --no-rom`. No manual notification daemon
 or wallpaper daemon should run alongside the managed ones.
+The managed shell renders at 120% without changing display scaling or the
+scale of apps launched from it.
 
 The left rail contains a folded tray toggle, notifications, the centered
 clock/calendar, and occupied workspaces. Empty workspaces are
@@ -724,7 +726,7 @@ GTK and Qt use [Mignon-pastel-dark](https://github.com/igorfmoraes/Mignon-icon-t
 The host packages a pinned upstream revision in `pkgs/ricing/mignon-icon-theme.nix`;
 aliases to absent upstream artwork are omitted so normal theme inheritance works.
 Missing themed icons fall back to Adwaita/hicolor or application-provided artwork.
-Launcher artwork retains the circular clip and Matugen tint rather than Mignon's
+App launcher artwork retains the circular clip and Matugen tint rather than Mignon's
 original pastel colours.
 
 `Launcher.qml` uses Quickshell's desktop index and change signals, storing only

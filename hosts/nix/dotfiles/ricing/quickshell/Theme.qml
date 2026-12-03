@@ -51,6 +51,7 @@ Singleton {
     readonly property color outlineVariant: role("outlineVariant")
     readonly property color error: role("error")
     readonly property string fontFamily: "Google Sans Flex"
+    readonly property var externalProcessEnvironment: ({ QT_SCALE_FACTOR: null })
     property bool reducedMotion: Quickshell.env("QS_REDUCED_MOTION") === "1"
     readonly property int motionDuration: reducedMotion ? 0 : 200
     readonly property int radiusSmall: 12

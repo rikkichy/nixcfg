@@ -21,7 +21,7 @@ changes, so the first open needs no scan. Opening an unchanged Apps or Settings 
 
 Tool entries declare `OnlyShowIn=X-DesktopTools;`. The helper checks that marker and native desktop visibility without changing the session's desktop identity or XDG directories. Native tool actions appear as additional tiles. Search starts empty with normal matching, not an injected keyword. Release bindings handle either modifier-release order and left/right keys. Another Meta+Alt shortcut shadows those bindings.
 
-Tool entries use icon names backed by Mignon artwork. Native theme inheritance supplies missing icons; app-provided artwork remains valid. Public pickers each have a desktop entry. Search includes filename, name, generic name, Exec and keywords. PATH-wide executable listing stays disabled.
+Settings shows bundled, palette-tinted Boxicons for built-in tools, keyed by desktop ID. Other tools and desktop actions retain their supplied artwork without cropping or tinting. Desktop entries still use their declared icon names and native theme inheritance outside Settings. Public pickers each have a desktop entry. Search includes filename, name, generic name, Exec and keywords. PATH-wide executable listing stays disabled.
 
 Wallpaper tiles open the same launcher's gallery through `wpp`/`awpp` and
 `desktop wallpaper MODE DIRECTORY` IPC. The gallery has large 16:9 previews

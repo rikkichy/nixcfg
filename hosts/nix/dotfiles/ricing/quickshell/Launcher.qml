@@ -27,6 +27,19 @@ PanelWindow {
     property var previewStates: new Map()
     property var previewCache: new Map()
     property string errorMessage: ""
+    readonly property var toolIcons: new Map([
+        ["awpp", "boxicons-movie-play-filled"],
+        ["sunp", "boxicons-night-light-filled"],
+        ["nix-clean", "boxicons-trash-filled"],
+        ["hyprpicker", "boxicons-eyedropper-filled"],
+        ["bemoji", "boxicons-smile-filled"],
+        ["reboot", "boxicons-rotate-cw-filled"],
+        ["shutdown", "boxicons-power-filled"],
+        ["nix-switch", "boxicons-swap-horizontal-filled"],
+        ["nix-update", "boxicons-arrow-big-down-line-filled"],
+        ["vpnp", "boxicons-shield-filled"],
+        ["wpp", "boxicons-image-landscape-filled"]
+    ])
     readonly property var applications: DesktopEntries.applications.values
         .filter(entry => entry && !entry.noDisplay && visibleIds[mode]?.has(entry.id + ".desktop"))
         .reduce((apps, entry) => {
@@ -243,6 +256,7 @@ PanelWindow {
     }
     Process {
         id: visibilityProcess
+        environment: Theme.externalProcessEnvironment
         command: ["expressive-apps"]
         stdout: StdioCollector { id: visibilityOutput }
         onExited: (exitCode, exitStatus) => {
@@ -264,6 +278,7 @@ PanelWindow {
         }
     }
     component WallpaperProcess: Process {
+        environment: Theme.externalProcessEnvironment
         property bool pending: false
         signal completed(int code, int status)
 
@@ -370,11 +385,15 @@ PanelWindow {
                 return;
             const reason = (exitCode < 0 ? "" : applyErrors.text.trim()) || "The wallpaper could not be applied.";
             console.warn(reason);
-            Quickshell.execDetached(["notify-send", "--app-name=Wallpaper", "--urgency=critical", "--", "Wallpaper could not be applied", reason]);
+            Quickshell.execDetached({
+                command: ["notify-send", "--app-name=Wallpaper", "--urgency=critical", "--", "Wallpaper could not be applied", reason],
+                environment: Theme.externalProcessEnvironment
+            });
         }
     }
     Process {
         id: launchProcess
+        environment: Theme.externalProcessEnvironment
         property int generation: -1
         property bool closeOnSuccess: true
         stderr: StdioCollector { id: launchErrors }
@@ -419,8 +438,6 @@ PanelWindow {
         anchors.fill: parent
         radius: Theme.radiusExtraLarge
         color: Theme.surfaceContainer
-        border.width: 1
-        border.color: Theme.outlineVariant
         clip: true
         Keys.onEscapePressed: launcher.close()
 
@@ -550,6 +567,7 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     readonly property var previewState: launcher.previewStates.get(modelData.previewKey)
+                    readonly property string toolIcon: launcher.mode === "tools" && !modelData.action ? launcher.toolIcons.get(modelData.id) ?? "" : ""
                     width: grid.cellWidth - 8
                     height: grid.cellHeight - 8
                     checked: GridView.isCurrentItem
@@ -625,7 +643,41 @@ PanelWindow {
                             Loader {
                                 anchors.centerIn: parent
                                 active: !launcher.wallpaperMode
-                                sourceComponent: tile.modelData.glyph ? glyphArtwork : iconArtwork
+                                sourceComponent: tile.modelData.glyph ? glyphArtwork
+                                    : launcher.mode !== "tools" ? iconArtwork
+                                    : tile.toolIcon ? builtInToolArtwork : themedToolArtwork
+                            }
+                            Component {
+                                id: builtInToolArtwork
+                                BoxIcon {
+                                    width: 36
+                                    height: 36
+                                    name: tile.toolIcon
+                                    tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                }
+                            }
+                            Component {
+                                id: themedToolArtwork
+                                Item {
+                                    width: 32
+                                    height: 32
+                                    Image {
+                                        id: toolImage
+                                        anchors.fill: parent
+                                        source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
+                                        sourceSize: Qt.size(32, 32)
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
+                                    }
+                                    BoxIcon {
+                                        anchors.centerIn: parent
+                                        width: 28
+                                        height: 28
+                                        visible: toolImage.status !== Image.Ready
+                                        name: visible ? "boxicons-layers-filled" : ""
+                                        tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                    }
+                                }
                             }
                             Component {
                                 id: iconArtwork
