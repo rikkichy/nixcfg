@@ -1,4 +1,4 @@
-{ config, inputs, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
   waydroidNvidia = inputs.waydroid-nvidia;
@@ -63,6 +63,15 @@ in
   programs.localsend = {
     enable = true;
     openFirewall = false;
+    package = pkgs.localsend.overrideAttrs {
+      runtimeDependencies = [ ];
+      extraWrapProgramArgs = [
+        "--prefix"
+        "LD_LIBRARY_PATH"
+        ":"
+        "${lib.makeLibraryPath [ pkgs.zlib ]}:${builtins.placeholder "out"}/app/localsend/lib"
+      ];
+    };
   };
 
   programs.obs-studio = {

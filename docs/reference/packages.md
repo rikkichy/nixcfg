@@ -19,6 +19,14 @@ contents in an FHS environment. Its function form exposes `finalAttrs.contents`
 to `extraInstallCommands`. Use that path instead of a separate
 `appimageTools.extract` call.
 
+## LocalSend
+
+The desktop's `programs.localsend.package` supplies real library paths to the
+upstream launcher. The pinned Dart hook emits literal quotes around its zlib
+path, and the stock LocalSend argument leaves `$out` unexpanded for the bundled
+Rust library. Keep the upstream desktop entry and leave the firewall policy
+unchanged. Remove the override when both upstream paths are generated correctly.
+
 ## Filen
 
 The desktop and Mac use the Rust Filen CLI (public beta). The
