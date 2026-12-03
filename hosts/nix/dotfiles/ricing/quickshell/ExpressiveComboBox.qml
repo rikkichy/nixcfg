@@ -7,8 +7,10 @@ ComboBox {
     implicitHeight: 56
     padding: 16
     spacing: 12
-    leftPadding: mirrored ? padding + 24 + spacing : padding
-    rightPadding: mirrored ? padding : padding + 24 + spacing
+    readonly property real inlinePadding: Math.min(padding, width / 4)
+    readonly property real arrowPadding: Math.min(width - inlinePadding, inlinePadding + (indicator?.width ?? 0) + spacing)
+    leftPadding: mirrored ? arrowPadding : inlinePadding
+    rightPadding: mirrored ? inlinePadding : arrowPadding
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
@@ -17,6 +19,7 @@ ComboBox {
 
     contentItem: Text {
         text: control.displayText
+        visible: width > 0
         font: control.font
         color: Theme.textOnSurface
         opacity: control.enabled ? 1 : 0.38
@@ -24,9 +27,10 @@ ComboBox {
         elide: Text.ElideRight
     }
     indicator: BoxIcon {
-        width: 24
-        height: 24
-        x: control.mirrored ? control.padding : control.width - width - control.padding
+        width: Math.min(implicitWidth, control.width - 2 * control.inlinePadding, control.height)
+        height: width
+        x: control.availableWidth <= 0 ? (control.width - width) / 2
+            : control.mirrored ? control.inlinePadding : control.width - width - control.inlinePadding
         y: (control.height - height) / 2
         rotation: control.popup.visible ? 180 : 0
         opacity: control.enabled ? 1 : 0.38

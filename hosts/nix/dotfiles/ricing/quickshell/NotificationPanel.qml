@@ -25,8 +25,8 @@ Item {
                 BoxIcon {
                     Layout.alignment: Qt.AlignHCenter
                     name: "boxicons-bell-check-filled"
-                    width: 64
-                    height: 64
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
                     tint: Theme.textOnSurfaceVariant
                 }
                 Text {
@@ -120,10 +120,7 @@ Item {
                     visible: icon !== "" && status !== Image.Error
                     source: icon === "" ? "" : icon.startsWith("/") ? "file://" + icon : icon.startsWith("file:") || icon.startsWith("image:") ? icon : Quickshell.iconPath(icon)
                     asynchronous: true
-                    sourceSize {
-                        width: 32
-                        height: 32
-                    }
+                    sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     fillMode: Image.PreserveAspectFit

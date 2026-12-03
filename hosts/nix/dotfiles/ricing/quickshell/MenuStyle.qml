@@ -46,33 +46,35 @@ QtObject {
             elide: Text.ElideRight
         }
         Item {
-            width: 20
-            height: 20
+            width: Math.min(20, parent.width, parent.height)
+            height: width
             x: button.mirrored ? parent.width - width : 0
             anchors.verticalCenter: parent.verticalCenter
             Image {
                 anchors.fill: parent
                 source: iconSource
                 visible: !selected && !partial
-                sourceSize.width: 20
-                sourceSize.height: 20
+                sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
                 fillMode: Image.PreserveAspectFit
             }
             Rectangle {
                 anchors.centerIn: parent
-                width: partial ? 12 : 8
-                height: partial ? 2 : 8
-                radius: partial ? 1 : 4
+                width: parent.width * (partial ? 0.6 : 0.4)
+                height: parent.height * (partial ? 0.1 : 0.4)
+                radius: height / 2
                 color: Theme.textOnSurface
                 visible: partial || selected && radio
             }
             Shape {
+                id: checkmark
                 anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
                 visible: selected && !partial && !radio
                 ShapePath {
                     fillColor: "transparent"
                     strokeColor: Theme.textOnSurface
-                    strokeWidth: 2
+                    scale: Qt.size(checkmark.width / 20, checkmark.height / 20)
+                    strokeWidth: checkmark.width / 10
                     capStyle: ShapePath.RoundCap
                     joinStyle: ShapePath.RoundJoin
                     startX: 4

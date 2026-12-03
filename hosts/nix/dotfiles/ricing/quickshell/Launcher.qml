@@ -650,8 +650,8 @@ PanelWindow {
                             Component {
                                 id: builtInToolArtwork
                                 BoxIcon {
-                                    width: 36
-                                    height: 36
+                                    width: Math.min(36, artwork.width, artwork.height)
+                                    height: width
                                     name: tile.toolIcon
                                     tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
                                 }
@@ -659,20 +659,20 @@ PanelWindow {
                             Component {
                                 id: themedToolArtwork
                                 Item {
-                                    width: 32
-                                    height: 32
+                                    width: Math.min(32, artwork.width, artwork.height)
+                                    height: width
                                     Image {
                                         id: toolImage
                                         anchors.fill: parent
                                         source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
-                                        sourceSize: Qt.size(32, 32)
+                                        sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
                                         fillMode: Image.PreserveAspectFit
                                         asynchronous: true
                                     }
                                     BoxIcon {
                                         anchors.centerIn: parent
-                                        width: 28
-                                        height: 28
+                                        width: Math.min(28, parent.width)
+                                        height: width
                                         visible: toolImage.status !== Image.Ready
                                         name: visible ? "boxicons-layers-filled" : ""
                                         tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary

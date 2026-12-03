@@ -45,6 +45,8 @@ AbstractButton {
             anchors.centerIn: parent
             active: control.iconName !== "" && control.contentItem === label
             sourceComponent: BoxIcon {
+                width: Math.min(implicitWidth, label.width, label.height)
+                height: width
                 name: control.iconName
                 tint: label.color
             }

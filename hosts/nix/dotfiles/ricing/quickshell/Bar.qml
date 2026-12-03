@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Shapes
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
@@ -77,54 +75,9 @@ PanelWindow {
         }
     }
 
-    component RailIcon: Item {
-        id: glyph
-        required property string name
-        required property color tint
-        width: 24
-        height: 24
-
-        FileView {
-            id: svg
-            path: glyph.name ? Qt.resolvedUrl("icons/" + glyph.name + ".svg") : ""
-            preload: true
-        }
-
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                scale: Qt.size(glyph.width / 24, glyph.height / 24)
-                strokeWidth: -1
-                fillRule: ShapePath.WindingFill
-                fillColor: glyph.tint
-                PathSvg {
-                    path: {
-                        if (!glyph.name)
-                            return "";
-                        const source = svg.text();
-                        const paths = /<path\b[^>]*\bd="([^"]+)"/g;
-                        let data = "";
-                        for (let match; (match = paths.exec(source)) !== null;)
-                            data += "M0 0 " + match[1];
-                        return data;
-                    }
-                }
-            }
-        }
-    }
-
     component IconRailButton: RailButton {
         id: iconButton
         property string badgeName: ""
-        readonly property color iconTint: prominent ? Theme.textOnPrimary : checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
-        contentItem: Item {
-            RailIcon {
-                anchors.centerIn: parent
-                name: iconButton.iconName
-                tint: iconButton.iconTint
-            }
-        }
         Rectangle {
             visible: iconButton.badgeName !== ""
             z: 1
@@ -135,12 +88,12 @@ PanelWindow {
             height: 14
             radius: 7
             color: iconButton.prominent ? Theme.primary : iconButton.checked ? Theme.secondaryContainer : Theme.surfaceContainerHigh
-            RailIcon {
+            BoxIcon {
                 anchors.centerIn: parent
                 width: 10
                 height: 10
                 name: iconButton.badgeName
-                tint: iconButton.iconTint
+                tint: iconButton.prominent ? Theme.textOnPrimary : iconButton.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
             }
         }
     }
@@ -220,7 +173,7 @@ PanelWindow {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
-                            RailIcon {
+                            BoxIcon {
                                 anchors.centerIn: parent
                                 visible: workspaceButton.workspaceIcon !== ""
                                 name: workspaceButton.workspaceIcon
@@ -297,11 +250,10 @@ PanelWindow {
                                 contentItem: Item {
                                     Image {
                                         anchors.centerIn: parent
-                                        width: 24
-                                        height: 24
+                                        width: Math.min(24, parent.width, parent.height)
+                                        height: width
                                         source: trayButton.modelData.icon
-                                        sourceSize.width: 24
-                                        sourceSize.height: 24
+                                        sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
                                         fillMode: Image.PreserveAspectFit
                                     }
                                 }
@@ -346,7 +298,7 @@ PanelWindow {
                     description: (bar.trayExpanded ? "Fold" : "Show") + " system tray · " + SystemTray.items.values.length + " items"
                     onClicked: bar.trayExpanded = !bar.trayExpanded
                     contentItem: Item {
-                        RailIcon {
+                        BoxIcon {
                             anchors.centerIn: parent
                             name: "boxicons-chevron-up-filled"
                             tint: trayToggle.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface

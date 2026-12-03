@@ -40,15 +40,15 @@ https://api.iconify.design/boxicons/arrow-big-down-line-filled.svg
 https://api.iconify.design/boxicons/shield-filled.svg
 https://api.iconify.design/boxicons/image-landscape-filled.svg
 
-Boxicons paths and view boxes are unchanged. Fill is set to white for runtime
-palette tinting in Qt Quick; SVG width and height are explicitly 24 pixels.
+Boxicons use white fills for palette tinting and a 24×24 view box. The pause
+icon's rounded rectangles are represented as equivalent paths.
 No network access is used to display these icons.
 
 Material Symbols by Google
 Licensed under Apache-2.0; see LICENSE.MaterialSymbols.
 Music Note Rounded (filled):
 https://github.com/google/material-design-icons/blob/master/symbols/web/music_note/materialsymbolsrounded/music_note_fill1_24px.svg
-Fill changed to white for runtime tinting.
+Fill changed to white for runtime tinting; coordinates normalized to 24×24.
 
 Material 3 Expressive loading indicator contours are sampled from matraic's m3e
 ShapePolygon.ts, licensed under MIT; see LICENSE.M3E.

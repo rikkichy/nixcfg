@@ -1,28 +1,43 @@
 import QtQuick
-import QtQuick.Effects
+import QtQuick.Shapes
+import Quickshell.Io
 
 Item {
     id: icon
     required property string name
     property color tint: Theme.primary
-    width: 24
-    height: 24
-    implicitWidth: image.implicitWidth
-    implicitHeight: image.implicitHeight
+    implicitWidth: 24
+    implicitHeight: 24
 
-    Image {
-        id: image
-        anchors.fill: parent
-        visible: false
-        source: icon.name ? Qt.resolvedUrl("icons/" + icon.name + ".svg") : ""
-        sourceSize.width: icon.width
-        sourceSize.height: icon.height
+    FileView {
+        id: svg
+        path: icon.name ? Qt.resolvedUrl("icons/" + icon.name + ".svg") : ""
+        preload: true
     }
-    MultiEffect {
-        anchors.fill: parent
-        visible: image.status === Image.Ready
-        source: image
-        colorization: 1
-        colorizationColor: icon.tint
+
+    Shape {
+        id: glyph
+        anchors.centerIn: parent
+        width: Math.min(icon.width, icon.height)
+        height: width
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            scale: Qt.size(glyph.width / 24, glyph.height / 24)
+            strokeWidth: -1
+            fillRule: ShapePath.WindingFill
+            fillColor: icon.tint
+            PathSvg {
+                path: {
+                    if (!icon.name)
+                        return "";
+                    const source = svg.text();
+                    const paths = /<path\b[^>]*\bd="([^"]+)"/g;
+                    let data = "";
+                    for (let match; (match = paths.exec(source)) !== null;)
+                        data += "M0 0 " + match[1];
+                    return data;
+                }
+            }
+        }
     }
 }
