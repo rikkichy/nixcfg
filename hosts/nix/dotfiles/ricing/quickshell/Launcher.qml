@@ -572,8 +572,9 @@ PanelWindow {
                     }
                     contentItem: Column {
                         spacing: 8
-                        topPadding: launcher.wallpaperMode ? 0 : 12
+                        topPadding: launcher.wallpaperMode ? 0 : (height - artwork.height - spacing - caption.height) / 2
                         Item {
+                            id: artwork
                             width: parent.width
                             height: launcher.wallpaperMode ? tile.height : 48
                             Loader {
@@ -678,9 +679,10 @@ PanelWindow {
                             }
                         }
                         Text {
+                            id: caption
                             visible: !launcher.wallpaperMode
                             width: parent.width
-                            text: tile.modelData.name
+                            text: launcher.utilityMode ? tile.modelData.name : captionMetrics.shortened
                             color: tile.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
                             font.family: Theme.fontFamily
                             font.styleName: tile.checked ? "Bold Rounded" : "Rounded"
@@ -688,8 +690,42 @@ PanelWindow {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: launcher.utilityMode ? Text.Wrap : Text.NoWrap
                             maximumLineCount: launcher.utilityMode ? 2 : 1
-                            elide: Text.ElideRight
+                            elide: launcher.utilityMode ? Text.ElideRight : Text.ElideNone
                             textFormat: Text.PlainText
+
+                            TextMetrics {
+                                id: captionMetrics
+                                readonly property string sourceText: caption.visible && !launcher.utilityMode ? tile.modelData.name : ""
+                                readonly property real availableWidth: caption.width
+                                property string shortened: ""
+                                font: caption.font
+                                elide: Text.ElideRight
+
+                                function updateCaption() {
+                                    text = sourceText;
+                                    if (advanceWidth <= availableWidth) {
+                                        shortened = sourceText;
+                                        return;
+                                    }
+                                    for (let budget = availableWidth; budget > 0;) {
+                                        text = sourceText;
+                                        elideWidth = budget;
+                                        const candidate = elidedText;
+                                        text = candidate === sourceText ? candidate : candidate.replace(/[.…]+([\u200e\u200f\u202a-\u202e\u2066-\u2069]*)$/, "..$1");
+                                        const overflow = advanceWidth - availableWidth;
+                                        if (overflow <= 0) {
+                                            shortened = text;
+                                            return;
+                                        }
+                                        budget -= Math.max(1, overflow);
+                                    }
+                                    shortened = "";
+                                }
+
+                                onSourceTextChanged: updateCaption()
+                                onAvailableWidthChanged: updateCaption()
+                                onFontChanged: updateCaption()
+                            }
                         }
                     }
                 }

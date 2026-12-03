@@ -685,8 +685,15 @@ Navigation, dropdowns, playback, settings, clear-all and dismiss controls use th
 same Boxicons family.
 Each of those buttons opens only its own controls: microphone input,
 sound output/media, internet connections, or Bluetooth devices. They use native
-PipeWire, MPRIS, NetworkManager and Bluetooth models. Network credentials use
-`nmtui`, pairing uses Blueman, and detailed audio routing uses Pavucontrol.
+PipeWire, MPRIS, NetworkManager and Bluetooth models. Bluetooth pairing uses
+Blueman, and detailed audio routing uses Pavucontrol.
+Internet shows connectivity warnings, Ethernet link speed, and Wi-Fi signal and
+security. The Wi-Fi switch controls the radio; the available-networks list
+controls discovery and can be collapsed without hiding an active connection.
+Use the **Ethernet** switch to connect or disconnect a wired link. Wi-Fi connections
+have their own **Disconnect** buttons. **Join** shows signal strength, security,
+and adapter before prompting for a personal Wi-Fi password. Use **Network
+settings** for enterprise credentials or to manage saved networks.
 Right-clicking microphone or sound toggles mute. Super+K opens Sound.
 Audio popovers place the device dropdown beside the mute switch in the header,
 above a full-width slider. On means unmuted. Long device names are truncated.

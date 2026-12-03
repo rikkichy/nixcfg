@@ -19,6 +19,9 @@ Item {
     property string networkError: ""
     property string bluetoothError: ""
     readonly property bool hasWifi: Networking.devices.values.some(device => device.type === DeviceType.Wifi)
+    readonly property bool wifiOn: root.hasWifi && Networking.wifiHardwareEnabled && Networking.wifiEnabled
+    property bool requestedWifi: false
+    property WifiNetwork wifiJoinNetwork: null
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var outputs: Pipewire.nodes.values.filter(node => node.audio && node.isSink && !node.isStream)
     readonly property var inputs: Pipewire.nodes.values.filter(node => node.audio && !node.isSink && !node.isStream)
@@ -26,6 +29,89 @@ Item {
     function launch(command) {
         shell.closePanel();
         Quickshell.execDetached(command);
+    }
+
+    function needsWifiSetup(network) {
+        return network?.device?.type === DeviceType.Wifi && !network.known
+            && network.security !== WifiSecurityType.Open && network.security !== WifiSecurityType.Owe;
+    }
+
+    function acceptsWifiPassword(network) {
+        const security = network?.security;
+        return security === WifiSecurityType.WpaPsk || security === WifiSecurityType.Wpa2Psk || security === WifiSecurityType.Sae;
+    }
+
+    function wifiDetails(network) {
+        if (!network)
+            return "";
+        const security = network.security === WifiSecurityType.Unknown ? "Unknown security" : WifiSecurityType.toString(network.security);
+        return Math.round(network.signalStrength * 100) + "% signal · " + security;
+    }
+
+    function activateNetwork(network) {
+        if (!network?.device?.nmManaged || network.stateChanging)
+            return;
+        networkError = "";
+        if (network.connected)
+            network.disconnect();
+        else if (!needsWifiSetup(network))
+            network.connect();
+        else if (acceptsWifiPassword(network))
+            wifiJoinNetwork = network;
+        else
+            launch(["foot", "-e", "nmtui"]);
+    }
+
+    function finishWifiJoin(error) {
+        wifiJoinRequest.stop();
+        networkError = error;
+        if (!error || shell.panel !== "network" || !wifiOn)
+            wifiJoinNetwork = null;
+    }
+
+    onWifiJoinNetworkChanged: if (!wifiJoinNetwork && wifiJoinRequest.running)
+        finishWifiJoin("The Wi-Fi network is no longer available.")
+    onWifiOnChanged: if (!wifiOn && wifiJoinNetwork) {
+        if (wifiJoinRequest.running)
+            finishWifiJoin("Wi-Fi turned off before the connection was confirmed.");
+        else
+            wifiJoinNetwork = null;
+    }
+
+    Timer {
+        id: wifiJoinRequest
+        interval: 45000
+        onTriggered: root.finishWifiJoin("Wi-Fi connection was not confirmed. Check the password or open Network settings.")
+    }
+
+    Connections {
+        target: root.wifiJoinNetwork
+        function onConnectedChanged() {
+            if (root.wifiJoinNetwork?.connected)
+                root.finishWifiJoin("");
+        }
+    }
+
+    Connections {
+        target: root.shell
+        function onPanelChanged() {
+            if (root.shell.panel !== "network" && !wifiJoinRequest.running)
+                root.wifiJoinNetwork = null;
+        }
+    }
+
+    Timer {
+        id: wifiRequest
+        interval: 5000
+        onTriggered: root.networkError = root.requestedWifi ? "Wi-Fi did not turn on. Open Network settings to check the adapter." : "Wi-Fi did not turn off. Open Network settings to check the adapter."
+    }
+
+    Connections {
+        target: Networking
+        function onWifiEnabledChanged() {
+            if (wifiRequest.running && Networking.wifiEnabled === root.requestedWifi)
+                wifiRequest.stop();
+        }
     }
 
     function connectBluetooth(device) {
@@ -48,14 +134,18 @@ Item {
             property Binding scanner: Binding {
                 target: deviceObserver.modelData?.type === DeviceType.Wifi ? deviceObserver.modelData : null
                 property: "scannerEnabled"
-                value: root.shell.panel === "network" && root.showNetworks && Networking.wifiEnabled
+                value: root.shell.panel === "network" && root.showNetworks && root.wifiOn
             }
             model: deviceObserver.modelData?.networks || null
             delegate: Connections {
                 required property var modelData
                 target: modelData
                 function onConnectionFailed(reason) {
-                    root.networkError = (modelData.name || "Network") + ": " + ConnectionFailReason.toString(reason) + ". Open network settings to check credentials.";
+                    const failure = (modelData.name || "Network") + ": " + ConnectionFailReason.toString(reason) + ".";
+                    if (modelData === root.wifiJoinNetwork && wifiJoinRequest.running)
+                        root.finishWifiJoin(reason === ConnectionFailReason.NoSecrets ? "The password could not be used. Check it and try again." : failure);
+                    else
+                        root.networkError = failure + " Open Network settings to check the connection.";
                 }
             }
         }
@@ -114,6 +204,152 @@ Item {
                 ColorAnimation {
                     duration: Theme.motionDuration
                 }
+            }
+        }
+    }
+
+    component PanelSwitch: Switch {
+        id: toggle
+        implicitWidth: 52
+        implicitHeight: 48
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.StrongFocus
+        contentItem: null
+        background: Rectangle {
+            color: "transparent"
+            radius: 20
+            border.width: toggle.visualFocus ? 2 : 0
+            border.color: Theme.primary
+        }
+        indicator: Rectangle {
+            implicitWidth: 52
+            implicitHeight: 32
+            x: (toggle.width - width) / 2
+            y: (toggle.height - height) / 2
+            radius: height / 2
+            color: toggle.checked ? Theme.primary : Theme.surfaceContainerHighest
+            border.width: toggle.checked ? 0 : 2
+            border.color: Theme.outline
+            opacity: toggle.enabled ? 1 : 0.38
+            Behavior on color {
+                enabled: !Theme.morphing
+                ColorAnimation {
+                    duration: Theme.motionDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                }
+            }
+            Rectangle {
+                width: 28
+                height: 28
+                radius: 14
+                x: Math.max(2, Math.min(parent.width - 2 - width, toggle.visualPosition * parent.width - width / 2))
+                y: (parent.height - height) / 2
+                color: toggle.checked ? Theme.textOnPrimary : Theme.outline
+                scale: (toggle.pressed ? 28 : toggle.checked ? 24 : 16) / 28
+                Behavior on x {
+                    enabled: !Theme.reducedMotion && !toggle.pressed
+                    NumberAnimation {
+                        duration: 350
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.27, 1.06, 0.18, 1, 1]
+                    }
+                }
+                Behavior on scale {
+                    enabled: !Theme.reducedMotion
+                    NumberAnimation {
+                        duration: 150
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1]
+                    }
+                }
+                Behavior on color {
+                    enabled: !Theme.morphing
+                    ColorAnimation {
+                        duration: Theme.motionDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+                    }
+                }
+            }
+        }
+    }
+
+    component NetworkRow: Rectangle {
+        id: row
+        required property string title
+        required property string detail
+        required property string iconName
+        required property var network
+        property bool wired: false
+        readonly property bool connected: network?.connected ?? false
+        readonly property bool needsSetup: root.needsWifiSetup(network)
+        readonly property bool canActivate: (network?.device?.nmManaged ?? false) && !network.stateChanging
+        Layout.fillWidth: true
+        implicitHeight: connectionRow.implicitHeight + 12
+        radius: Theme.radiusMedium
+        color: connected ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+
+        RowLayout {
+            id: connectionRow
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 8
+            spacing: 10
+            BoxIcon {
+                name: row.iconName
+                tint: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                spacing: 2
+                Label {
+                    Layout.fillWidth: true
+                    text: row.title
+                    font.styleName: "Bold Rounded"
+                    color: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: row.detail
+                    font.pixelSize: 13
+                    color: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                }
+            }
+            Loader {
+                active: row.wired || !!row.network
+                visible: active
+                sourceComponent: row.wired ? ethernetControl : wifiControl
+            }
+        }
+
+        Component {
+            id: ethernetControl
+            PanelSwitch {
+                enabled: row.canActivate
+                checked: row.connected
+                Accessible.name: row.title + " connection"
+                onToggled: {
+                    checked = Qt.binding(() => row.connected);
+                    root.activateNetwork(row.network);
+                }
+            }
+        }
+        Component {
+            id: wifiControl
+            GroupButton {
+                enabled: row.canActivate
+                text: row.connected ? "Disconnect" : !row.needsSetup ? "Connect" : root.acceptsWifiPassword(row.network) ? "Join…" : "Settings"
+                description: row.connected ? "Disconnect " + row.title
+                    : text === "Settings" ? "Open Network settings for " + row.title
+                    : "Connect to " + row.title
+                onClicked: root.activateNetwork(row.network)
             }
         }
     }
@@ -189,78 +425,13 @@ Item {
                         Pipewire.preferredDefaultAudioSink = volumeControl.devices[index];
                 }
             }
-            Switch {
-                id: audioSwitch
-                implicitWidth: 52
-                implicitHeight: 48
-                padding: 0
-                hoverEnabled: true
-                focusPolicy: Qt.StrongFocus
+            PanelSwitch {
                 enabled: !!volumeControl.audio
                 checked: volumeControl.audio ? !volumeControl.audio.muted : false
                 Accessible.name: volumeControl.input ? "Microphone enabled" : "Sound enabled"
                 Accessible.description: checked ? "Turn off to mute" : "Turn on to unmute"
                 onToggled: if (volumeControl.audio)
                     volumeControl.audio.muted = !checked
-                contentItem: null
-                background: Rectangle {
-                    color: "transparent"
-                    radius: 20
-                    border.width: audioSwitch.visualFocus ? 2 : 0
-                    border.color: Theme.primary
-                }
-                indicator: Rectangle {
-                    implicitWidth: 52
-                    implicitHeight: 32
-                    x: (audioSwitch.width - width) / 2
-                    y: (audioSwitch.height - height) / 2
-                    radius: height / 2
-                    color: audioSwitch.checked ? Theme.primary : Theme.surfaceContainerHighest
-                    border.width: audioSwitch.checked ? 0 : 2
-                    border.color: Theme.outline
-                    opacity: audioSwitch.enabled ? 1 : 0.38
-                    Behavior on color {
-                        enabled: !Theme.morphing
-                        ColorAnimation {
-                            duration: Theme.motionDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
-                        }
-                    }
-                    Rectangle {
-                        width: 28
-                        height: 28
-                        radius: 14
-                        x: Math.max(2, Math.min(parent.width - 2 - width, audioSwitch.visualPosition * parent.width - width / 2))
-                        y: (parent.height - height) / 2
-                        color: audioSwitch.checked ? Theme.textOnPrimary : Theme.outline
-                        scale: (audioSwitch.pressed ? 28 : audioSwitch.checked ? 24 : 16) / 28
-                        Behavior on x {
-                            enabled: !Theme.reducedMotion && !audioSwitch.pressed
-                            NumberAnimation {
-                                duration: 350
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.27, 1.06, 0.18, 1, 1, 1]
-                            }
-                        }
-                        Behavior on scale {
-                            enabled: !Theme.reducedMotion
-                            NumberAnimation {
-                                duration: 150
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
-                            }
-                        }
-                        Behavior on color {
-                            enabled: !Theme.morphing
-                            ColorAnimation {
-                                duration: Theme.motionDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
-                            }
-                        }
-                    }
-                }
             }
         }
         ExpressiveSlider {
@@ -289,8 +460,228 @@ Item {
             width: scroll.availableWidth
             spacing: 12
 
+            ColumnLayout {
+                id: internet
+                Layout.fillWidth: true
+                visible: root.section === "network" && !wifiJoin.active
+                spacing: 10
+                readonly property bool networkService: Networking.backend !== NetworkBackendType.None
+                readonly property var wifiDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wifi) : []
+                readonly property var wiredDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wired) : []
+                readonly property var connectionStatus: Networking.connectivity
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    color: Theme.textOnSurfaceVariant
+                    text: !internet.networkService ? "Network service unavailable"
+                        : Networking.devices.values.length === 0 ? "No network devices available"
+                        : internet.connectionStatus === NetworkConnectivity.Portal ? "Network sign-in required"
+                        : internet.connectionStatus === NetworkConnectivity.Limited ? "Limited internet access"
+                        : internet.connectionStatus === NetworkConnectivity.None ? "No internet connection"
+                        : internet.connectionStatus === NetworkConnectivity.Unknown ? "Internet status unknown" : ""
+                }
+                Repeater {
+                    model: internet.wiredDevices
+                    delegate: NetworkRow {
+                        required property var modelData
+                        title: "Ethernet"
+                        iconName: "boxicons-ethernet-filled"
+                        wired: true
+                        network: modelData.network
+                        detail: modelData.name + " · " + (!modelData.nmManaged ? "Unmanaged"
+                            : !modelData.hasLink ? "Cable unplugged"
+                            : ConnectionState.toString(network?.state ?? modelData.state))
+                            + (modelData.hasLink && modelData.linkSpeed > 0
+                                ? " · " + (modelData.linkSpeed >= 1000 ? modelData.linkSpeed / 1000 + " Gb/s" : modelData.linkSpeed + " Mb/s") : "")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 4
+                    Layout.rightMargin: 4
+                    spacing: 10
+                    visible: internet.networkService
+                    BoxIcon {
+                        name: "boxicons-wifi-filled"
+                        tint: root.wifiOn ? Theme.primary : Theme.textOnSurfaceVariant
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Label {
+                            Layout.fillWidth: true
+                            text: "Wi-Fi"
+                            font.styleName: "Bold Rounded"
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            color: Theme.textOnSurfaceVariant
+                            text: !root.hasWifi ? "No Wi-Fi adapter" : !Networking.wifiHardwareEnabled ? "Blocked by hardware"
+                                : wifiRequest.running ? (root.requestedWifi ? "Turning on…" : "Turning off…") : root.wifiOn ? "On" : "Off"
+                        }
+                    }
+                    PanelSwitch {
+                        id: wifiSwitch
+                        enabled: root.hasWifi && Networking.wifiHardwareEnabled && !wifiRequest.running
+                        checked: root.wifiOn
+                        Accessible.name: "Wi-Fi"
+                        onToggled: {
+                            root.requestedWifi = checked;
+                            checked = Qt.binding(() => root.wifiOn);
+                            root.networkError = "";
+                            wifiRequest.restart();
+                            Networking.wifiEnabled = root.requestedWifi;
+                        }
+                    }
+                }
+                ExpressiveButton {
+                    Layout.fillWidth: true
+                    visible: root.wifiOn
+                    text: (root.showNetworks ? "Hide" : "Show") + " available Wi-Fi networks"
+                    onClicked: root.showNetworks = !root.showNetworks
+                }
+                Repeater {
+                    model: internet.wifiDevices
+                    delegate: ColumnLayout {
+                        id: wifiDevice
+                        required property var modelData
+                        Layout.fillWidth: true
+                        visible: root.wifiOn
+                        spacing: 4
+                        Repeater {
+                            model: wifiDevice.modelData?.networks ?? null
+                            delegate: NetworkRow {
+                                required property var modelData
+                                visible: modelData.connected || modelData.stateChanging || root.showNetworks
+                                title: modelData.name || "Unnamed Wi-Fi network"
+                                iconName: "boxicons-wifi-filled"
+                                network: modelData
+                                detail: (modelData.connected || modelData.stateChanging ? ConnectionState.toString(modelData.state) + " · " : "")
+                                    + root.wifiDetails(modelData)
+                            }
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: root.wifiOn && root.showNetworks && internet.wifiDevices.every(device => device.networks.values.length === 0)
+                    text: "No Wi-Fi networks found yet."
+                    color: Theme.textOnSurfaceVariant
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: root.networkError.length > 0
+                    text: root.networkError
+                    color: Theme.error
+                }
+                ExpressiveButton {
+                    Layout.fillWidth: true
+                    text: "Network settings"
+                    description: "Open Network settings in nmtui"
+                    onClicked: root.launch(["foot", "-e", "nmtui"])
+                }
+            }
+
+            Loader {
+                id: wifiJoin
+                Layout.fillWidth: true
+                active: root.shell.panel === "network" && !!root.wifiJoinNetwork
+                visible: active
+                sourceComponent: ColumnLayout {
+                    id: form
+                    spacing: 10
+                    readonly property bool canJoin: passphrase.length > 0 && !wifiJoinRequest.running
+                        && root.acceptsWifiPassword(root.wifiJoinNetwork)
+                        && !!root.wifiJoinNetwork.device?.nmManaged
+                        && !root.wifiJoinNetwork.stateChanging && !root.wifiJoinNetwork.connected
+
+                    function submit() {
+                        if (!canJoin)
+                            return;
+                        const password = passphrase.text;
+                        passphrase.clear();
+                        root.networkError = "";
+                        wifiJoinRequest.restart();
+                        root.wifiJoinNetwork.connectWithPsk(password);
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: "Join " + (root.wifiJoinNetwork?.name || "Wi-Fi network")
+                        font.styleName: "Bold Rounded"
+                        font.pixelSize: 18
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        color: Theme.textOnSurfaceVariant
+                        text: {
+                            const network = root.wifiJoinNetwork;
+                            const adapter = network?.device?.name;
+                            return root.wifiDetails(network) + (adapter ? " · Adapter: " + adapter : "");
+                        }
+                    }
+                    TextField {
+                        id: passphrase
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 48
+                        leftPadding: 16
+                        rightPadding: 16
+                        placeholderText: "Wi-Fi password"
+                        placeholderTextColor: Theme.textOnSurfaceVariant
+                        color: Theme.textOnSurface
+                        selectionColor: Theme.primary
+                        selectedTextColor: Theme.textOnPrimary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: 15
+                        echoMode: TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        readOnly: wifiJoinRequest.running
+                        Accessible.name: placeholderText
+                        background: Rectangle {
+                            radius: Theme.radiusMedium
+                            color: Theme.surfaceContainerHigh
+                            border.width: passphrase.activeFocus && passphrase.focusReason !== Qt.MouseFocusReason ? 2 : 0
+                            border.color: Theme.primary
+                        }
+                        onAccepted: form.submit()
+                        Component.onCompleted: forceActiveFocus(Qt.ShortcutFocusReason)
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: wifiJoinRequest.running ? "Connecting…" : root.networkError
+                        color: wifiJoinRequest.running ? Theme.textOnSurfaceVariant : Theme.error
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        ExpressiveButton {
+                            Layout.fillWidth: true
+                            text: "Cancel"
+                            enabled: !wifiJoinRequest.running
+                            onClicked: {
+                                passphrase.clear();
+                                root.networkError = "";
+                                root.wifiJoinNetwork = null;
+                                wifiSwitch.forceActiveFocus(Qt.TabFocusReason);
+                            }
+                        }
+                        ExpressiveButton {
+                            Layout.fillWidth: true
+                            text: "Join"
+                            prominent: true
+                            enabled: form.canJoin
+                            onClicked: form.submit()
+                        }
+                    }
+                }
+            }
+
             Rectangle {
-                visible: root.section === "network" || root.section === "bluetooth"
+                visible: root.section === "bluetooth"
                 Layout.fillWidth: true
                 implicitHeight: connectivity.implicitHeight + 24
                 radius: Theme.radiusLarge
@@ -300,82 +691,6 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 10
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.section === "network"
-                        spacing: 10
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-                            GroupButton {
-                                Layout.fillWidth: true
-                                text: !root.hasWifi ? "Wi-Fi unavailable" : !Networking.wifiHardwareEnabled ? "Wi-Fi blocked" : Networking.wifiEnabled ? "Wi-Fi on" : "Wi-Fi off"
-                                checked: root.hasWifi && Networking.wifiEnabled
-                                enabled: root.hasWifi && Networking.wifiHardwareEnabled
-                                description: "Toggle Wi-Fi radio"
-                                onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
-                            }
-                            GroupButton {
-                                Layout.preferredWidth: 88
-                                text: root.showNetworks ? "Less" : "Networks"
-                                checked: root.showNetworks
-                                description: "Show available network connections"
-                                onClicked: root.showNetworks = !root.showNetworks
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            color: Theme.textOnSurfaceVariant
-                            text: Networking.backend === NetworkBackendType.None ? "Network service unavailable" : Networking.devices.values.length === 0 ? "No network devices available" : "Internet · " + NetworkConnectivity.toString(Networking.connectivity)
-                        }
-                        Repeater {
-                            model: root.section === "network" ? Networking.devices : null
-                            delegate: ColumnLayout {
-                                id: networkDevice
-                                required property var modelData
-                                Layout.fillWidth: true
-                                spacing: 4
-                                Label {
-                                    Layout.fillWidth: true
-                                    color: Theme.textOnSurfaceVariant
-                                    text: networkDevice.modelData.name + " · " + ConnectionState.toString(networkDevice.modelData.state)
-                                }
-                                Repeater {
-                                    model: networkDevice.modelData.networks
-                                    delegate: GroupButton {
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        visible: root.showNetworks || modelData.connected
-                                        text: (modelData.name || "Unnamed network") + " · " + ConnectionState.toString(modelData.state)
-                                        checked: modelData.connected
-                                        enabled: !modelData.stateChanging
-                                        description: (modelData.connected ? "Disconnect from " : "Connect to ") + (modelData.name || "network")
-                                        onClicked: {
-                                            root.networkError = "";
-                                            if (modelData.connected)
-                                                modelData.disconnect();
-                                            else if (modelData.known || networkDevice.modelData.type === DeviceType.Wired || modelData.security === WifiSecurityType.Open)
-                                                modelData.connect();
-                                            else
-                                                root.launch(["foot", "-e", "nmtui"]);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: root.networkError.length > 0
-                            text: root.networkError
-                            color: Theme.error
-                        }
-                        GroupButton {
-                            Layout.fillWidth: true
-                            text: "Network settings"
-                            description: "Manage networks, passwords and VPNs in nmtui"
-                            onClicked: root.launch(["foot", "-e", "nmtui"])
-                        }
-                    }
                     ColumnLayout {
                         Layout.fillWidth: true
                         visible: root.section === "bluetooth"
