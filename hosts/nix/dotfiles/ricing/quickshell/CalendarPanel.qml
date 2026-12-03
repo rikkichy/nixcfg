@@ -46,7 +46,7 @@ ColumnLayout {
         Layout.preferredHeight: 288
         month: calendar.displayed.getMonth()
         year: calendar.displayed.getFullYear()
-        locale: Qt.locale()
+        locale: Qt.locale("en_GB")
         delegate: Rectangle {
             required property var model
             radius: model.today ? 16 : 24
