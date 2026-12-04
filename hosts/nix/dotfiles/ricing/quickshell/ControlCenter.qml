@@ -8,6 +8,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
 import Quickshell.Networking
 import Quickshell.Bluetooth
+import Quickshell.Widgets
 
 Item {
     id: root
@@ -856,22 +857,29 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 12
-                            Rectangle {
+                            Item {
+                                id: coverSlot
                                 Layout.preferredWidth: 80
                                 Layout.preferredHeight: 80
-                                radius: Theme.radiusMedium
-                                color: Theme.surfaceContainerHigh
-                                Image {
-                                    id: artwork
-                                    readonly property bool usableCover: status === Image.Ready && paintedHeight > 0 && paintedWidth < paintedHeight * 1.5
-                                    opacity: usableCover ? 1 : 0
-                                    anchors.fill: parent
-                                    anchors.margins: 4
-                                    source: media.player?.trackArtUrl ?? ""
-                                    sourceSize.width: 144
-                                    sourceSize.height: 144
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectFit
+                                ClippingRectangle {
+                                    anchors.centerIn: parent
+                                    width: artwork.paintedWidth
+                                    height: artwork.paintedHeight
+                                    visible: artwork.usableCover
+                                    radius: Theme.radiusMedium
+                                    color: "transparent"
+                                    Image {
+                                        id: artwork
+                                        readonly property bool usableCover: status === Image.Ready && paintedHeight > 0 && paintedWidth < paintedHeight * 1.5
+                                        anchors.centerIn: parent
+                                        width: coverSlot.width - 8
+                                        height: coverSlot.height - 8
+                                        source: media.player?.trackArtUrl ?? ""
+                                        sourceSize.width: 144
+                                        sourceSize.height: 144
+                                        asynchronous: true
+                                        fillMode: Image.PreserveAspectFit
+                                    }
                                 }
                                 BoxIcon {
                                     anchors.centerIn: parent
