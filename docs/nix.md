@@ -358,6 +358,11 @@ GE-Proton itself and runs it in Steam's FHS runtime. `hosts/nix/pkgs/overlay.nix
 newer upstream `.deb` than Nixpkgs ships; drop that override once Nixpkgs reaches the same
 or a newer release. Tournaments are not supported on Linux.
 
+Use Fortnite's DirectX 12 rendering mode. Performance mode (DirectX 11 through DXVK) froze
+seconds into a match on this RTX 3090 (driver 620.73.04) with `Xid 109 CTX SWITCH TIMEOUT`,
+matching the [NVIDIA raw-access-chains hang](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1409);
+DirectX 12 did not.
+
 `hosts/nix/dotfiles/ricing/hypr/hyprland/rules.lua` keeps Fortnite fullscreen. Its window
 (class `steam_proton`, initial title `Fortnite  ` with two trailing spaces) opens fullscreen,
 its own fullscreen and maximize requests are ignored, and any change that leaves fullscreen,
