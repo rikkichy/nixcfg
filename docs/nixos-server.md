@@ -178,12 +178,21 @@ sudo docker exec -it openbot-server openbot login --name nixos-server
 ```
 
 Select the server in your authenticated OpenBot client. Connect the intended
-provider and add `/vault` under **Agent settings → Folders** for the agent
-that needs it. The container has read/write access to the vault files under
-that path, but not to `.obsidian`, the rest of `ri`'s home, or the Docker
-socket. Vault writes and deletions can sync to other devices. Treat agents
-sharing this container as one trust boundary; content used in a task can go
-to the selected model provider.
+provider and add `/vault` and `/nixcfg` under **Agent settings → Folders** for
+the agent that needs them. The container has read/write access to the vault
+files under `/vault` and to the `/etc/nixos` working tree under `/nixcfg`, but
+not to `.obsidian`, the rest of `ri`'s home, or the Docker socket;
+`/nixcfg/.git` is read-only. Vault writes and deletions can sync to other devices. Treat
+agents sharing this container as one trust boundary; content used in a task,
+including the checkout and its untracked files, can go to the selected model
+provider.
+
+Write access to the checkout is root by proxy: `nh os switch path:/etc/nixos`
+builds the working tree, including uncommitted and untracked files. Treat agent
+edits as untrusted until reviewed with `git status` and `git diff`, and review
+before anything evaluates the tree as `ri` or root, including `nh`, `nix` and
+Neovim's nixd. The agent can read history but cannot commit or change Git
+configuration and hooks, so running Git as `ri` does not execute its code.
 
 Back up the complete OpenBot data volume separately from the vault. OpenBot
 database upgrades may not be reversible by a Nix generation rollback.
