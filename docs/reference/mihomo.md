@@ -75,7 +75,7 @@ turn those into unrestricted firewall openings to fix tunnel routing.
 The controller binds `127.0.0.1:9090`, mixed proxy has `allow-lan: false`, and
 Mihomo DNS and TUN DNS hijacking are disabled. Resolution uses the system DNS.
 The [template](../../common/dotfiles/mihomo.yaml) declares the scoped
-`DOMAIN-SUFFIX` rules. Mihomo uses TLS and QUIC SNI sniffing on port 443 without
+`DOMAIN` and `DOMAIN-SUFFIX` rules. Mihomo uses TLS and QUIC SNI sniffing on port 443 without
 overriding the connection destination. There is no DNS classification,
 geosite, ASN or process rule; everything else is `MATCH,DIRECT`.
 The web dashboard is disabled. The controller API serves

@@ -234,4 +234,8 @@ rules:
   - DOMAIN-SUFFIX,clashofclans.com,REJECT
   - DOMAIN-SUFFIX,clash.com,SUPERCELL
   - DOMAIN-SUFFIX,clash.com,REJECT
+  - DOMAIN,payment-website-pci.ol.epicgames.com,PROXY
+  - DOMAIN,payment-website-pci.ol.epicgames.com,REJECT
+  - DOMAIN,orderprocessor-public-service-ecomprod01.ol.epicgames.com,PROXY
+  - DOMAIN,orderprocessor-public-service-ecomprod01.ol.epicgames.com,REJECT
   - MATCH,DIRECT
