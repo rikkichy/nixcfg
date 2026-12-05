@@ -76,7 +76,10 @@ in
       what = nixcfgPath;
       where = nixcfgView;
       ready = nixcfgReady;
-      options = [ "chmod-allow-x" ];
+      options = [
+        "chmod-allow-x"
+        "create-with-perms=og-w"
+      ];
     })
   ];
 

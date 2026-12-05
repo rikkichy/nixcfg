@@ -197,6 +197,15 @@ before anything evaluates the tree as `ri` or root, including `nh`, `nix` and
 Neovim's nixd. The agent can read history but cannot commit or change Git
 configuration and hooks, so running Git as `ri` does not execute its code.
 
+Activation reloads a mount unit whose only change is `Options=`, and bindfs
+cannot remount, so the switch fails with `Failed to reload` for that mount.
+After such a change, restart the mount and the container, then switch again:
+
+```sh
+sudo systemctl restart /run/openbot-vault /run/openbot-nixcfg docker-openbot-server
+nh os switch
+```
+
 Back up the complete OpenBot data volume separately from the vault. OpenBot
 database upgrades may not be reversible by a Nix generation rollback.
 
