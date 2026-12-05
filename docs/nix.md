@@ -363,11 +363,6 @@ seconds into a match on this RTX 3090 (driver 620.73.04) with `Xid 109 CTX SWITC
 matching the [NVIDIA raw-access-chains hang](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1409);
 DirectX 12 did not.
 
-`hosts/nix/dotfiles/ricing/hypr/hyprland/rules.lua` keeps Fortnite fullscreen. Its window
-(class `steam_proton`, initial title `Fortnite  ` with two trailing spaces) opens fullscreen,
-its own fullscreen and maximize requests are ignored, and any change that leaves fullscreen,
-including a keybind, is set back to fullscreen.
-
 Easy Anti-Cheat Linux v2 only accepts the separate EAC boot, whose CA enrollment and firmware
 entry the bootloader install sets up; see [Easy Anti-Cheat boot path](nix-security.md#easy-anti-cheat-boot-path).
 Limine's default entry, **NixOS EAC**, reboots into the EAC boot; pick a generation in the

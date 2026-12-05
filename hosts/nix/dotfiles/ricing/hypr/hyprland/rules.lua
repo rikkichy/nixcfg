@@ -59,24 +59,6 @@ hl.window_rule({
     render_unfocused = true,
 })
 
-local fortnite = { class = "steam_proton", initial_title = "Fortnite  " }
-
-hl.window_rule({
-    match          = fortnite,
-    fullscreen     = true,
-    suppress_event = "fullscreen maximize",
-})
-
-hl.on("window.fullscreen", function(window)
-    if window.class ~= fortnite.class or window.initial_title ~= fortnite.initial_title then return end
-    hl.timer(function()
-        local mode = window.fullscreen
-        if mode and mode ~= 2 then
-            hl.dispatch(hl.dsp.window.fullscreen({ action = "set", window = window }))
-        end
-    end, { timeout = 1, type = "oneshot" })
-end)
-
 hl.window_rule({
     match      = { class = "(waydroid\\..+)|Waydroid" },
     fullscreen = true,
