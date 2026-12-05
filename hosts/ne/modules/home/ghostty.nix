@@ -19,7 +19,7 @@
       adjust-cell-height = 2;
       window-padding-balance = true;
       resize-overlay = "never";
-      scrollback-limit-bytes = 10000;
+      scrollback-limit = 10000;
     };
   };
 }
