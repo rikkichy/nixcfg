@@ -21,7 +21,10 @@
         IdentityFile = "~/.ssh/r2";
         IdentitiesOnly = true;
       };
-      "nixos-server".HostName = "nixos-server.local";
+      "nixos-server" = {
+        HostName = "nixos-server.local";
+        AddressFamily = "inet";
+      };
       "nixos-server nixos-server-remote" = {
         HostKeyAlias = "nixos-server.local";
         User = "ri";

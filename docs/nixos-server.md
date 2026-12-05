@@ -71,6 +71,9 @@ ssh nixos-server
 An agent must already be running and selected through `SSH_AUTH_SOCK`.
 `IdentityFile` alone does not load the key into an agent. For tunneled access,
 use `ssh nixos-server-remote` after starting the configured tunnel.
+The `nixos-server` alias connects over IPv4 only: mDNS can return an
+unreachable IPv6 link-local address for `nixos-server.local`, and connecting to
+it stalls before authentication, so the security key is never asked for a touch.
 The shared client configuration forwards the agent only for `nixos-server`
 and `nixos-server-remote`. Activate that configuration on the connecting
 client (`nix` or `ne`). Rebuilding the server does not update client settings.
