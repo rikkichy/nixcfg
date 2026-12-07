@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQml.Models
 import Quickshell
 import Quickshell.Io
@@ -41,11 +42,17 @@ Item {
         return security === WifiSecurityType.WpaPsk || security === WifiSecurityType.Wpa2Psk || security === WifiSecurityType.Sae;
     }
 
+    function wifiSecurityLabel(network) {
+        if (!network)
+            return "";
+        return network.security === WifiSecurityType.Unknown ? "Unknown security" : WifiSecurityType.toString(network.security);
+    }
+
     function wifiDetails(network) {
         if (!network)
             return "";
-        const security = network.security === WifiSecurityType.Unknown ? "Unknown security" : WifiSecurityType.toString(network.security);
-        return Math.round(network.signalStrength * 100) + "% signal · " + security;
+        const security = wifiSecurityLabel(network);
+        return (network.known && !network.connected ? "Saved · " : "") + security;
     }
 
     function activateNetwork(network) {
@@ -188,23 +195,90 @@ Item {
         Accessible.name: text
     }
 
-    component GroupButton: ExpressiveButton {
-        id: button
-        background: Rectangle {
-            radius: button.down ? 8 : Theme.radiusSmall
-            color: button.prominent ? Theme.primary : button.checked ? Theme.secondaryContainer : button.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-            border.width: button.visualFocus ? 2 : 0
-            border.color: Theme.primary
-            Behavior on radius {
-                NumberAnimation {
-                    duration: Theme.motionDuration
-                    easing.type: Easing.OutCubic
+    component WifiSignalIcon: Item {
+        id: wifiGlyph
+        required property real strength
+        property color activeTint: Theme.textOnSurface
+        property color inactiveTint: Qt.rgba(activeTint.r, activeTint.g, activeTint.b, 0.22)
+        readonly property int bars: strength >= 0.75 ? 4 : strength >= 0.5 ? 3 : strength >= 0.25 ? 2 : 1
+        implicitWidth: 20
+        implicitHeight: 20
+
+        Shape {
+            id: signalShape
+            anchors.centerIn: parent
+            width: Math.min(wifiGlyph.width, wifiGlyph.height)
+            height: width
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                scale: Qt.size(signalShape.width / 24, signalShape.height / 24)
+                strokeWidth: -1
+                fillRule: ShapePath.WindingFill
+                fillColor: wifiGlyph.activeTint
+                PathSvg {
+                    path: "M10 19c0 1.1.89 2 2 2s2-.9 2-2s-.9-2-2-2s-2 .9-2 2"
                 }
             }
-            Behavior on color {
-                enabled: !Theme.morphing
-                ColorAnimation {
-                    duration: Theme.motionDuration
+            ShapePath {
+                scale: Qt.size(signalShape.width / 24, signalShape.height / 24)
+                strokeWidth: -1
+                fillRule: ShapePath.WindingFill
+                fillColor: wifiGlyph.bars >= 2 ? wifiGlyph.activeTint : wifiGlyph.inactiveTint
+                PathSvg {
+                    path: "M17.66 15.39c-1.51-1.51-3.52-2.34-5.66-2.34s-4.15.83-5.66 2.34l1.41 1.41c1.13-1.13 2.64-1.76 4.24-1.76s3.11.62 4.24 1.76l1.41-1.41Z"
+                }
+            }
+            ShapePath {
+                scale: Qt.size(signalShape.width / 24, signalShape.height / 24)
+                strokeWidth: -1
+                fillRule: ShapePath.WindingFill
+                fillColor: wifiGlyph.bars >= 3 ? wifiGlyph.activeTint : wifiGlyph.inactiveTint
+                PathSvg {
+                    path: "M20.49 12.57C18.22 10.3 15.21 9.05 12 9.05s-6.22 1.25-8.49 3.52l1.42 1.41c1.89-1.89 4.4-2.93 7.07-2.93s5.18 1.04 7.07 2.93z"
+                }
+            }
+            ShapePath {
+                scale: Qt.size(signalShape.width / 24, signalShape.height / 24)
+                strokeWidth: -1
+                fillRule: ShapePath.WindingFill
+                fillColor: wifiGlyph.bars >= 4 ? wifiGlyph.activeTint : wifiGlyph.inactiveTint
+                PathSvg {
+                    path: "M.69 9.69L2.1 11.1C4.74 8.46 8.26 7 12 7s7.25 1.46 9.9 4.1l1.41-1.41C20.29 6.67 16.27 5 12 5S3.71 6.66.69 9.69"
+                }
+            }
+        }
+    }
+
+    component GroupButton: ExpressiveButton {
+        id: button
+        property bool onActiveRow: false
+        implicitHeight: 48
+        implicitWidth: Math.max(64, contentItem.implicitWidth + 32)
+        background: Item {
+            Rectangle {
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: parent.verticalCenter
+                }
+                height: 36
+                radius: button.down ? Theme.radiusSmall : height / 2
+                color: button.prominent ? Theme.primary
+                    : button.onActiveRow ? (button.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainer)
+                    : button.hovered ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+                border.width: button.visualFocus ? 2 : 0
+                border.color: Theme.primary
+                Behavior on radius {
+                    NumberAnimation {
+                        duration: Theme.motionDuration
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on color {
+                    enabled: !Theme.morphing
+                    ColorAnimation {
+                        duration: Theme.motionDuration
+                    }
                 }
             }
         }
@@ -346,11 +420,12 @@ Item {
         id: row
         required property string title
         required property string detail
-        required property string iconName
+        property string iconName: ""
+        property real signalStrength: -1
         property bool active: false
         property Component trailingControl: null
         Layout.fillWidth: true
-        implicitHeight: connectionRow.implicitHeight + 12
+        implicitHeight: Math.max(64, connectionRow.implicitHeight + 16)
         radius: Theme.radiusMedium
         color: active ? Theme.secondaryContainer : Theme.surfaceContainerHigh
 
@@ -358,11 +433,29 @@ Item {
             id: connectionRow
             anchors.fill: parent
             anchors.leftMargin: 12
-            anchors.rightMargin: 8
-            spacing: 10
-            BoxIcon {
-                name: row.iconName
-                tint: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+            anchors.rightMargin: 12
+            spacing: 12
+            Rectangle {
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                radius: 19
+                color: row.active
+                    ? Qt.rgba(Theme.textOnSecondaryContainer.r, Theme.textOnSecondaryContainer.g, Theme.textOnSecondaryContainer.b, 0.14)
+                    : Theme.surfaceContainerHighest
+                BoxIcon {
+                    anchors.centerIn: parent
+                    width: 20
+                    height: 20
+                    visible: row.signalStrength < 0 && row.iconName !== ""
+                    name: row.iconName
+                    tint: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                }
+                WifiSignalIcon {
+                    anchors.centerIn: parent
+                    visible: row.signalStrength >= 0
+                    strength: Math.max(0, row.signalStrength)
+                    activeTint: row.active ? Theme.textOnSecondaryContainer : Theme.primary
+                }
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -371,6 +464,7 @@ Item {
                 Label {
                     Layout.fillWidth: true
                     text: row.title
+                    font.pixelSize: 15
                     font.styleName: "Bold Rounded"
                     color: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurface
                     wrapMode: Text.NoWrap
@@ -833,24 +927,24 @@ Item {
                             visible: root.wifiOn && (modelData?.networks.values.length ?? 0) > 0
                             spacing: 6
                             Repeater {
-                                model: wifiDevice.modelData?.networks ?? null
+                                model: (wifiDevice.modelData?.networks.values ?? []).slice().sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
                                 delegate: DeviceRow {
                                     id: wifiRow
                                     required property var modelData
                                     readonly property bool needsSetup: root.needsWifiSetup(modelData)
                                     readonly property bool canActivate: (modelData?.device?.nmManaged ?? false) && !modelData.stateChanging
                                     title: modelData.name || "Unnamed Wi-Fi network"
-                                    iconName: "boxicons-wifi-filled"
+                                    signalStrength: modelData.signalStrength
                                     active: modelData.connected
                                     detail: (modelData.connected || modelData.stateChanging ? ConnectionState.toString(modelData.state) + " · " : "")
                                         + root.wifiDetails(modelData)
                                     trailingControl: Component {
                                         GroupButton {
                                             enabled: wifiRow.canActivate
-                                            text: wifiRow.active ? "Disconnect" : !wifiRow.needsSetup ? "Connect" : root.acceptsWifiPassword(wifiRow.modelData) ? "Join…" : "Settings"
-                                            description: wifiRow.active ? "Disconnect " + wifiRow.title
-                                                : text === "Settings" ? "Open Network settings for " + wifiRow.title
-                                                : "Connect to " + wifiRow.title
+                                            onActiveRow: wifiRow.active
+                                            text: wifiRow.active ? "Disconnect" : !wifiRow.needsSetup ? "Connect" : root.acceptsWifiPassword(wifiRow.modelData) ? "Join" : "Settings"
+                                            description: (wifiRow.active ? "Disconnect " : text === "Settings" ? "Open Network settings for " : "Connect to ")
+                                                + wifiRow.title + ", " + Math.round(wifiRow.modelData.signalStrength * 100) + "% signal"
                                             onClicked: root.activateNetwork(wifiRow.modelData)
                                         }
                                     }
@@ -1036,6 +1130,7 @@ Item {
                             trailingControl: Component {
                                 GroupButton {
                                     enabled: btRow.modelData.adapter && btRow.modelData.adapter.enabled && btRow.modelData.state !== BluetoothDeviceState.Connecting && btRow.modelData.state !== BluetoothDeviceState.Disconnecting
+                                    onActiveRow: btRow.active
                                     text: btRow.modelData.connected ? "Disconnect" : "Connect"
                                     description: (btRow.modelData.connected ? "Disconnect " : "Connect ") + btRow.title
                                     onClicked: {
