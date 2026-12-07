@@ -110,6 +110,7 @@ Item {
         property bool compact: false
         readonly property var notification: entry ? entry.notification : null
         readonly property bool critical: notification && notification.urgency === NotificationUrgency.Critical
+        readonly property string imageSource: notification && notification.image ? notification.image.toString() : ""
         readonly property color primaryText: critical ? Theme.textOnTertiaryContainer : Theme.textOnSurface
         readonly property color secondaryText: critical ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
 
@@ -126,8 +127,8 @@ Item {
                 .replace(/&amp;(amp|lt|gt|quot|#39);/g, "&$1;");
         }
 
-        implicitHeight: cardContent.implicitHeight + 28
-        radius: compact ? Theme.radiusLarge : Theme.radiusMedium
+        implicitHeight: cardContent.implicitHeight + 32
+        radius: Theme.radiusMedium
         color: critical ? Theme.tertiaryContainer : compact ? Theme.surfaceContainer : Theme.surfaceContainerHigh
         border.width: critical ? 1 : 0
         border.color: Theme.tertiary
@@ -160,26 +161,71 @@ Item {
             onTapped: card.center.dismiss(card.entry)
         }
 
+        ExpressiveButton {
+            id: dismissButton
+            z: 2
+            anchors {
+                top: parent.top
+                right: parent.right
+                topMargin: 2
+                rightMargin: 4
+            }
+            implicitWidth: 48
+            implicitHeight: 48
+            description: "Dismiss " + (card.notification ? card.notification.summary : "notification")
+            onClicked: card.center.dismiss(card.entry)
+            background: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 28
+                    height: 28
+                    radius: dismissButton.down ? 8 : 14
+                    color: dismissButton.hovered
+                        ? (card.critical
+                            ? Qt.rgba(Theme.textOnTertiaryContainer.r, Theme.textOnTertiaryContainer.g, Theme.textOnTertiaryContainer.b, 0.18)
+                            : Theme.surfaceContainerHighest)
+                        : "transparent"
+                    border.width: dismissButton.visualFocus ? 2 : 0
+                    border.color: Theme.primary
+                    Behavior on color {
+                        enabled: !Theme.morphing
+                        ColorAnimation {
+                            duration: Theme.motionDuration
+                        }
+                    }
+                }
+            }
+            contentItem: Item {
+                BoxIcon {
+                    anchors.centerIn: parent
+                    width: 15
+                    height: 15
+                    name: "boxicons-x-filled"
+                    tint: card.secondaryText
+                }
+            }
+        }
+
         ColumnLayout {
             id: cardContent
             anchors {
                 left: parent.left
                 right: parent.right
                 top: parent.top
-                leftMargin: 16
-                rightMargin: 16
-                topMargin: 12
+                margins: 16
             }
             spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.rightMargin: 32
+                Layout.minimumHeight: 20
                 spacing: 8
                 ClippingRectangle {
                     visible: appIconImage.icon !== "" && appIconImage.status !== Image.Error
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
-                    radius: 8
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                    radius: 6
                     color: card.critical
                         ? Qt.rgba(Theme.textOnTertiaryContainer.r, Theme.textOnTertiaryContainer.g, Theme.textOnTertiaryContainer.b, 0.14)
                         : Theme.surfaceContainerHighest
@@ -187,10 +233,10 @@ Item {
                         id: appIconImage
                         readonly property string icon: card.notification ? card.notification.appIcon : ""
                         anchors.fill: parent
-                        anchors.margins: 3
+                        anchors.margins: 2
                         source: icon === "" ? "" : icon.startsWith("/") ? "file://" + icon : icon.startsWith("file:") || icon.startsWith("image:") ? icon : Quickshell.iconPath(icon)
                         asynchronous: true
-                        sourceSize: Qt.size(26, 26)
+                        sourceSize: Qt.size(20, 20)
                         fillMode: Image.PreserveAspectFit
                     }
                 }
@@ -222,103 +268,90 @@ Item {
                         color: Theme.surface
                     }
                 }
-                ExpressiveButton {
-                    id: dismissButton
-                    Layout.rightMargin: -8
-                    Layout.topMargin: -4
-                    Layout.bottomMargin: -4
-                    implicitWidth: 48
-                    implicitHeight: 48
-                    description: "Dismiss " + (card.notification ? card.notification.summary : "notification")
-                    onClicked: card.center.dismiss(card.entry)
-                    background: Item {
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 32
-                            height: 32
-                            radius: dismissButton.down ? 10 : 16
-                            color: dismissButton.hovered
-                                ? (card.critical
-                                    ? Qt.rgba(Theme.textOnTertiaryContainer.r, Theme.textOnTertiaryContainer.g, Theme.textOnTertiaryContainer.b, 0.18)
-                                    : Theme.surfaceContainerHighest)
-                                : "transparent"
-                            border.width: dismissButton.visualFocus ? 2 : 0
-                            border.color: Theme.primary
-                            Behavior on color {
-                                enabled: !Theme.morphing
-                                ColorAnimation {
-                                    duration: Theme.motionDuration
-                                }
-                            }
-                        }
-                    }
-                    contentItem: Item {
-                        BoxIcon {
-                            anchors.centerIn: parent
-                            width: 16
-                            height: 16
-                            name: "boxicons-x-filled"
-                            tint: card.secondaryText
-                        }
-                    }
-                }
             }
 
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                spacing: 4
-                Text {
+                spacing: 12
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: card.notification ? card.notification.summary : ""
-                    visible: text !== ""
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    font.family: Theme.fontFamily
-                    font.styleName: "Bold Rounded"
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    color: card.primaryText
+                    Layout.minimumWidth: 0
+                    spacing: 3
+                    Text {
+                        Layout.fillWidth: true
+                        text: card.notification ? card.notification.summary : ""
+                        visible: text !== ""
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        maximumLineCount: card.compact ? 2 : 2147483647
+                        elide: card.compact ? Text.ElideRight : Text.ElideNone
+                        font.family: Theme.fontFamily
+                        font.styleName: "Bold Rounded"
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        color: card.primaryText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: card.notification ? card.formatBody(card.notification.body) : ""
+                        visible: text !== ""
+                        textFormat: Text.StyledText
+                        wrapMode: Text.Wrap
+                        lineHeight: 1.22
+                        maximumLineCount: card.compact ? 3 : 2147483647
+                        elide: card.compact ? Text.ElideRight : Text.ElideNone
+                        font.family: Theme.fontFamily
+                        font.styleName: "Rounded"
+                        font.pixelSize: 13
+                        color: card.secondaryText
+                    }
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: card.notification ? card.formatBody(card.notification.body) : ""
-                    visible: text !== ""
-                    textFormat: Text.StyledText
-                    wrapMode: Text.Wrap
-                    lineHeight: 1.24
-                    maximumLineCount: card.compact ? 4 : 2147483647
-                    elide: card.compact ? Text.ElideRight : Text.ElideNone
-                    font.family: Theme.fontFamily
-                    font.styleName: "Rounded"
-                    font.pixelSize: 13
-                    color: card.secondaryText
+                Loader {
+                    id: toastThumb
+                    active: card.compact && card.imageSource !== ""
+                    visible: active && (!item || item.visible)
+                    Layout.alignment: Qt.AlignVCenter
+                    sourceComponent: ClippingRectangle {
+                        implicitWidth: 64
+                        implicitHeight: 64
+                        radius: Theme.radiusSmall
+                        color: Theme.surfaceContainerHighest
+                        visible: thumbImage.status !== Image.Error
+                        Image {
+                            id: thumbImage
+                            anchors.fill: parent
+                            source: card.imageSource
+                            asynchronous: true
+                            sourceSize: Qt.size(160, 160)
+                            fillMode: Image.PreserveAspectCrop
+                        }
+                    }
                 }
             }
 
-            ClippingRectangle {
-                id: previewBox
-                readonly property real maxWidth: cardContent.width
-                readonly property real maxHeight: card.compact ? 140 : 196
-                readonly property real aspect: previewImage.implicitHeight > 0 ? previewImage.implicitWidth / previewImage.implicitHeight : 16 / 9
-                readonly property real fitWidth: Math.min(maxWidth, maxHeight * aspect)
-                readonly property real fitHeight: Math.min(maxHeight, maxWidth / aspect)
+            Loader {
+                id: inboxBanner
+                active: !card.compact && card.imageSource !== ""
+                visible: active && (!item || item.visible)
+                Layout.fillWidth: true
                 Layout.topMargin: 2
-                Layout.alignment: Qt.AlignLeft
-                Layout.preferredWidth: previewImage.status === Image.Ready ? Math.max(1, fitWidth) : maxWidth
-                Layout.preferredHeight: previewImage.status === Image.Ready ? Math.max(1, fitHeight) : 0
-                visible: previewImage.source.toString() !== "" && previewImage.status !== Image.Error
-                radius: Theme.radiusSmall
-                color: Theme.surfaceContainerHighest
-                Image {
-                    id: previewImage
-                    anchors.fill: parent
-                    source: card.notification ? card.notification.image : ""
-                    asynchronous: true
-                    sourceSize {
-                        width: 768
-                        height: 360
+                sourceComponent: ClippingRectangle {
+                    readonly property real aspect: bannerImage.implicitHeight > 0 ? bannerImage.implicitWidth / bannerImage.implicitHeight : 16 / 9
+                    implicitHeight: bannerImage.status === Image.Ready ? Math.round(Math.min(180, Math.max(72, width / aspect))) : 0
+                    radius: Theme.radiusSmall
+                    color: Theme.surfaceContainerHighest
+                    visible: bannerImage.status !== Image.Error
+                    Image {
+                        id: bannerImage
+                        anchors.fill: parent
+                        source: card.imageSource
+                        asynchronous: true
+                        sourceSize {
+                            width: 768
+                            height: 360
+                        }
+                        fillMode: Image.PreserveAspectCrop
                     }
-                    fillMode: Image.PreserveAspectCrop
                 }
             }
 
