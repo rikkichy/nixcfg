@@ -1,21 +1,16 @@
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 
 let
   discord = pkgs.discord.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
-      substituteInPlace "$out/Applications/Discord.app/Contents/Resources/build_info.json" \
-        --replace-fail '"version":' '"disableUpdater": true, "version":'
+      resources="$out/Applications/Discord.app/Contents/Resources"
+      substituteInPlace "$resources/build_info.json" \
+        --replace-fail '"version":' '"disableUpdater": true, "standaloneModules": true, "version":'
+      mv "$out/share/discord/modules" "$resources/standalone_modules"
+      ln -sf ../Applications/Discord.app/Contents/MacOS/Discord "$out/bin/Discord"
     '';
   });
-  disableUpdates = discord.disableBreakingUpdates.overrideAttrs {
-    skipModuleUpdate = "true";
-  };
 in
 {
   home.packages = [ discord ];
-
-  home.activation.discord = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${lib.getExe disableUpdates}
-    run ${discord.stageModules} "${discord}/share/discord/modules"
-  '';
 }
