@@ -15,8 +15,7 @@ Item {
     required property var shell
     required property string section
     implicitWidth: 440
-    implicitHeight: Math.min(560, content.implicitHeight)
-    property bool showBluetooth: true
+    implicitHeight: Math.min(580, tabGroup.implicitHeight + Math.max(1, content.implicitHeight) + 16)
     property string networkError: ""
     property string bluetoothError: ""
     readonly property bool hasWifi: Networking.devices.values.some(device => device.type === DeviceType.Wifi)
@@ -66,7 +65,7 @@ Item {
     function finishWifiJoin(error) {
         wifiJoinRequest.stop();
         networkError = error;
-        if (!error || shell.panel !== "network" || !wifiOn)
+        if (!error || shell.panel !== "control" || section !== "network" || !wifiOn)
             wifiJoinNetwork = null;
     }
 
@@ -78,6 +77,8 @@ Item {
         else
             wifiJoinNetwork = null;
     }
+    onSectionChanged: if (section !== "network" && !wifiJoinRequest.running)
+        wifiJoinNetwork = null
 
     Timer {
         id: wifiJoinRequest
@@ -96,7 +97,7 @@ Item {
     Connections {
         target: root.shell
         function onPanelChanged() {
-            if (root.shell.panel !== "network" && !wifiJoinRequest.running)
+            if (root.shell.panel !== "control" && !wifiJoinRequest.running)
                 root.wifiJoinNetwork = null;
         }
     }
@@ -135,7 +136,7 @@ Item {
             property Binding scanner: Binding {
                 target: deviceObserver.modelData?.type === DeviceType.Wifi ? deviceObserver.modelData : null
                 property: "scannerEnabled"
-                value: root.shell.panel === "network" && root.wifiOn && (deviceObserver.modelData?.nmManaged ?? false)
+                value: root.shell.panel === "control" && root.section === "network" && root.wifiOn && (deviceObserver.modelData?.nmManaged ?? false)
             }
             model: deviceObserver.modelData?.networks || null
             delegate: Connections {
@@ -206,6 +207,61 @@ Item {
                     duration: Theme.motionDuration
                 }
             }
+        }
+    }
+
+    component SegmentTab: ExpressiveButton {
+        id: tab
+        required property int position
+        required property string tabId
+        required property string labelText
+        Layout.fillWidth: true
+        Layout.preferredHeight: 48
+        scale: 1
+        checked: root.section === tabId
+        description: labelText + " controls"
+        onClicked: root.shell.controlTab = tabId
+        background: Rectangle {
+            radius: tab.down ? 12 : 8
+            topLeftRadius: tab.position === 0 ? 24 : radius
+            bottomLeftRadius: topLeftRadius
+            topRightRadius: tab.position === 2 ? 24 : radius
+            bottomRightRadius: topRightRadius
+            color: tab.checked ? Theme.secondaryContainer : tab.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+            border.width: tab.visualFocus ? 2 : 0
+            border.color: Theme.primary
+            Behavior on radius {
+                NumberAnimation {
+                    duration: Theme.reducedMotion ? 0 : 150
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
+                }
+            }
+            Behavior on color {
+                enabled: !Theme.morphing
+                ColorAnimation {
+                    duration: Theme.motionDuration
+                }
+            }
+        }
+        contentItem: RowLayout {
+            spacing: 6
+            Item { Layout.fillWidth: true }
+            BoxIcon {
+                width: 18
+                height: 18
+                name: tab.iconName
+                tint: tab.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+            }
+            Text {
+                text: tab.labelText
+                color: tab.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                font.family: Theme.fontFamily
+                font.styleName: tab.checked ? "Bold Rounded" : "Rounded"
+                font.pixelSize: 14
+                font.weight: tab.checked ? Font.DemiBold : Font.Medium
+            }
+            Item { Layout.fillWidth: true }
         }
     }
 
@@ -286,20 +342,17 @@ Item {
         }
     }
 
-    component NetworkRow: Rectangle {
+    component DeviceRow: Rectangle {
         id: row
         required property string title
         required property string detail
         required property string iconName
-        required property var network
-        property bool wired: false
-        readonly property bool connected: network?.connected ?? false
-        readonly property bool needsSetup: root.needsWifiSetup(network)
-        readonly property bool canActivate: (network?.device?.nmManaged ?? false) && !network.stateChanging
+        property bool active: false
+        property Component trailingControl: null
         Layout.fillWidth: true
         implicitHeight: connectionRow.implicitHeight + 12
         radius: Theme.radiusMedium
-        color: connected ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+        color: active ? Theme.secondaryContainer : Theme.surfaceContainerHigh
 
         RowLayout {
             id: connectionRow
@@ -309,7 +362,7 @@ Item {
             spacing: 10
             BoxIcon {
                 name: row.iconName
-                tint: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                tint: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -319,7 +372,7 @@ Item {
                     Layout.fillWidth: true
                     text: row.title
                     font.styleName: "Bold Rounded"
-                    color: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                    color: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurface
                     wrapMode: Text.NoWrap
                     elide: Text.ElideRight
                 }
@@ -327,36 +380,15 @@ Item {
                     Layout.fillWidth: true
                     text: row.detail
                     font.pixelSize: 13
-                    color: row.connected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                    color: row.active ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
                     maximumLineCount: 2
                     elide: Text.ElideRight
                 }
             }
             Loader {
-                active: row.wired || !!row.network
+                active: row.trailingControl !== null
                 visible: active
-                sourceComponent: row.wired ? ethernetControl : wifiControl
-            }
-        }
-
-        Component {
-            id: ethernetControl
-            PanelSwitch {
-                enabled: row.canActivate
-                settledChecked: row.connected
-                Accessible.name: row.title + " connection"
-                onChangeRequested: root.activateNetwork(row.network)
-            }
-        }
-        Component {
-            id: wifiControl
-            GroupButton {
-                enabled: row.canActivate
-                text: row.connected ? "Disconnect" : !row.needsSetup ? "Connect" : root.acceptsWifiPassword(row.network) ? "Join…" : "Settings"
-                description: row.connected ? "Disconnect " + row.title
-                    : text === "Settings" ? "Open Network settings for " + row.title
-                    : "Connect to " + row.title
-                onClicked: root.activateNetwork(row.network)
+                sourceComponent: row.trailingControl
             }
         }
     }
@@ -405,402 +437,299 @@ Item {
         }
     }
 
-    component VolumeControl: ColumnLayout {
-        id: volumeControl
+    component VolumeCard: Rectangle {
+        id: card
         required property string title
+        required property string iconName
+        required property string mutedIconName
         required property var node
         required property var devices
         required property bool input
         readonly property var audio: node && node.ready ? node.audio : null
-        spacing: 4
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
+        readonly property bool muted: audio ? audio.muted : true
+        readonly property int percent: audio ? Math.round(audio.volume * 100) : 0
+        Layout.fillWidth: true
+        implicitHeight: volumeColumn.implicitHeight + 28
+        radius: Theme.radiusMedium
+        color: Theme.surfaceContainerHigh
+
+        ColumnLayout {
+            id: volumeColumn
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                BoxIcon {
+                    width: 20
+                    height: 20
+                    name: card.muted ? card.mutedIconName : card.iconName
+                    tint: card.muted ? Theme.textOnSurfaceVariant : Theme.primary
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: card.title
+                    font.pixelSize: 15
+                    font.styleName: "Bold Rounded"
+                }
+                Label {
+                    text: !card.audio ? "" : card.muted ? "Muted" : card.percent + "%"
+                    color: card.muted ? Theme.error : Theme.textOnSurfaceVariant
+                    font.styleName: "Bold Rounded"
+                }
+                PanelSwitch {
+                    enabled: !!card.audio
+                    settledChecked: card.audio ? !card.audio.muted : false
+                    Accessible.name: card.input ? "Microphone enabled" : "Sound enabled"
+                    Accessible.description: settledChecked ? "Turn off to mute" : "Turn on to unmute"
+                    onChangeRequested: targetChecked => {
+                        if (card.audio)
+                            card.audio.muted = !targetChecked;
+                    }
+                }
+            }
             ExpressiveComboBox {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                enabled: volumeControl.devices.length > 1
-                model: volumeControl.devices
+                enabled: card.devices.length > 1
+                model: card.devices
                 textRole: "description"
-                currentIndex: volumeControl.devices.indexOf(volumeControl.node)
-                displayText: volumeControl.node ? (volumeControl.node.description || volumeControl.node.nickname || volumeControl.node.name) : (Pipewire.ready ? "No audio device" : "PipeWire unavailable")
-                Accessible.name: "Select " + volumeControl.title.toLowerCase() + " device"
+                currentIndex: card.devices.indexOf(card.node)
+                displayText: card.node ? (card.node.description || card.node.nickname || card.node.name) : (Pipewire.ready ? "No audio device" : "PipeWire unavailable")
+                Accessible.name: "Select " + card.title.toLowerCase() + " device"
                 onActivated: index => {
-                    if (volumeControl.input)
-                        Pipewire.preferredDefaultAudioSource = volumeControl.devices[index];
+                    if (card.input)
+                        Pipewire.preferredDefaultAudioSource = card.devices[index];
                     else
-                        Pipewire.preferredDefaultAudioSink = volumeControl.devices[index];
+                        Pipewire.preferredDefaultAudioSink = card.devices[index];
                 }
             }
-            PanelSwitch {
-                enabled: !!volumeControl.audio
-                settledChecked: volumeControl.audio ? !volumeControl.audio.muted : false
-                Accessible.name: volumeControl.input ? "Microphone enabled" : "Sound enabled"
-                Accessible.description: settledChecked ? "Turn off to mute" : "Turn on to unmute"
-                onChangeRequested: targetChecked => {
-                    if (volumeControl.audio)
-                        volumeControl.audio.muted = !targetChecked;
+            ExpressiveSlider {
+                id: volumeSlider
+                Layout.fillWidth: true
+                Layout.minimumHeight: 56
+                enabled: !!card.audio
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: card.audio ? card.audio.volume : 0
+                Accessible.name: card.title + " volume"
+                Accessible.description: "Use left and right arrow keys to adjust the volume"
+                onMoved: if (card.audio)
+                    card.audio.volume = value
+                BoxIcon {
+                    readonly property int inset: 12
+                    readonly property bool inFill: volumeSlider.inactiveTrack.width < width + 2 * inset
+                    parent: inFill ? volumeSlider.activeTrack : volumeSlider.inactiveTrack
+                    x: volumeSlider.mirrored ? inset : parent.width - width - inset
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !card.input && volumeSlider.enabled && parent.width >= width + 2 * inset
+                    name: card.input ? "" : "material-music-note-filled"
+                    tint: inFill ? Theme.textOnPrimary : Theme.textOnSecondaryContainer
                 }
-            }
-        }
-        Label {
-            Layout.fillWidth: true
-            Layout.topMargin: 8
-            visible: !volumeControl.input
-            text: "Output volume"
-            font.styleName: "Bold Rounded"
-        }
-        ExpressiveSlider {
-            id: volumeSlider
-            Layout.fillWidth: true
-            Layout.minimumHeight: 56
-            enabled: !!volumeControl.audio
-            from: 0
-            to: 1
-            stepSize: 0.01
-            value: volumeControl.audio ? volumeControl.audio.volume : 0
-            Accessible.name: volumeControl.title + " volume"
-            Accessible.description: "Use left and right arrow keys to adjust the volume"
-            onMoved: if (volumeControl.audio)
-                volumeControl.audio.volume = value
-            BoxIcon {
-                readonly property int inset: 12
-                readonly property bool inFill: volumeSlider.inactiveTrack.width < width + 2 * inset
-                parent: inFill ? volumeSlider.activeTrack : volumeSlider.inactiveTrack
-                x: volumeSlider.mirrored ? inset : parent.width - width - inset
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !volumeControl.input && volumeSlider.enabled && parent.width >= width + 2 * inset
-                name: volumeControl.input ? "" : "material-music-note-filled"
-                tint: inFill ? Theme.textOnPrimary : Theme.textOnSecondaryContainer
             }
         }
     }
 
-    ScrollView {
-        id: scroll
+    ColumnLayout {
         anchors.fill: parent
-        clip: true
-        contentWidth: availableWidth
-        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ColumnLayout {
-            id: content
-            width: scroll.availableWidth
-            spacing: 12
+        spacing: 14
 
-            ColumnLayout {
-                id: internet
-                Layout.fillWidth: true
-                visible: root.section === "network" && !wifiJoin.active
-                spacing: 10
-                readonly property bool networkService: Networking.backend !== NetworkBackendType.None
-                readonly property var wifiDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wifi) : []
-                readonly property bool canDiscoverWifi: wifiDevices.some(device => device?.nmManaged)
-                readonly property bool wifiListEmpty: wifiDevices.every(device => device.networks.values.length === 0)
-                readonly property var wiredDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wired) : []
-                readonly property var connectionStatus: Networking.connectivity
-
-                Label {
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    color: Theme.textOnSurfaceVariant
-                    text: !internet.networkService ? "Network service unavailable"
-                        : Networking.devices.values.length === 0 ? "No network devices available"
-                        : internet.connectionStatus === NetworkConnectivity.Portal ? "Network sign-in required"
-                        : internet.connectionStatus === NetworkConnectivity.Limited ? "Limited internet access"
-                        : internet.connectionStatus === NetworkConnectivity.None ? "No internet connection"
-                        : internet.connectionStatus === NetworkConnectivity.Unknown ? "Internet status unknown" : ""
-                }
-                Repeater {
-                    model: internet.wiredDevices
-                    delegate: NetworkRow {
-                        required property var modelData
-                        title: "Ethernet"
-                        iconName: "boxicons-ethernet-filled"
-                        wired: true
-                        network: modelData.network
-                        detail: modelData.name + " · " + (!modelData.nmManaged ? "Unmanaged"
-                            : !modelData.hasLink ? "Cable unplugged"
-                            : ConnectionState.toString(network?.state ?? modelData.state))
-                            + (modelData.hasLink && modelData.linkSpeed > 0
-                                ? " · " + (modelData.linkSpeed >= 1000 ? modelData.linkSpeed / 1000 + " Gb/s" : modelData.linkSpeed + " Mb/s") : "")
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    Layout.rightMargin: 4
-                    spacing: 10
-                    visible: internet.networkService
-                    BoxIcon {
-                        name: "boxicons-wifi-filled"
-                        tint: root.wifiOn ? Theme.primary : Theme.textOnSurfaceVariant
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Label {
-                            Layout.fillWidth: true
-                            text: "Wi-Fi"
-                            font.styleName: "Bold Rounded"
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            color: Theme.textOnSurfaceVariant
-                            text: !root.hasWifi ? "No Wi-Fi adapter" : !Networking.wifiHardwareEnabled ? "Blocked by hardware"
-                                : wifiRequest.running ? (root.requestedWifi ? "Turning on…" : "Turning off…") : root.wifiOn ? "On" : "Off"
-                        }
-                    }
-                    PanelSwitch {
-                        id: wifiSwitch
-                        enabled: root.hasWifi && Networking.wifiHardwareEnabled && !wifiRequest.running
-                        settledChecked: root.wifiOn
-                        Accessible.name: "Wi-Fi"
-                        onChangeRequested: targetChecked => {
-                            root.requestedWifi = targetChecked;
-                            root.networkError = "";
-                            wifiRequest.restart();
-                            Networking.wifiEnabled = root.requestedWifi;
-                        }
-                    }
-                }
-                Repeater {
-                    model: internet.wifiDevices
-                    delegate: ColumnLayout {
-                        id: wifiDevice
-                        required property var modelData
-                        Layout.fillWidth: true
-                        visible: root.wifiOn && (modelData?.networks.values.length ?? 0) > 0
-                        spacing: 4
-                        Repeater {
-                            model: wifiDevice.modelData?.networks ?? null
-                            delegate: NetworkRow {
-                                required property var modelData
-                                title: modelData.name || "Unnamed Wi-Fi network"
-                                iconName: "boxicons-wifi-filled"
-                                network: modelData
-                                detail: (modelData.connected || modelData.stateChanging ? ConnectionState.toString(modelData.state) + " · " : "")
-                                    + root.wifiDetails(modelData)
-                            }
-                        }
-                    }
-                }
-                ExpressiveLoadingIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: root.wifiOn && internet.wifiListEmpty && internet.canDiscoverWifi
-                    running: root.shell.panel === "network"
-                    Accessible.role: Accessible.ProgressBar
-                    Accessible.name: "Looking for Wi-Fi networks"
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: root.wifiOn && internet.wifiListEmpty && !internet.canDiscoverWifi
-                    text: "No Wi-Fi networks found."
-                    color: Theme.textOnSurfaceVariant
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: root.networkError.length > 0
-                    text: root.networkError
-                    color: Theme.error
-                }
-                ExpressiveButton {
-                    Layout.fillWidth: true
-                    text: "Network settings"
-                    description: "Open Network settings in nmtui"
-                    onClicked: root.launch(["foot", "-e", "nmtui"])
-                }
+        RowLayout {
+            id: tabGroup
+            Layout.fillWidth: true
+            spacing: 2
+            Accessible.role: Accessible.Grouping
+            Accessible.name: "Control Center sections"
+            SegmentTab {
+                position: 0
+                tabId: "audio"
+                iconName: "boxicons-speaker-filled"
+                labelText: "Audio"
             }
+            SegmentTab {
+                position: 1
+                tabId: "network"
+                iconName: "boxicons-wifi-filled"
+                labelText: "Internet"
+            }
+            SegmentTab {
+                position: 2
+                tabId: "bluetooth"
+                iconName: "boxicons-bluetooth-filled"
+                labelText: "Bluetooth"
+            }
+        }
 
-            Loader {
-                id: wifiJoin
-                Layout.fillWidth: true
-                active: root.shell.panel === "network" && !!root.wifiJoinNetwork
-                visible: active
-                sourceComponent: ColumnLayout {
-                    id: form
-                    spacing: 10
-                    readonly property bool canJoin: passphrase.length > 0 && !wifiJoinRequest.running
-                        && root.acceptsWifiPassword(root.wifiJoinNetwork)
-                        && !!root.wifiJoinNetwork.device?.nmManaged
-                        && !root.wifiJoinNetwork.stateChanging && !root.wifiJoinNetwork.connected
+        ScrollView {
+            id: scroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ColumnLayout {
+                id: content
+                width: scroll.availableWidth
+                spacing: 12
 
-                    function submit() {
-                        if (!canJoin)
-                            return;
-                        const password = passphrase.text;
-                        passphrase.clear();
-                        root.networkError = "";
-                        wifiJoinRequest.restart();
-                        root.wifiJoinNetwork.connectWithPsk(password);
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.section === "audio"
+                    spacing: 12
+
+                    VolumeCard {
+                        title: "Output"
+                        iconName: "boxicons-speaker-filled"
+                        mutedIconName: "boxicons-speaker-filled"
+                        node: Pipewire.defaultAudioSink
+                        devices: root.outputs
+                        input: false
                     }
 
-                    Label {
-                        Layout.fillWidth: true
-                        text: "Join " + (root.wifiJoinNetwork?.name || "Wi-Fi network")
-                        font.styleName: "Bold Rounded"
-                        font.pixelSize: 18
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
+                    VolumeCard {
+                        title: "Microphone"
+                        iconName: "boxicons-microphone-filled"
+                        mutedIconName: "boxicons-microphone-slash-filled"
+                        node: Pipewire.defaultAudioSource
+                        devices: root.inputs
+                        input: true
                     }
-                    Label {
+
+                    Loader {
+                        id: mediaPanel
+                        readonly property var players: Mpris.players.values
+                        property string selectedPlayer: ""
                         Layout.fillWidth: true
-                        color: Theme.textOnSurfaceVariant
-                        text: {
-                            const network = root.wifiJoinNetwork;
-                            const adapter = network?.device?.name;
-                            return root.wifiDetails(network) + (adapter ? " · Adapter: " + adapter : "");
-                        }
-                    }
-                    TextField {
-                        id: passphrase
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 48
-                        leftPadding: 16
-                        rightPadding: 16
-                        placeholderText: "Wi-Fi password"
-                        placeholderTextColor: Theme.textOnSurfaceVariant
-                        color: Theme.textOnSurface
-                        selectionColor: Theme.primary
-                        selectedTextColor: Theme.textOnPrimary
-                        font.family: Theme.fontFamily
-                        font.pixelSize: 15
-                        echoMode: TextInput.Password
-                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                        readOnly: wifiJoinRequest.running
-                        Accessible.name: placeholderText
-                        background: Rectangle {
+                        active: root.section === "audio" && players.length > 0
+                        visible: active
+                        onPlayersChanged: if (selectedPlayer && !players.some(player => player?.dbusName === selectedPlayer))
+                            selectedPlayer = ""
+
+                        sourceComponent: Rectangle {
+                            id: media
+                            readonly property MprisPlayer player: mediaPanel.players.find(player => player?.dbusName === mediaPanel.selectedPlayer)
+                                ?? mediaPanel.players.find(player => player?.isPlaying) ?? mediaPanel.players[0] ?? null
+                            readonly property string playerName: player?.identity || "Media player"
+                            implicitHeight: mediaContent.implicitHeight + 28
                             radius: Theme.radiusMedium
                             color: Theme.surfaceContainerHigh
-                            border.width: passphrase.activeFocus && passphrase.focusReason !== Qt.MouseFocusReason ? 2 : 0
-                            border.color: Theme.primary
-                        }
-                        onAccepted: form.submit()
-                        Component.onCompleted: forceActiveFocus(Qt.ShortcutFocusReason)
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: wifiJoinRequest.running ? "Connecting…" : root.networkError
-                        color: wifiJoinRequest.running ? Theme.textOnSurfaceVariant : Theme.error
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        ExpressiveButton {
-                            Layout.fillWidth: true
-                            text: "Cancel"
-                            enabled: !wifiJoinRequest.running
-                            onClicked: {
-                                passphrase.clear();
-                                root.networkError = "";
-                                root.wifiJoinNetwork = null;
-                                wifiSwitch.forceActiveFocus(Qt.TabFocusReason);
-                            }
-                        }
-                        ExpressiveButton {
-                            Layout.fillWidth: true
-                            text: "Join"
-                            prominent: true
-                            enabled: form.canJoin
-                            onClicked: form.submit()
-                        }
-                    }
-                }
-            }
-
-            Rectangle {
-                visible: root.section === "bluetooth"
-                Layout.fillWidth: true
-                implicitHeight: connectivity.implicitHeight + 24
-                radius: Theme.radiusLarge
-                color: Theme.surfaceContainer
-                ColumnLayout {
-                    id: connectivity
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.section === "bluetooth"
-                        spacing: 10
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-                            GroupButton {
-                                Layout.fillWidth: true
-                                text: root.adapter ? "Bluetooth · " + BluetoothAdapterState.toString(root.adapter.state) : "Bluetooth unavailable"
-                                checked: root.adapter ? root.adapter.enabled : false
-                                enabled: root.adapter !== null && root.adapter.state !== BluetoothAdapterState.Blocked && root.adapter.state !== BluetoothAdapterState.Enabling && root.adapter.state !== BluetoothAdapterState.Disabling
-                                description: "Toggle Bluetooth adapter"
-                                onClicked: root.adapter.enabled = !root.adapter.enabled
-                            }
-                            GroupButton {
-                                Layout.preferredWidth: 88
-                                text: root.showBluetooth ? "Less" : "Devices"
-                                checked: root.showBluetooth
-                                description: "Show Bluetooth devices"
-                                onClicked: root.showBluetooth = !root.showBluetooth
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: !root.adapter || root.adapter.state === BluetoothAdapterState.Blocked
-                            text: root.adapter ? "Bluetooth is blocked by the hardware radio switch." : "No Bluetooth adapter available"
-                            color: root.adapter ? Theme.error : Theme.textOnSurfaceVariant
-                        }
-                        Repeater {
-                            model: root.section === "bluetooth" ? Bluetooth.devices : null
-                            delegate: GroupButton {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                visible: modelData.connected || (root.showBluetooth && (modelData.paired || modelData.bonded))
-                                text: (modelData.name || modelData.address) + " · " + BluetoothDeviceState.toString(modelData.state)
-                                checked: modelData.connected
-                                enabled: modelData.adapter && modelData.adapter.enabled && modelData.state !== BluetoothDeviceState.Connecting && modelData.state !== BluetoothDeviceState.Disconnecting
-                                description: (modelData.connected ? "Disconnect " : "Connect ") + (modelData.name || modelData.address)
-                                onClicked: {
-                                    root.bluetoothError = "";
-                                    if (modelData.connected)
-                                        modelData.disconnect();
-                                    else
-                                        root.connectBluetooth(modelData);
+                            ColumnLayout {
+                                id: mediaContent
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                spacing: 12
+                                ExpressiveComboBox {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    visible: mediaPanel.players.length > 1
+                                    model: visible ? mediaPanel.players.map(player => {
+                                        const name = player?.identity || "Media player";
+                                        return player?.trackTitle ? name + " · " + player.trackTitle : name;
+                                    }) : []
+                                    currentIndex: mediaPanel.players.indexOf(media.player)
+                                    displayText: media.playerName
+                                    Accessible.name: "Select media player"
+                                    onActivated: index => mediaPanel.selectedPlayer = mediaPanel.players[index]?.dbusName ?? ""
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+                                    Item {
+                                        id: coverSlot
+                                        Layout.preferredWidth: 72
+                                        Layout.preferredHeight: 72
+                                        ClippingRectangle {
+                                            anchors.centerIn: parent
+                                            width: artwork.paintedWidth
+                                            height: artwork.paintedHeight
+                                            visible: artwork.usableCover
+                                            radius: Theme.radiusSmall
+                                            color: "transparent"
+                                            Image {
+                                                id: artwork
+                                                readonly property bool usableCover: status === Image.Ready && paintedHeight > 0 && paintedWidth < paintedHeight * 1.5
+                                                anchors.centerIn: parent
+                                                width: coverSlot.width
+                                                height: coverSlot.height
+                                                source: media.player?.trackArtUrl ?? ""
+                                                sourceSize.width: 144
+                                                sourceSize.height: 144
+                                                asynchronous: true
+                                                fillMode: Image.PreserveAspectFit
+                                            }
+                                        }
+                                        BoxIcon {
+                                            anchors.centerIn: parent
+                                            visible: !artwork.usableCover
+                                            name: "boxicons-music-library-filled"
+                                            width: 34
+                                            height: 34
+                                            tint: Theme.textOnSurfaceVariant
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        spacing: 4
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: (mediaPanel.players.length > 1 ? "" : media.playerName + " · ")
+                                                + MprisPlaybackState.toString(media.player?.playbackState ?? MprisPlaybackState.Stopped)
+                                            font.pixelSize: 12
+                                            color: Theme.textOnSurfaceVariant
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: media.player?.trackTitle || "No track title"
+                                            font.pixelSize: 19
+                                            font.styleName: "Bold Rounded"
+                                            maximumLineCount: 2
+                                            elide: Text.ElideRight
+                                            color: Theme.textOnSurface
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: media.player?.trackArtist || media.player?.trackAlbum || "Unknown artist"
+                                            maximumLineCount: 1
+                                            elide: Text.ElideRight
+                                            color: Theme.textOnSurfaceVariant
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    Accessible.role: Accessible.Grouping
+                                    Accessible.name: "Playback controls for " + media.playerName
+                                    PlaybackButton {
+                                        position: 0
+                                        iconName: "boxicons-skip-previous-filled"
+                                        description: "Previous track in " + media.playerName
+                                        enabled: !!media.player?.canControl && media.player.canGoPrevious
+                                        onClicked: media.player?.previous()
+                                    }
+                                    PlaybackButton {
+                                        position: 1
+                                        iconName: media.player?.isPlaying ? "boxicons-pause-filled" : "boxicons-play-filled"
+                                        prominent: true
+                                        description: (media.player?.isPlaying ? "Pause" : "Play") + " in " + media.playerName
+                                        enabled: !!media.player?.canControl && media.player.canTogglePlaying
+                                        onClicked: media.player?.togglePlaying()
+                                    }
+                                    PlaybackButton {
+                                        position: 2
+                                        iconName: "boxicons-skip-next-filled"
+                                        description: "Next track in " + media.playerName
+                                        enabled: !!media.player?.canControl && media.player.canGoNext
+                                        onClicked: media.player?.next()
+                                    }
                                 }
                             }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: root.bluetoothError.length > 0
-                            text: root.bluetoothError
-                            color: Theme.error
-                        }
-                        GroupButton {
-                            Layout.fillWidth: true
-                            text: "Bluetooth settings & pairing"
-                            description: "Discover, pair and manage Bluetooth devices in Blueman"
-                            onClicked: root.launch(["blueman-manager"])
-                        }
                     }
-                }
-            }
 
-            Rectangle {
-                visible: root.section === "microphone" || root.section === "sound"
-                Layout.fillWidth: true
-                implicitHeight: audioControls.implicitHeight + 32
-                radius: Theme.radiusLarge
-                color: Theme.surfaceContainer
-                ColumnLayout {
-                    id: audioControls
-                    anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 16
-                    VolumeControl {
-                        Layout.fillWidth: true
-                        title: root.section === "microphone" ? "Input" : "Output"
-                        node: root.section === "microphone" ? Pipewire.defaultAudioSource : Pipewire.defaultAudioSink
-                        devices: root.section === "microphone" ? root.inputs : root.outputs
-                        input: root.section === "microphone"
-                    }
                     ExpressiveButton {
                         Layout.fillWidth: true
                         text: "Audio settings"
@@ -808,150 +737,337 @@ Item {
                         onClicked: root.launch(["pavucontrol"])
                     }
                 }
-            }
 
-            Label {
-                visible: root.section === "sound" && mediaPanel.players.length === 0
-                Layout.fillWidth: true
-                Layout.leftMargin: 16
-                Layout.rightMargin: 16
-                text: "Nothing playing · Open a media app to see playback controls."
-                color: Theme.textOnSurfaceVariant
-            }
-            Loader {
-                id: mediaPanel
-                readonly property var players: Mpris.players.values
-                property string selectedPlayer: ""
-                Layout.fillWidth: true
-                active: root.section === "sound" && players.length > 0
-                visible: active
-                onPlayersChanged: if (selectedPlayer && !players.some(player => player?.dbusName === selectedPlayer))
-                    selectedPlayer = ""
+                ColumnLayout {
+                    id: internet
+                    Layout.fillWidth: true
+                    visible: root.section === "network" && !wifiJoin.active
+                    spacing: 10
+                    readonly property bool networkService: Networking.backend !== NetworkBackendType.None
+                    readonly property var wifiDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wifi) : []
+                    readonly property bool canDiscoverWifi: wifiDevices.some(device => device?.nmManaged)
+                    readonly property bool wifiListEmpty: wifiDevices.every(device => device.networks.values.length === 0)
+                    readonly property var wiredDevices: root.section === "network" ? Networking.devices.values.filter(device => device.type === DeviceType.Wired) : []
+                    readonly property var connectionStatus: Networking.connectivity
 
-                sourceComponent: Rectangle {
-                    id: media
-                    readonly property MprisPlayer player: mediaPanel.players.find(player => player?.dbusName === mediaPanel.selectedPlayer)
-                        ?? mediaPanel.players.find(player => player?.isPlaying) ?? mediaPanel.players[0] ?? null
-                    readonly property string playerName: player?.identity || "Media player"
-                    implicitHeight: mediaContent.implicitHeight + 32
-                    radius: Theme.radiusExtraLarge
-                    color: Theme.surfaceContainerHigh
-                    ColumnLayout {
-                        id: mediaContent
-                        anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 12
-                        ExpressiveComboBox {
-                            Layout.fillWidth: true
-                            Layout.minimumWidth: 0
-                            visible: mediaPanel.players.length > 1
-                            model: visible ? mediaPanel.players.map(player => {
-                                const name = player?.identity || "Media player";
-                                return player?.trackTitle ? name + " · " + player.trackTitle : name;
-                            }) : []
-                            currentIndex: mediaPanel.players.indexOf(media.player)
-                            displayText: media.playerName
-                            Accessible.name: "Select media player"
-                            onActivated: index => mediaPanel.selectedPlayer = mediaPanel.players[index]?.dbusName ?? ""
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Item {
-                                id: coverSlot
-                                Layout.preferredWidth: 80
-                                Layout.preferredHeight: 80
-                                ClippingRectangle {
-                                    anchors.centerIn: parent
-                                    width: artwork.paintedWidth
-                                    height: artwork.paintedHeight
-                                    visible: artwork.usableCover
-                                    radius: Theme.radiusMedium
-                                    color: "transparent"
-                                    Image {
-                                        id: artwork
-                                        readonly property bool usableCover: status === Image.Ready && paintedHeight > 0 && paintedWidth < paintedHeight * 1.5
-                                        anchors.centerIn: parent
-                                        width: coverSlot.width - 8
-                                        height: coverSlot.height - 8
-                                        source: media.player?.trackArtUrl ?? ""
-                                        sourceSize.width: 144
-                                        sourceSize.height: 144
-                                        asynchronous: true
-                                        fillMode: Image.PreserveAspectFit
-                                    }
-                                }
-                                BoxIcon {
-                                    anchors.centerIn: parent
-                                    visible: !artwork.usableCover
-                                    name: "boxicons-music-library-filled"
-                                    width: 36
-                                    height: 36
-                                    tint: Theme.textOnSurfaceVariant
-                                }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 4
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: (mediaPanel.players.length > 1 ? "" : media.playerName + " · ")
-                                        + MprisPlaybackState.toString(media.player?.playbackState ?? MprisPlaybackState.Stopped)
-                                    font.pixelSize: 12
-                                    color: Theme.textOnSurfaceVariant
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: media.player?.trackTitle || "No track title"
-                                    font.pixelSize: 21
-                                    font.styleName: "Bold Rounded"
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                    color: Theme.textOnSurface
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: media.player?.trackArtist || media.player?.trackAlbum || "Unknown artist"
-                                    maximumLineCount: 1
-                                    elide: Text.ElideRight
-                                    color: Theme.textOnSurfaceVariant
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        color: Theme.textOnSurfaceVariant
+                        text: !internet.networkService ? "Network service unavailable"
+                            : Networking.devices.values.length === 0 ? "No network devices available"
+                            : internet.connectionStatus === NetworkConnectivity.Portal ? "Network sign-in required"
+                            : internet.connectionStatus === NetworkConnectivity.Limited ? "Limited internet access"
+                            : internet.connectionStatus === NetworkConnectivity.None ? "No internet connection"
+                            : internet.connectionStatus === NetworkConnectivity.Unknown ? "Internet status unknown" : ""
+                    }
+                    Repeater {
+                        model: internet.wiredDevices
+                        delegate: DeviceRow {
+                            id: wiredRow
+                            required property var modelData
+                            readonly property var net: modelData.network
+                            readonly property bool canActivate: (net?.device?.nmManaged ?? false) && !net.stateChanging
+                            title: "Ethernet"
+                            iconName: "boxicons-ethernet-filled"
+                            active: net?.connected ?? false
+                            detail: modelData.name + " · " + (!modelData.nmManaged ? "Unmanaged"
+                                : !modelData.hasLink ? "Cable unplugged"
+                                : ConnectionState.toString(net?.state ?? modelData.state))
+                                + (modelData.hasLink && modelData.linkSpeed > 0
+                                    ? " · " + (modelData.linkSpeed >= 1000 ? modelData.linkSpeed / 1000 + " Gb/s" : modelData.linkSpeed + " Mb/s") : "")
+                            trailingControl: Component {
+                                PanelSwitch {
+                                    enabled: wiredRow.canActivate
+                                    settledChecked: wiredRow.active
+                                    Accessible.name: wiredRow.title + " connection"
+                                    onChangeRequested: root.activateNetwork(wiredRow.net)
                                 }
                             }
                         }
-                        RowLayout {
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        Layout.rightMargin: 4
+                        spacing: 10
+                        visible: internet.networkService
+                        BoxIcon {
+                            name: "boxicons-wifi-filled"
+                            tint: root.wifiOn ? Theme.primary : Theme.textOnSurfaceVariant
+                        }
+                        ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 2
-                            Accessible.role: Accessible.Grouping
-                            Accessible.name: "Playback controls for " + media.playerName
-                            PlaybackButton {
-                                position: 0
-                                iconName: "boxicons-skip-previous-filled"
-                                description: "Previous track in " + media.playerName
-                                enabled: !!media.player?.canControl && media.player.canGoPrevious
-                                onClicked: media.player?.previous()
+                            Label {
+                                Layout.fillWidth: true
+                                text: "Wi-Fi"
+                                font.styleName: "Bold Rounded"
                             }
-                            PlaybackButton {
-                                position: 1
-                                iconName: media.player?.isPlaying ? "boxicons-pause-filled" : "boxicons-play-filled"
+                            Label {
+                                Layout.fillWidth: true
+                                color: Theme.textOnSurfaceVariant
+                                text: !root.hasWifi ? "No Wi-Fi adapter" : !Networking.wifiHardwareEnabled ? "Blocked by hardware"
+                                    : wifiRequest.running ? (root.requestedWifi ? "Turning on…" : "Turning off…") : root.wifiOn ? "On" : "Off"
+                            }
+                        }
+                        PanelSwitch {
+                            id: wifiSwitch
+                            enabled: root.hasWifi && Networking.wifiHardwareEnabled && !wifiRequest.running
+                            settledChecked: root.wifiOn
+                            Accessible.name: "Wi-Fi"
+                            onChangeRequested: targetChecked => {
+                                root.requestedWifi = targetChecked;
+                                root.networkError = "";
+                                wifiRequest.restart();
+                                Networking.wifiEnabled = root.requestedWifi;
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: internet.wifiDevices
+                        delegate: ColumnLayout {
+                            id: wifiDevice
+                            required property var modelData
+                            Layout.fillWidth: true
+                            visible: root.wifiOn && (modelData?.networks.values.length ?? 0) > 0
+                            spacing: 6
+                            Repeater {
+                                model: wifiDevice.modelData?.networks ?? null
+                                delegate: DeviceRow {
+                                    id: wifiRow
+                                    required property var modelData
+                                    readonly property bool needsSetup: root.needsWifiSetup(modelData)
+                                    readonly property bool canActivate: (modelData?.device?.nmManaged ?? false) && !modelData.stateChanging
+                                    title: modelData.name || "Unnamed Wi-Fi network"
+                                    iconName: "boxicons-wifi-filled"
+                                    active: modelData.connected
+                                    detail: (modelData.connected || modelData.stateChanging ? ConnectionState.toString(modelData.state) + " · " : "")
+                                        + root.wifiDetails(modelData)
+                                    trailingControl: Component {
+                                        GroupButton {
+                                            enabled: wifiRow.canActivate
+                                            text: wifiRow.active ? "Disconnect" : !wifiRow.needsSetup ? "Connect" : root.acceptsWifiPassword(wifiRow.modelData) ? "Join…" : "Settings"
+                                            description: wifiRow.active ? "Disconnect " + wifiRow.title
+                                                : text === "Settings" ? "Open Network settings for " + wifiRow.title
+                                                : "Connect to " + wifiRow.title
+                                            onClicked: root.activateNetwork(wifiRow.modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveLoadingIndicator {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: root.wifiOn && internet.wifiListEmpty && internet.canDiscoverWifi
+                        running: root.shell.panel === "control" && root.section === "network"
+                        Accessible.role: Accessible.ProgressBar
+                        Accessible.name: "Looking for Wi-Fi networks"
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: root.wifiOn && internet.wifiListEmpty && !internet.canDiscoverWifi
+                        text: "No Wi-Fi networks found."
+                        color: Theme.textOnSurfaceVariant
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: root.networkError.length > 0
+                        text: root.networkError
+                        color: Theme.error
+                    }
+                    ExpressiveButton {
+                        Layout.fillWidth: true
+                        text: "Network settings"
+                        description: "Open Network settings in nmtui"
+                        onClicked: root.launch(["foot", "-e", "nmtui"])
+                    }
+                }
+
+                Loader {
+                    id: wifiJoin
+                    Layout.fillWidth: true
+                    active: root.shell.panel === "control" && root.section === "network" && !!root.wifiJoinNetwork
+                    visible: active
+                    sourceComponent: ColumnLayout {
+                        id: form
+                        spacing: 10
+                        readonly property bool canJoin: passphrase.length > 0 && !wifiJoinRequest.running
+                            && root.acceptsWifiPassword(root.wifiJoinNetwork)
+                            && !!root.wifiJoinNetwork.device?.nmManaged
+                            && !root.wifiJoinNetwork.stateChanging && !root.wifiJoinNetwork.connected
+
+                        function submit() {
+                            if (!canJoin)
+                                return;
+                            const password = passphrase.text;
+                            passphrase.clear();
+                            root.networkError = "";
+                            wifiJoinRequest.restart();
+                            root.wifiJoinNetwork.connectWithPsk(password);
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: "Join " + (root.wifiJoinNetwork?.name || "Wi-Fi network")
+                            font.styleName: "Bold Rounded"
+                            font.pixelSize: 18
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            color: Theme.textOnSurfaceVariant
+                            text: {
+                                const network = root.wifiJoinNetwork;
+                                const adapter = network?.device?.name;
+                                return root.wifiDetails(network) + (adapter ? " · Adapter: " + adapter : "");
+                            }
+                        }
+                        TextField {
+                            id: passphrase
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 48
+                            leftPadding: 16
+                            rightPadding: 16
+                            placeholderText: "Wi-Fi password"
+                            placeholderTextColor: Theme.textOnSurfaceVariant
+                            color: Theme.textOnSurface
+                            selectionColor: Theme.primary
+                            selectedTextColor: Theme.textOnPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 15
+                            echoMode: TextInput.Password
+                            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                            readOnly: wifiJoinRequest.running
+                            Accessible.name: placeholderText
+                            background: Rectangle {
+                                radius: Theme.radiusMedium
+                                color: Theme.surfaceContainerHigh
+                                border.width: passphrase.activeFocus && passphrase.focusReason !== Qt.MouseFocusReason ? 2 : 0
+                                border.color: Theme.primary
+                            }
+                            onAccepted: form.submit()
+                            Component.onCompleted: forceActiveFocus(Qt.ShortcutFocusReason)
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: wifiJoinRequest.running ? "Connecting…" : root.networkError
+                            color: wifiJoinRequest.running ? Theme.textOnSurfaceVariant : Theme.error
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            ExpressiveButton {
+                                Layout.fillWidth: true
+                                text: "Cancel"
+                                enabled: !wifiJoinRequest.running
+                                onClicked: {
+                                    passphrase.clear();
+                                    root.networkError = "";
+                                    root.wifiJoinNetwork = null;
+                                    wifiSwitch.forceActiveFocus(Qt.TabFocusReason);
+                                }
+                            }
+                            ExpressiveButton {
+                                Layout.fillWidth: true
+                                text: "Join"
                                 prominent: true
-                                description: (media.player?.isPlaying ? "Pause" : "Play") + " in " + media.playerName
-                                enabled: !!media.player?.canControl && media.player.canTogglePlaying
-                                onClicked: media.player?.togglePlaying()
-                            }
-                            PlaybackButton {
-                                position: 2
-                                iconName: "boxicons-skip-next-filled"
-                                description: "Next track in " + media.playerName
-                                enabled: !!media.player?.canControl && media.player.canGoNext
-                                onClicked: media.player?.next()
+                                enabled: form.canJoin
+                                onClicked: form.submit()
                             }
                         }
                     }
                 }
-            }
 
-            Item {
-                Layout.preferredHeight: 4
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.section === "bluetooth"
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4
+                        Layout.rightMargin: 4
+                        spacing: 10
+                        BoxIcon {
+                            name: "boxicons-bluetooth-filled"
+                            tint: root.adapter && root.adapter.enabled ? Theme.primary : Theme.textOnSurfaceVariant
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                Layout.fillWidth: true
+                                text: "Bluetooth"
+                                font.styleName: "Bold Rounded"
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                color: root.adapter && root.adapter.state === BluetoothAdapterState.Blocked ? Theme.error : Theme.textOnSurfaceVariant
+                                text: !root.adapter ? "No Bluetooth adapter"
+                                    : root.adapter.state === BluetoothAdapterState.Blocked ? "Blocked by hardware"
+                                    : BluetoothAdapterState.toString(root.adapter.state)
+                            }
+                        }
+                        PanelSwitch {
+                            enabled: root.adapter !== null && root.adapter.state !== BluetoothAdapterState.Blocked && root.adapter.state !== BluetoothAdapterState.Enabling && root.adapter.state !== BluetoothAdapterState.Disabling
+                            settledChecked: root.adapter ? root.adapter.enabled : false
+                            Accessible.name: "Bluetooth"
+                            onChangeRequested: targetChecked => {
+                                if (root.adapter)
+                                    root.adapter.enabled = targetChecked;
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: root.section === "bluetooth" ? Bluetooth.devices : null
+                        delegate: DeviceRow {
+                            id: btRow
+                            required property var modelData
+                            visible: modelData.connected || modelData.paired || modelData.bonded
+                            title: modelData.name || modelData.address
+                            iconName: "boxicons-bluetooth-filled"
+                            active: modelData.connected
+                            detail: BluetoothDeviceState.toString(modelData.state)
+                            trailingControl: Component {
+                                GroupButton {
+                                    enabled: btRow.modelData.adapter && btRow.modelData.adapter.enabled && btRow.modelData.state !== BluetoothDeviceState.Connecting && btRow.modelData.state !== BluetoothDeviceState.Disconnecting
+                                    text: btRow.modelData.connected ? "Disconnect" : "Connect"
+                                    description: (btRow.modelData.connected ? "Disconnect " : "Connect ") + btRow.title
+                                    onClicked: {
+                                        root.bluetoothError = "";
+                                        if (btRow.modelData.connected)
+                                            btRow.modelData.disconnect();
+                                        else
+                                            root.connectBluetooth(btRow.modelData);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: root.bluetoothError.length > 0
+                        text: root.bluetoothError
+                        color: Theme.error
+                    }
+
+                    ExpressiveButton {
+                        Layout.fillWidth: true
+                        text: "Bluetooth settings & pairing"
+                        description: "Discover, pair and manage Bluetooth devices in Blueman"
+                        onClicked: root.launch(["blueman-manager"])
+                    }
+                }
+
+                Item {
+                    Layout.preferredHeight: 4
+                }
             }
         }
     }

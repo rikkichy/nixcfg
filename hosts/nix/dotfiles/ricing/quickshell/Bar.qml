@@ -5,8 +5,6 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
-import Quickshell.Networking
-import Quickshell.Bluetooth
 
 PanelWindow {
     id: bar
@@ -32,12 +30,7 @@ PanelWindow {
 
     readonly property var monitor: Hyprland.monitors.values.find(candidate => candidate.name === screen.name) || null
     readonly property var sink: Pipewire.defaultAudioSink
-    readonly property var source: Pipewire.defaultAudioSource
     readonly property var outputAudio: sink && sink.ready ? sink.audio : null
-    readonly property var inputAudio: source && source.ready ? source.audio : null
-    readonly property var networkDevice: Networking.devices.values.find(device => device.connected) || null
-    readonly property bool bluetoothEnabled: Bluetooth.adapters.values.some(adapter => adapter.enabled)
-    readonly property int bluetoothConnections: Bluetooth.devices.values.filter(device => device.connected).length
     readonly property var activeWorkspace: {
         const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
         return (specialName ? Hyprland.workspaces.values.find(workspace => workspace.name === specialName) : null) || monitor?.activeWorkspace || null;
@@ -45,7 +38,7 @@ PanelWindow {
     readonly property var occupiedWorkspaces: Hyprland.workspaces.values.filter(workspace => workspace.monitor === monitor && workspace.toplevels.values.length > 0).sort((a, b) => a.id - b.id)
 
     PwObjectTracker {
-        objects: [bar.sink, bar.source].filter(node => node !== null)
+        objects: bar.sink ? [bar.sink] : []
     }
     SystemClock {
         id: clock
@@ -53,7 +46,9 @@ PanelWindow {
     }
 
     function triggerForPanel(name) {
-        return name === "calendar" ? clockButton : name === "notifications" ? notificationsButton : name === "microphone" ? microphoneButton : name === "network" ? networkButton : name === "bluetooth" ? bluetoothButton : volumeButton;
+        return name === "calendar" ? clockButton
+            : name === "notifications" ? notificationsButton
+            : controlCenterButton;
     }
 
     function changeVolume(delta) {
@@ -75,29 +70,6 @@ PanelWindow {
         }
     }
 
-    component IconRailButton: RailButton {
-        id: iconButton
-        property string badgeName: ""
-        Rectangle {
-            visible: iconButton.badgeName !== ""
-            z: 1
-            anchors.centerIn: parent
-            anchors.horizontalCenterOffset: 10
-            anchors.verticalCenterOffset: 10
-            width: 14
-            height: 14
-            radius: 7
-            color: iconButton.prominent ? Theme.primary : iconButton.checked ? Theme.secondaryContainer : Theme.surfaceContainerHigh
-            BoxIcon {
-                anchors.centerIn: parent
-                width: 10
-                height: 10
-                name: iconButton.badgeName
-                tint: iconButton.prominent ? Theme.textOnPrimary : iconButton.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
-            }
-        }
-    }
-
     Flickable {
         id: scroll
         anchors.fill: parent
@@ -115,16 +87,46 @@ PanelWindow {
         Item {
             id: rail
             width: scroll.width
-            height: Math.max(scroll.height, 2 * Math.max(120, lower.height + workspaceButtons.height + 8) + clockButton.height + 24)
+            height: Math.max(scroll.height, 2 * Math.max(120, controlCenterButton.height + workspaceButtons.height + 16) + clockButton.height + 24)
             Keys.onEscapePressed: {
                 bar.trayExpanded = false;
                 trayToggle.forceActiveFocus();
             }
 
+            RailButton {
+                id: controlCenterButton
+                anchors.top: clockButton.bottom
+                anchors.topMargin: 8
+                iconName: "boxicons-slider-filled"
+                checked: shell.panel === "control" && shell.panelScreen === bar.screen
+                description: "Control Center" + (bar.outputAudio ? ", volume " + Math.round(bar.outputAudio.volume * 100) + "%" + (bar.outputAudio.muted ? ", muted" : "") + ". Scroll to adjust volume; right click or M to mute" : "")
+                onClicked: shell.togglePanel("control", bar.screen, controlCenterButton)
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: if (bar.outputAudio)
+                        bar.outputAudio.muted = !bar.outputAudio.muted
+                }
+                WheelHandler {
+                    onWheel: event => {
+                        bar.changeVolume(event.angleDelta.y / 120 * 0.05);
+                        event.accepted = true;
+                    }
+                }
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_M && bar.outputAudio) {
+                        bar.outputAudio.muted = !bar.outputAudio.muted;
+                        event.accepted = true;
+                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                        bar.changeVolume(event.key === Qt.Key_Up ? 0.05 : -0.05);
+                        event.accepted = true;
+                    }
+                }
+            }
+
             Column {
                 id: workspaceButtons
                 width: parent.width
-                anchors.top: clockButton.bottom
+                anchors.top: controlCenterButton.bottom
                 anchors.topMargin: 8
                 spacing: 4
                 Repeater {
@@ -335,7 +337,8 @@ PanelWindow {
                     verticalAlignment: Text.AlignVCenter
                 }
             }
-            IconRailButton {
+
+            RailButton {
                 id: notificationsButton
                 anchors.bottom: clockButton.top
                 anchors.bottomMargin: 8
@@ -345,7 +348,7 @@ PanelWindow {
                 onClicked: shell.togglePanel("notifications", bar.screen, notificationsButton)
                 Rectangle {
                     visible: shell.notifications.count > 0
-                    z: -0.5
+                    z: 1
                     anchors.centerIn: parent
                     anchors.horizontalCenterOffset: 10
                     anchors.verticalCenterOffset: -10
@@ -363,71 +366,6 @@ PanelWindow {
                         font.pixelSize: 10
                         font.bold: true
                     }
-                }
-            }
-
-            Column {
-                id: lower
-                width: parent.width
-                anchors.bottom: parent.bottom
-                spacing: 4
-
-                IconRailButton {
-                    id: microphoneButton
-                    iconName: bar.inputAudio?.muted ? "boxicons-microphone-slash-filled" : "boxicons-microphone-filled"
-                    checked: bar.inputAudio !== null && !bar.inputAudio.muted
-                    description: bar.inputAudio ? "Microphone" + (bar.inputAudio.muted ? ", muted" : "") + ". Open input controls; right click to mute" : "Microphone controls; no input device available"
-                    onClicked: shell.togglePanel("microphone", bar.screen, microphoneButton)
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: if (bar.inputAudio)
-                            bar.inputAudio.muted = !bar.inputAudio.muted
-                    }
-                }
-
-                IconRailButton {
-                    id: volumeButton
-                    iconName: "boxicons-speaker-filled"
-                    description: bar.outputAudio ? "Volume " + Math.round(bar.outputAudio.volume * 100) + "%" + (bar.outputAudio.muted ? ", muted" : "") + ". Open sound controls; scroll to adjust; right click or M to mute" : "Sound controls; no audio output"
-                    checked: shell.panel === "sound" && shell.panelTrigger === volumeButton
-                    onClicked: shell.togglePanel("sound", bar.screen, volumeButton)
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: if (bar.outputAudio)
-                            bar.outputAudio.muted = !bar.outputAudio.muted
-                    }
-                    WheelHandler {
-                        onWheel: event => {
-                            bar.changeVolume(event.angleDelta.y / 120 * 0.05);
-                            event.accepted = true;
-                        }
-                    }
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_M && bar.outputAudio) {
-                            bar.outputAudio.muted = !bar.outputAudio.muted;
-                            event.accepted = true;
-                        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                            bar.changeVolume(event.key === Qt.Key_Up ? 0.05 : -0.05);
-                            event.accepted = true;
-                        }
-                    }
-                }
-
-                IconRailButton {
-                    id: networkButton
-                    iconName: !bar.networkDevice ? "boxicons-plug-connect-filled" : Networking.connectivity === NetworkConnectivity.Portal || Networking.connectivity === NetworkConnectivity.Limited ? "boxicons-wifi-filled" : bar.networkDevice.type === DeviceType.Wired ? "boxicons-ethernet-filled" : "boxicons-wifi-filled"
-                    badgeName: bar.networkDevice && (Networking.connectivity === NetworkConnectivity.Portal || Networking.connectivity === NetworkConnectivity.Limited) ? "boxicons-alert-triangle-filled" : ""
-                    description: (bar.networkDevice ? bar.networkDevice.name + ": " + NetworkConnectivity.toString(Networking.connectivity) : "Network disconnected") + ". Open network controls"
-                    onClicked: shell.togglePanel("network", bar.screen, networkButton)
-                }
-
-                IconRailButton {
-                    id: bluetoothButton
-                    iconName: "boxicons-bluetooth-filled"
-                    badgeName: !bar.bluetoothEnabled ? "boxicons-x-filled" : bar.bluetoothConnections > 0 ? "boxicons-check-filled" : ""
-                    checked: bar.bluetoothConnections > 0
-                    description: (bar.bluetoothEnabled ? "Bluetooth on, " + bar.bluetoothConnections + " connected devices" : "Bluetooth off") + ". Open Bluetooth controls"
-                    onClicked: shell.togglePanel("bluetooth", bar.screen, bluetoothButton)
                 }
             }
         }

@@ -210,7 +210,7 @@ Scope {
     property rect osdAnchor: Qt.rect(12, 12, 56, 88)
     property real lastVolume: -1
     property bool lastMuted: false
-    readonly property bool soundOpen: shell.panel === "sound"
+    readonly property bool soundOpen: shell.panel === "control" && shell.controlTab === "audio"
     onSoundOpenChanged: {
         if (soundOpen) {
             osdVisible = false;
@@ -392,7 +392,7 @@ Scope {
                         root.osdVisible = false;
                         osdTimeout.stop();
                         if (root.osdRail)
-                            root.shell.togglePanel("sound", root.osdScreen, root.osdRail.triggerForPanel("calendar"));
+                            root.shell.togglePanel("sound", root.osdScreen, root.osdRail.triggerForPanel("control"));
                     }
                     background: Rectangle {
                         radius: height / 2

@@ -10,6 +10,7 @@ ShellRoot {
     id: desktop
     property string panel: ""
     property string presentedPanel: "calendar"
+    property string controlTab: "audio"
     property var panelScreen: null
     property PanelWindow panelWindow: null
     property Item panelTrigger: null
@@ -37,25 +38,30 @@ ShellRoot {
             }
             return;
         }
-        if (!["microphone", "sound", "network", "bluetooth", "notifications", "calendar"].includes(name))
+        const isControl = ["control", "microphone", "sound", "network", "bluetooth"].includes(name);
+        if (!isControl && !["notifications", "calendar"].includes(name))
             return;
         appLauncher.close();
         const screen = targetScreen || focusedScreen;
         const rail = bars.instances.find(instance => instance.screen === screen);
         if (!rail)
             return;
-        const button = trigger || rail.triggerForPanel(name);
-        if (panel === name && panelTrigger === button) {
+        const targetPanel = isControl ? "control" : name;
+        const requestedTab = name === "network" ? "network" : name === "bluetooth" ? "bluetooth" : name === "sound" || name === "microphone" ? "audio" : "";
+        const button = trigger || rail.triggerForPanel(targetPanel);
+        if (panel === targetPanel && panelTrigger === button && (!requestedTab || controlTab === requestedTab)) {
             closePanel();
             return;
         }
 
+        if (requestedTab)
+            controlTab = requestedTab;
         origin = button.mapToItem(rail.contentItem, 0, 0, button.width, button.height);
         panelScreen = screen;
         panelWindow = rail;
         panelTrigger = button;
-        presentedPanel = name;
-        panel = name;
+        presentedPanel = targetPanel;
+        panel = targetPanel;
         Qt.callLater(() => {
             if (panel !== "")
                 sheet.forceActiveFocus();
@@ -204,10 +210,7 @@ ShellRoot {
                     Text {
                         Layout.fillWidth: true
                         text: ({
-                                microphone: "Microphone",
-                                sound: "Sound",
-                                network: "Internet",
-                                bluetooth: "Bluetooth",
+                                control: "Control Center",
                                 calendar: "Calendar",
                                 notifications: "Notifications"
                             })[desktop.presentedPanel]
@@ -252,7 +255,7 @@ ShellRoot {
                     ControlCenter {
                         id: controls
                         shell: desktop
-                        section: desktop.presentedPanel
+                        section: desktop.controlTab
                     }
                     NotificationPanel {
                         id: inbox
