@@ -21,13 +21,13 @@
     wpp = toolEntry "Wallpaper" "wpp" "accessories-image-viewer";
     awpp = toolEntry "Animated wallpaper" "awpp" "totem";
     nix-switch = terminalEntry "Switch"
-      ''nh os switch "${nixcfgPath}" --hostname nix --no-update-lock-file''
+      ''nh os switch --no-rom "${nixcfgPath}" --hostname nix --no-update-lock-file''
       "system-software-update";
     nix-update = terminalEntry "Update"
-      ''nh os switch "${nixcfgPath}" --hostname nix --update''
+      ''nh os boot --no-rom "${nixcfgPath}" --hostname nix --update''
       "system-software-install";
     nix-clean = terminalEntry "Clean"
-      "nh clean all"
+      "nh clean all --keep 5 --keep-since 14d --ask"
       "user-trash";
   };
 }

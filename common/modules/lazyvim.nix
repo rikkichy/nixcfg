@@ -78,6 +78,7 @@ let
   };
   lspNames = {
     lua-language-server = "lua_ls";
+    qml = "qmlls";
     rust-analyzer = "rust_analyzer";
     typescript-language-server = "vtsls";
     vscode-json-language-server = "jsonls";
@@ -112,6 +113,8 @@ in
       path = "${pluginRoot}",
     },
     local_spec = false,
+    change_detection = { enabled = false },
+    checker = { enabled = false },
     install = { missing = false },
     rocks = { enabled = false },
   })

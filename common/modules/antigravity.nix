@@ -23,11 +23,14 @@ let
         }
       )
     } "$out/plugin.json"
+    found=0
     for skill in "${../dotfiles/antigravity/skills}"/*; do
       if [ -f "$skill/SKILL.md" ]; then
         cp -a "$skill" "$out/skills/$(basename "$skill")"
+        found=$((found + 1))
       fi
     done
+    [ "$found" -gt 0 ]
     cp ${
       pkgs.writeText "hooks.json" (
         builtins.toJSON {
@@ -113,7 +116,7 @@ let
         builtins.toJSON {
           name = "mattpocock-skills";
           displayName = "Matt Pocock Skills";
-          version = "1.0.0";
+          version = inputs.mattpocock-skills.shortRev or "0.0.0";
           description = "Engineering and productivity agent skills from mattpocock/skills.";
           author = {
             name = "Matt Pocock";
@@ -125,11 +128,14 @@ let
       )
     } "$out/plugin.json"
     cp "${inputs.mattpocock-skills}/LICENSE" "$out/LICENSE"
+    found=0
     for skill in "${inputs.mattpocock-skills}"/skills/*/*; do
       if [ -f "$skill/SKILL.md" ]; then
         cp -a "$skill" "$out/skills/$(basename "$skill")"
+        found=$((found + 1))
       fi
     done
+    [ "$found" -gt 0 ]
   '';
 
   impeccablePlugin = pkgs.runCommandLocal "agy-plugin-impeccable" { } ''
@@ -139,7 +145,7 @@ let
         builtins.toJSON {
           name = "impeccable";
           displayName = "Impeccable";
-          version = "1.0.0";
+          version = inputs.impeccable.shortRev or "0.0.0";
           description = "Frontend design fluency skill pack from pbakaus/impeccable.";
           author = {
             name = "Paul Bakaus";
@@ -162,7 +168,7 @@ let
         builtins.toJSON {
           name = "ponytail";
           displayName = "Ponytail";
-          version = "1.0.0";
+          version = inputs.ponytail.shortRev or "0.0.0";
           description = "Minimalist YAGNI coding skills from DietrichGebert/ponytail.";
           author = {
             name = "Dietrich Gebert";
@@ -174,11 +180,14 @@ let
       )
     } "$out/plugin.json"
     cp "${inputs.ponytail}/LICENSE" "$out/LICENSE"
+    found=0
     for skill in "${inputs.ponytail}"/skills/*; do
       if [ -f "$skill/SKILL.md" ]; then
         cp -a "$skill" "$out/skills/$(basename "$skill")"
+        found=$((found + 1))
       fi
     done
+    [ "$found" -gt 0 ]
   '';
 in
 {

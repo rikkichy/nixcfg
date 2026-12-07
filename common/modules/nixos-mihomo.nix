@@ -7,6 +7,8 @@ in
 
   environment.systemPackages = [ (pkgs.callPackage ../pkgs/vpn.nix { }) ];
 
+  nix.settings.stalled-download-timeout = lib.mkDefault 20;
+
   services.mihomo = {
     enable = true;
     tunMode = true;

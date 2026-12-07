@@ -19,7 +19,7 @@ let
     cmd = [ server.command ] ++ server.args;
     filetypes = fileTypes.${name};
     root_markers = server.rootMarkers or [ ];
-    init_options = server.settings or { };
+    settings = server.settings or { };
   };
   servers = lib.mapAttrs serverConfig tooling.servers;
   initLua = ''
@@ -69,9 +69,7 @@ let
       lua = { "${lib.getExe pkgs.stylua}", "--stdin-filepath", "%", "-" },
       sh = { "${lib.getExe pkgs.shfmt}", "-i", "2", "-" },
       bash = { "${lib.getExe pkgs.shfmt}", "-i", "2", "-" },
-      fish = function(bufnr)
-        return vim.system({ "${lib.getExe pkgs.fish}", "-c", "fish_indent" }, { stdin = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, true), "\n") .. "\n" }):wait().stdout
-      end,
+      fish = { "${lib.getExe pkgs.fish}", "-c", "fish_indent" },
     }
     vim.api.nvim_create_autocmd("BufWritePre", {
       callback = function(event)

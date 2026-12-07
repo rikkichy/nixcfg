@@ -82,7 +82,11 @@ function inspectTurn(
       if (name === "run_command") {
         ranCommand = true;
         const cmd = String(call.args?.CommandLine ?? call.args?.command ?? "");
-        if (/(?:^|[\s;&|])(?:rm|mv|cp|git\s+(?:rm|mv|checkout|restore|reset|merge|pull)|install|tee|sed\s+-i|nix\s+flake\s+update)\b/.test(cmd)) {
+        if (
+          /(?:^|[\s;&|])(?:rm|mv|cp|git\s+(?:rm|mv|checkout|restore|reset|merge|pull)|install|tee|sed\s+-i|nix\s+flake\s+update)\b|(?:^|[\s;&|])nh\b[^\n;&|]*\s(?:--update(?:-input)?|-[uU])(?:\b|=)/.test(
+            cmd,
+          )
+        ) {
           mutated = true;
         }
       } else if (editTools.has(name)) {

@@ -163,7 +163,18 @@ for await (const chunk of Bun.stdin.stream()) {
     if (!line) continue;
     try {
       const parsed = JSON.parse(line) as Record<string, unknown>;
-      void handleRequest(parsed);
+      void handleRequest(parsed).catch((error: unknown) => {
+        if (parsed.id !== undefined) {
+          send({
+            jsonrpc: "2.0",
+            id: parsed.id,
+            error: {
+              code: -32603,
+              message: error instanceof Error ? error.message : String(error),
+            },
+          });
+        }
+      });
     } catch {}
   }
 }

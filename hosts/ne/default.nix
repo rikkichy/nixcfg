@@ -19,6 +19,8 @@
       "spotify"
     ];
 
+  environment.variables.HOMEBREW_NO_ANALYTICS = "1";
+
   programs.fish.enable = true;
   security.pam.services.sudo_local = {
     touchIdAuth = true;

@@ -6,7 +6,6 @@
     trusted-public-keys = [ "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=" ];
     max-jobs = 2;
     cores = 8;
-    stalled-download-timeout = 20;
 
     auto-optimise-store = false;
 

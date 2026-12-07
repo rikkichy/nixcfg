@@ -91,7 +91,14 @@ in
         "ui.application.startup.showSplashScreen" = false;
       };
     };
-    CustomSystemPreferences."com.apple.SoftwareUpdate".CriticalUpdateInstall = true;
+    CustomSystemPreferences = {
+      "/Library/Preferences/com.apple.SoftwareUpdate" = {
+        AutomaticCheckEnabled = true;
+        ConfigDataInstall = true;
+        CriticalUpdateInstall = true;
+      };
+      "/Library/Preferences/com.apple.commerce".AutoUpdate = true;
+    };
   };
 
   environment.etc."nixcfg-chrome-default.mobileconfig".text =
@@ -132,14 +139,6 @@ in
           PersonalizedSmartReplies = false;
         };
         "com.apple.spatialphotosrelive".LocallyDisabled = true;
-        "com.apple.MobileAsset" = lib.genAttrs (
-          map (asset: "DownloadServerBaseURLOverride-com.apple.MobileAsset.UAF.${asset}") [
-            "FM.GenerativeModels"
-            "FM.Visual"
-            "Photos.MagicCleanup"
-            "Photos.SpatialPhotosRelive"
-          ]
-        ) (_: "https://127.0.0.1:9/");
       };
     in
     lib.generators.toPlist { escape = true; } {
@@ -173,7 +172,7 @@ in
           PayloadIdentifier = "${identifier}.preferences";
           PayloadUUID = "BC3CF256-1397-47FD-81B0-5F6A7394136E";
           PayloadVersion = 1;
-          PayloadDisplayName = "Apple Intelligence preferences and model downloads";
+          PayloadDisplayName = "Apple Intelligence preferences";
           PayloadContent = builtins.mapAttrs (_: settings: {
             Forced = [ { mcx_preference_settings = settings; } ];
           }) managedPreferences;

@@ -12,7 +12,7 @@ Firewall allows LAN application ports (including VBridger iFacialMocap UDP `4998
 - Split routing by TLS/QUIC SNI sniffing on port 443; unmatched traffic goes `MATCH,DIRECT`. Mihomo DNS is disabled (uses system DNS / LAN router ControlD DoQ). Traffic with encrypted SNI or literal IPs (e.g. Supercell TCP 9339) bypasses SNI domain rules.
 - Every scoped proxy rule is paired with a `REJECT` rule so failed proxies or unsupported UDP flows cannot fall through to `MATCH,DIRECT`.
 - Egress guard (`inet mihomo_guard`) blocks non-TUN public IPv4 and non-loopback IPv6 (except the `mihomo` service UID) and deliberately survives `systemctl stop mihomo` and live rollbacks. Recover from a broken routing config by booting a known-good generation, not flushing nftables.
-- Because the gVisor TUN accepts TCP connections locally, `hosts/nix/modules/system/nix.nix` sets `stalled-download-timeout = 20` so stalled substituters fail fast instead of waiting 300 s.
+- Because the gVisor TUN accepts TCP connections locally, `common/modules/nixos-mihomo.nix` sets `nix.settings.stalled-download-timeout = lib.mkDefault 20` across `nix` and `nixos-server` so stalled substituters fail fast instead of waiting 300 s.
 - Control surface: localhost `127.0.0.1:9090` with `curl --header @/run/mihomo-api.header` (no web dashboard, no runtime routing-mode/DIRECT toggle). Desktop picker: `SUPER + SHIFT + V` or `quickshell -c expressive ipc call desktop toggle vpn`. CLI: `vpn [status|subscription [primary|quattro]|list|use <regex>|select <exact>|ip]`. Selection persists in `/var/lib/private/mihomo/cache.db`.
 - Tunnel diagnosis: controller status is not tunnel proof; verify IPv4 address via `ip -br addr show mihomo` (`UP` with link-local IPv6 only is broken).
 

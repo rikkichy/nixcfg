@@ -471,7 +471,7 @@ main() {
   else
     mount /dev/mapper/cryptroot /mnt
     install -d -m 0755 /mnt/boot /mnt/etc /mnt/etc/nixos
-    mount "$esp" /mnt/boot
+    mount -o fmask=0077,dmask=0077 "$esp" /mnt/boot
   fi
   cp -a "$work/repo/." /mnt/etc/nixos/
   if [[ $host != nix ]]; then generate_hardware_config /mnt; fi

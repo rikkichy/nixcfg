@@ -16,7 +16,7 @@ What the installer enforces:
 - Refuses mounted disks, active device-mapper/RAID holders, swap, live-media backing devices, mounted Btrfs members, and unresolved usage; locks the target disk and rechecks identity/diskseq after `ERASE` confirmation.
 - Creates GPT + 4 GiB FAT32 ESP + LUKS2/XFS (`cryptroot`).
   - `nix`: tmpfs `/`, encrypted XFS at `/persist`, `/boot` mounted `fmask=0077,dmask=0077`, bind mounts for `/nix`, `/home`, and every directory in `preservation.preserveAt."/persist".directories`.
-  - `nixos-server`: persistent encrypted XFS at `/`.
+  - `nixos-server`: persistent encrypted XFS at `/`, `/boot` mounted `fmask=0077,dmask=0077`.
 - Builds an independent `ri`-owned Git checkout in `/mnt/etc/nixos` tracking `origin/main` (fetches objects rather than copying `.git`, preserving local tracked/nonignored edits and marking new files intent-to-add).
 - Generates `hosts/<host>/hardware.nix` **before** any bind mounts on `nix` (so Preservation mounts are never duplicated) after `udevadm trigger --action=change --settle`, and validates evaluated `cryptroot` + filesystem UUIDs against live `cryptsetup luksUUID` / `blkid`.
 - Desktop `nix` requires a protected backup of `/var/lib/sbctl` outside the checkout (validated for ownership, permissions, GUID, non-expired matching PK/KEK/db pairs, staged in `/run/nixcfg-install.*/sbctl`, restored to `/mnt/persist/var/lib/sbctl`). After `nixos-install`, verifies `/mnt/boot/EFI/systemd/systemd-bootx64.efi` and `/mnt/boot/EFI/BOOT/BOOTX64.EFI` with `sbverify` against the evaluated `cachyos-eac-signing-key` CA certificate.
