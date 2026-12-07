@@ -9,7 +9,14 @@ in
     boot.kernelPackages = lib.mkForce ((pkgs.linuxPackagesFor eac.kernel).extend (_: _: {
       inherit (config.boot.kernelPackages) cpupower;
     }));
-    hardware.nvidia.package = lib.mkForce (config.hardware.nvidia.package // { open = eac.nvidiaOpen; });
+    hardware.nvidia.package = lib.mkForce (eac.nvidiaUserspace // {
+      open = eac.nvidiaOpen;
+      mod = null;
+    });
+    assertions = [{
+      assertion = eac.nvidiaOpen.version == eacSystem.hardware.nvidia.package.version;
+      message = "CachyOS EAC NVIDIA modules ${eac.nvidiaOpen.version} do not match the EAC NVIDIA userspace driver ${eacSystem.hardware.nvidia.package.version}.";
+    }];
     programs.obs-studio.enableVirtualCamera = lib.mkForce false;
     security.lsm = [ "lockdown" "integrity" ];
     boot.kernelParams = [
@@ -19,11 +26,6 @@ in
       "sysctl.kernel.kexec_load_disabled=1"
     ];
   };
-
-  assertions = [{
-    assertion = eac.nvidiaOpen.version == config.hardware.nvidia.package.version;
-    message = "CachyOS EAC NVIDIA modules ${eac.nvidiaOpen.version} do not match the NVIDIA userspace driver ${config.hardware.nvidia.package.version}.";
-  }];
 
   boot.loader.limine = lib.mkIf (config.specialisation ? eac) {
     additionalFiles = {

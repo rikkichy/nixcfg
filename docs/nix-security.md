@@ -412,9 +412,10 @@ the CA certificate's SHA-256 fingerprint is
 The CachyOS repository keeps only the latest build, so a failed fetch means the pins need
 updating: take the current `linux-cachyos-eac`, `linux-cachyos-eac-nvidia-open` and
 `systemd-boot-cachyos-signed` from `https://mirror.cachyos.org/repo/x86_64/cachyos/`, verify
-their `.sig` files with that key, then update release, NVIDIA version and hashes together.
-Evaluation fails when the EAC NVIDIA modules differ from the userspace driver selected in
-`hosts/nix/boot.nix`; both must name the same version.
+their `.sig` files with that key, then update the release and hashes. Match the NVIDIA
+userspace pin in the same file to the signed module package's `nvidia-utils` dependency.
+The EAC specialisation checks the versions match; the regular boot keeps the driver
+selected in `hosts/nix/boot.nix`.
 
 Constraints:
 
@@ -450,7 +451,7 @@ chain. That protocol finds the entry through `BootOrder`. For Limine's generatio
 OBS virtual camera, pick a generation in the Limine menu instead. Adding the CA is a firmware
 trust change; switching this configuration on a new machine performs it.
 
-Acceptance in that boot: `uname -r` reports `7.3.5-2-cachyos-eac`,
+Acceptance in that boot: `uname -r` reports the pinned EAC release from `hosts/nix/pkgs/cachyos-eac.nix`,
 `/sys/kernel/security/lockdown` selects `[integrity]`, `/sys/kernel/security/lsm` lists
 `lockdown` and `bpf`, `/proc/sys/kernel/kexec_load_disabled` is `1`, `sudo sbctl status`
 reports Secure Boot enabled, and `nvidia-smi` works. The TPM event log

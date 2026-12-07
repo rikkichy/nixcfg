@@ -1,8 +1,8 @@
-{ lib, stdenvNoCC, fetchurl, zstd }:
+{ lib, stdenvNoCC, fetchurl, linuxPackages, zstd }:
 
 let
-  kernelVersion = "7.3.5";
-  release = "${kernelVersion}-2";
+  kernelVersion = "7.3.7";
+  release = "${kernelVersion}-3";
   modDirVersion = "${release}-cachyos-eac";
   kernelConfig = { MODULES = "y"; IP_NF_MATCH_RPFILTER = "m"; };
   configValue = option: kernelConfig.${option}
@@ -37,7 +37,7 @@ in
           pname = "linux-cachyos-eac";
           version = kernelVersion;
           src = fetchPackage "linux-cachyos-eac-${release}-x86_64"
-            "sha256-i5PoJSXsbmdX1rHY+yLGG0cJ+7YjmuqZEX6d+ZIHi/k=";
+            "sha256-HwFpVfMGTW0ui8KSYP62ps7hXAXOqGVqk1t1kNNNTMM=";
           installPhase = ''
             modules=usr/lib/modules/${modDirVersion}
             install -Dm644 $modules/vmlinuz $out/bzImage
@@ -80,9 +80,9 @@ in
 
   nvidiaOpen = unpack {
     pname = "linux-cachyos-eac-nvidia-open";
-    version = "620.73.04";
+    version = "620.85.02";
     src = fetchPackage "linux-cachyos-eac-nvidia-open-${release}-x86_64"
-      "sha256-HiU8372EjQTFLmm78gefNkCI6oF5v3FtxU/+POnTZb4=";
+      "sha256-3/l5p9AWC3tlnOW2xQ3ph7cXsAZ+ZGPOTxk/2hcqjfA=";
     installPhase = ''
       mkdir -p $out/lib/modules
       cp -r usr/lib/modules/${modDirVersion} $out/lib/modules/
@@ -90,6 +90,14 @@ in
         touch "''${module%.zst}.cer"
       done
     '';
+  };
+
+  nvidiaUserspace = linuxPackages.nvidiaPackages.mkDriver {
+    version = "620.85.02";
+    sha256_64bit = "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=";
+    openSha256 = "sha256-pMAfJikevW482raBJdRBfqMwP9tJemA2znTVJRumPCo=";
+    settingsSha256 = "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws=";
+    persistencedSha256 = "sha256-VpnStvOPKS7teaUY3enObBuDSaS4F1p71ZyXBV8T8as=";
   };
 
   systemdBoot = unpack {
