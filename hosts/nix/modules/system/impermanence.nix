@@ -104,12 +104,7 @@ in
   services.userborn = {
     enable = true;
     passwordFilesLocation = "/persist/etc";
-    importLegacyState = true;
   };
-  systemd.services.userborn-import-legacy.unitConfig.ConditionPathExists = lib.mkForce [
-    "/var/lib/nixos/uid-map"
-    "!/var/lib/userborn/previous-userborn.json"
-  ];
 
   boot.initrd.systemd.targets.initrd-preservation = {
     requiredBy = [ "initrd.target" ];

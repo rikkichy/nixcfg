@@ -1,18 +1,13 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 
 {
-  imports = [ ../../common/modules/nixos-limine.nix ];
-
   boot.loader.timeout = 1;
-  boot.loader.limine.secureBoot = {
-    enable = true;
-    autoGenerateKeys = false;
-    autoEnrollKeys.enable = false;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.systemd-boot = {
+    configurationLimit = 10;
+    editor = false;
   };
-  environment.systemPackages = [ config.boot.loader.limine.secureBoot.sbctl ];
-  boot.loader.limine.extraConfig = ''
-    measured_boot: yes
-  '';
+  environment.systemPackages = [ pkgs.sbctl ];
 
   boot.consoleLogLevel = 3;
   boot.initrd.kernelModules = [ "nvidia" "nvidia_modeset" "nvidia_drm" ];
@@ -25,8 +20,6 @@
     ForwardToConsole=yes
     MaxLevelConsole=notice
   '';
-  boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
-  hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;
 
   boot.kernelParams = [
     "quiet"
@@ -34,7 +27,6 @@
     "rd.udev.log_level=3"
     "rd.systemd.show_status=auto"
     "amd_iommu=force_isolation"
-    "iommu.passthrough=0"
     "amd_pstate=active"
     "split_lock_detect=off"
     "vsyscall=none"

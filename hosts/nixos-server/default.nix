@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
   imports = [
@@ -10,20 +10,15 @@
     ../../common/modules/nixos-mihomo.nix
     ./modules/system/services.nix
     ./modules/system/openbot.nix
-    ./modules/system/hysteria.nix
-    ./modules/system/attic.nix
-  ];
-
-  assertions = [
-    {
-      assertion =
-        !(config.systemd.services.mihomo-killswitch.enable or false)
-        || (!config.systemd.services.hysteria.enable && !config.services.atticd.enable);
-      message = "The Mihomo egress guard does not support public Hysteria2 or Attic ingress.";
-    }
   ];
 
   networking.hostName = "nixos-server";
+  nixpkgs.config.allowUnfreePredicate =
+    pkg:
+    builtins.elem (lib.getName pkg) [
+      "antigravity-cli"
+      "obsidian-headless"
+    ];
   networking.useDHCP = false;
   networking.firewall.enable = true;
 

@@ -28,7 +28,7 @@ Desktop nix uses a volatile tmpfs root with persistent system state and /home.
 The server keeps its persistent XFS root.
 The source checkout is never modified. Its reviewed HEAD and working files
 become an independent ri-owned checkout tracking the public origin/main.
-Local edits, deletions and nonignored new files are retained, including .omp.
+Local edits, deletions and nonignored new files are retained.
 Source Git hooks/configuration, result links and Python caches are not copied.
 Never keep plaintext secrets, private keys or identities in this checkout:
 path: flakes include ignored files even before this program starts.
@@ -386,7 +386,7 @@ verify_boot_devices() {
 
 main() {
   local mode=install selection identity current seq esp row password_status
-  local directories directory mode_bits backing target userborn command post_commands
+  local directories directory mode_bits backing target userborn command post_commands eac_ca efi
   local -a nixcmd=(nix --extra-experimental-features 'nix-command flakes')
   if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; return; fi
   if [[ ${1:-} == --list-disks || ${1:-} == --plan ]]; then mode=${1#--}; shift; fi
@@ -483,8 +483,12 @@ main() {
     chmod 0700 /mnt/persist/var/lib/sbctl
     validate_signing_state /mnt/persist/var/lib/sbctl
     nixos-install --root /mnt --flake path:/mnt/etc/nixos#nix --no-update-lock-file --no-root-passwd
-    sbverify --cert /mnt/persist/var/lib/sbctl/keys/db/db.pem /mnt/boot/efi/limine/BOOTX64.EFI ||
-      fail 'Installed Limine signature does not verify against the restored db certificate; do not reboot.'
+    eac_ca=$("${nixcmd[@]}" eval --raw --no-update-lock-file \
+      path:/mnt/etc/nixos#nixosConfigurations.nix.pkgs.cachyosKernels.cachyos-eac-signing-key)/cachyos-eac-ca.crt
+    for efi in /mnt/boot/EFI/systemd/systemd-bootx64.efi /mnt/boot/EFI/BOOT/BOOTX64.EFI; do
+      sbverify --cert "/mnt$eac_ca" "$efi" ||
+        fail "Installed systemd-boot signature ($efi) does not verify against the CachyOS EAC CA certificate; do not reboot."
+    done
     userborn=$("${nixcmd[@]}" eval --json --no-update-lock-file \
       path:/mnt/etc/nixos#nixosConfigurations.nix.config.systemd.services.userborn.serviceConfig)
     command=$(jq -er '.ExecStart' <<<"$userborn")

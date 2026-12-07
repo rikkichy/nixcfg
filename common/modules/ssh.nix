@@ -1,10 +1,6 @@
-{ lib, pkgs, ... }:
+{ lib, ... }:
 
 {
-  home.packages = [ pkgs.hysteria ];
-  xdg.configFile."hysteria/client.example.yaml".source =
-    ../dotfiles/hysteria/client.example.yaml;
-
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
@@ -24,17 +20,10 @@
       "nixos-server" = {
         HostName = "nixos-server.local";
         AddressFamily = "inet";
-      };
-      "nixos-server nixos-server-remote" = {
-        HostKeyAlias = "nixos-server.local";
         User = "ri";
         IdentityFile = "~/.ssh/nixos-server";
         IdentitiesOnly = true;
         ForwardAgent = true;
-      };
-      "nixos-server-remote" = {
-        HostName = "127.0.0.1";
-        Port = 2222;
       };
     };
   };

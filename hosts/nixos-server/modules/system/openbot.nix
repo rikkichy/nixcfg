@@ -34,7 +34,6 @@ let
   };
 in
 {
-  nixpkgs.config.allowUnfreePredicate = pkg: lib.getName pkg == "obsidian-headless";
   environment.systemPackages = [ pkgs.obsidian-headless ];
   system.fsPackages = [ pkgs.bindfs ];
 

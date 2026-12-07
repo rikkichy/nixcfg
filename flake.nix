@@ -32,6 +32,21 @@
       flake = false;
     };
 
+    mattpocock-skills = {
+      url = "github:mattpocock/skills";
+      flake = false;
+    };
+
+    impeccable = {
+      url = "github:pbakaus/impeccable";
+      flake = false;
+    };
+
+    ponytail = {
+      url = "github:DietrichGebert/ponytail";
+      flake = false;
+    };
+
     waydroid-nvidia = {
       url = "github:yigexuanmu/waydroid-nvidia-nix/28a092527b56f3ddba4592083bc7154d84599d79";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -39,7 +54,7 @@
   };
 
   outputs =
-    { self, nixpkgs, home-manager, ... }@inputs:
+    { nixpkgs, home-manager, ... }@inputs:
     let
       nixcfgPath = "/etc/nixos";
       system = "x86_64-linux";
@@ -52,24 +67,16 @@
       };
 
       overlay = import ./hosts/nix/pkgs/overlay.nix { inherit inputs; };
-      desktopPkgs = self.nixosConfigurations.nix.pkgs;
-      cacheTargets = {
-        inherit (desktopPkgs) tg-ws-proxy google-sans-rounded vpn;
-      };
     in
     {
-      cacheTargets.${system} = cacheTargets;
-      packages.${system} = cacheTargets // {
+      packages.${system} = {
         install = pkgs.callPackage ./install.nix { };
         filen = pkgs.callPackage ./common/pkgs/filen.nix { };
-        hysteria-setup = pkgs.callPackage ./hysteria-setup.nix { };
-        attic-setup = pkgs.callPackage ./attic-setup.nix { };
         secureboot-setup = pkgs.callPackage ./secureboot-setup.nix { };
         vts-opendeck = inputs.vts-opendeck.packages.${system}.default;
       };
       packages.aarch64-darwin = {
         filen = darwinPkgs.callPackage ./common/pkgs/filen.nix { };
-        hysteria-setup = darwinPkgs.callPackage ./hysteria-setup.nix { };
       };
 
       nixosConfigurations.nixos-server = nixpkgs.lib.nixosSystem {
@@ -104,6 +111,8 @@
         specialArgs = { inherit inputs nixcfgPath; };
         modules = [
           ./hosts/nix
+          inputs.nix-cachyos-kernel.nixosModules.cachyos-eac
+          inputs.nix-cachyos-kernel.nixosModules.epic-eac
 
           { nixpkgs.overlays = [ overlay inputs.nix-cachyos-kernel.overlays.pinned ]; }
 

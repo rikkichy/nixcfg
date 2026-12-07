@@ -5,11 +5,12 @@ import { cpus, loadavg, totalmem } from "node:os";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-const output = (file, args) => run(file, args, { timeout: 3000 }).then(({ stdout }) => stdout, () => "");
-const gib = (bytes) => `${(bytes / 2 ** 30).toFixed(1)} GiB`;
+const output = (file: string, args: string[]) => run(file, args, { timeout: 3000 }).then(({ stdout }) => stdout, () => "");
+const gib = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1)} GiB`;
 const mac = process.platform === "darwin";
+const psBin = process.env.PS_BIN || (mac ? "/bin/ps" : "ps");
 
-async function macCoreTiers() {
+async function macCoreTiers(): Promise<string[]> {
   const levelCount = Number((await output("/usr/sbin/sysctl", ["-n", "hw.nperflevels"])).trim());
   if (!Number.isSafeInteger(levelCount) || levelCount < 2) return [];
 
@@ -26,8 +27,11 @@ async function macCoreTiers() {
   return tiers.every(Boolean) ? tiers : [];
 }
 
-async function cpu() {
-  const sample = () => cpus().reduce((s, { times: t }) => ({ idle: s.idle + t.idle, total: s.total + t.user + t.nice + t.sys + t.idle + t.irq }), { idle: 0, total: 0 });
+async function cpu(): Promise<string> {
+  const sample = () => cpus().reduce((s, { times: t }) => ({
+    idle: s.idle + t.idle,
+    total: s.total + t.user + t.nice + t.sys + t.idle + t.irq,
+  }), { idle: 0, total: 0 });
   const before = sample();
   await Bun.sleep(500);
   const after = sample();
@@ -37,30 +41,31 @@ async function cpu() {
   return `CPU: ${cores}, ${busy.toFixed(0)}% busy, load average ${loadavg().map((n) => n.toFixed(1)).join(" ")}`;
 }
 
-async function memory() {
+async function memory(): Promise<string> {
   if (mac) {
     const [free, swap, level] = await Promise.all([
       output("/usr/bin/memory_pressure", ["-Q"]),
       output("/usr/sbin/sysctl", ["-n", "vm.swapusage"]),
       output("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]),
     ]);
-    const pressure = { 1: "normal", 2: "warning", 4: "critical" }[level.trim()] ?? "unknown";
+    const pressure = ({ "1": "normal", "2": "warning", "4": "critical" } as Record<string, string>)[level.trim()] ?? "unknown";
     return `Memory: ${gib(totalmem())} total, ${/free percentage: (\d+%)/.exec(free)?.[1] ?? "unknown"} free, pressure ${pressure}, swap used ${/used = (\S+)/.exec(swap)?.[1] ?? "unknown"}`;
   }
   const info = await readFile("/proc/meminfo", "utf8");
-  const kib = (key) => Number(new RegExp(`^${key}:\\s+(\\d+)`, "m").exec(info)?.[1]) * 1024;
+  const kib = (key: string) => Number(new RegExp(`^${key}:\\s+(\\d+)`, "m").exec(info)?.[1]) * 1024;
   const stalled = /some avg10=([\d.]+)/.exec(await readFile("/proc/pressure/memory", "utf8").catch(() => ""))?.[1];
   return `Memory: ${gib(totalmem())} total, ${gib(kib("MemAvailable"))} available, swap used ${gib(kib("SwapTotal") - kib("SwapFree"))}, pressure ${stalled === undefined ? "unknown" : `${stalled}% stalled over 10 s`}`;
 }
 
-async function gpu() {
+async function gpu(): Promise<string> {
   if (mac) {
     const io = await output("/usr/sbin/ioreg", ["-r", "-d", "1", "-c", "IOAccelerator"]);
-    const field = (name) => new RegExp(`"${name}" ?= ?"?([^",}\\n]+)`).exec(io)?.[1];
+    const field = (name: string) => new RegExp(`"${name}" ?= ?"?([^",}\\n]+)`).exec(io)?.[1];
     const used = field("In use system memory");
     return `GPU: ${field("model") ?? "unknown"} (${field("gpu-core-count") ?? "?"} cores), ${field("Device Utilization %") ?? "?"}% busy, ${used ? gib(Number(used)) : "unknown"} memory in use`;
   }
-  const rows = (await output("nvidia-smi", ["--query-gpu=name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"])).trim();
+  const args = ["--query-gpu=name,utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"];
+  const rows = ((await output("nvidia-smi", args)) || (await output("/run/current-system/sw/bin/nvidia-smi", args))).trim();
   if (!rows) return "GPU: no NVIDIA GPU readout (nvidia-smi unavailable)";
   return rows.split("\n").map((row) => {
     const [name, busy, used, total] = row.split(", ");
@@ -68,8 +73,8 @@ async function gpu() {
   }).join("\n");
 }
 
-async function top() {
-  const rows = (await output("/bin/ps", ["-Ao", "pid=,pcpu=,rss=,comm="])).trim().split("\n").flatMap((line) => {
+async function top(): Promise<string> {
+  const rows = (await output(psBin, ["-Ao", "pid=,pcpu=,rss=,comm="])).trim().split("\n").flatMap((line) => {
     const m = /^\s*(\d+)\s+([\d.]+)\s+(\d+)\s+(.+)$/.exec(line);
     return m ? [{ pid: m[1], cpu: m[2], bytes: Number(m[3]) * 1024, name: basename(m[4]) }] : [];
   });
@@ -77,17 +82,88 @@ async function top() {
   return `Largest processes: ${rows.slice(0, 5).map((p) => `${p.name} (pid ${p.pid}) ${gib(p.bytes)}, ${p.cpu}% CPU`).join("; ")}`;
 }
 
-export default function (pi) {
-  pi.registerTool({
+const TOOLS = [
+  {
     name: "system_load",
-    label: "System load",
     description: "Show this machine's current CPU, memory, and GPU load and its largest processes. Call it before starting resource-heavy work, such as video or image processing, ML inference, large builds, or parallel jobs. Size the work to leave headroom: run one heavy job at a time, limit thread counts, and do not start it while memory pressure is not normal.",
-    parameters: pi.zod.object({}),
-    loadMode: "essential",
-    approval: "read",
-    async execute() {
-      const lines = await Promise.all([cpu(), memory(), gpu(), top()]);
-      return { content: [{ type: "text", text: lines.join("\n") }] };
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
     },
-  });
+  },
+];
+
+function send(msg: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify(msg)}\n`);
+}
+
+async function handleRequest(req: Record<string, unknown>): Promise<void> {
+  const id = req.id;
+  const method = typeof req.method === "string" ? req.method : "";
+  const params = (req.params && typeof req.params === "object") ? req.params as Record<string, unknown> : {};
+
+  if (method === "notifications/initialized" || method === "notifications/cancelled") return;
+
+  if (method === "initialize") {
+    const protocolVersion = typeof params.protocolVersion === "string" ? params.protocolVersion : "2024-11-05";
+    send({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        protocolVersion,
+        capabilities: { tools: {} },
+        serverInfo: { name: "nixcfg-system-load", version: "1.0.0" },
+      },
+    });
+    return;
+  }
+
+  if (method === "ping") {
+    send({ jsonrpc: "2.0", id, result: {} });
+    return;
+  }
+
+  if (method === "tools/list") {
+    send({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
+    return;
+  }
+
+  if (method === "tools/call") {
+    const name = typeof params.name === "string" ? params.name : "";
+    if (name !== "system_load") {
+      send({ jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown tool: ${name}` } });
+      return;
+    }
+    const lines = await Promise.all([cpu(), memory(), gpu(), top()]);
+    send({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        content: [{ type: "text", text: lines.join("\n") }],
+        isError: false,
+      },
+    });
+    return;
+  }
+
+  if (id !== undefined) {
+    send({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } });
+  }
+}
+
+const decoder = new TextDecoder();
+let buffer = "";
+for await (const chunk of Bun.stdin.stream()) {
+  buffer += decoder.decode(chunk, { stream: true });
+  let nl: number;
+  while ((nl = buffer.indexOf("\n")) !== -1) {
+    const line = buffer.slice(0, nl).trim();
+    buffer = buffer.slice(nl + 1);
+    if (!line) continue;
+    try {
+      const parsed = JSON.parse(line) as Record<string, unknown>;
+      void handleRequest(parsed);
+    } catch {}
+  }
 }

@@ -1,23 +1,9 @@
 {
-  config,
-  osConfig,
   lib,
   pkgs,
-  nixcfgPath,
   ...
 }:
 let
-  tooling = import ./language-servers.nix {
-    inherit
-      lib
-      pkgs
-      osConfig
-      nixcfgPath
-      ;
-  };
-  omp = pkgs.writeShellScriptBin "omp" ''
-    exec ${lib.getExe pkgs.bun} x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config ${../../.omp/config.yml} "$@"
-  '';
   starshipSettings = builtins.fromTOML (builtins.readFile ../dotfiles/starship.toml);
   sovietPrompt = (pkgs.formats.toml { }).generate "starship-soviet.toml" (
     lib.recursiveUpdate starshipSettings {
@@ -174,8 +160,9 @@ let
 in
 
 {
+  imports = [ ./antigravity.nix ];
+
   home.packages = with pkgs; [
-    omp
     age
     btop
     git
@@ -194,59 +181,6 @@ in
   ];
 
   fonts.fontconfig.enable = pkgs.stdenv.hostPlatform.isLinux;
-
-  home.file.".omp/agent/rules/nixcfg-host.md".text = ''
-    ---
-    alwaysApply: true
-    ---
-    # Local configured identity
-
-    - Local configured host: ${osConfig.networking.hostName} (${pkgs.stdenv.hostPlatform.system})
-    - Configured primary user: ${config.home.username}
-    - Configuration model: ${
-      if pkgs.stdenv.hostPlatform.isDarwin then "nix-darwin" else "NixOS"
-    } + Home Manager
-    - Configured desktop: ${
-      if pkgs.stdenv.hostPlatform.isDarwin then
-        "macOS desktop"
-      else if osConfig.programs.hyprland.enable then
-        "Hyprland (Wayland)"
-      else
-        "none"
-    }
-
-    These values identify the local installed Nix configuration, not the current
-    process user, session working directory or a remote SSH target. Verify live
-    identity when an operation depends on it.
-  '';
-
-  home.file.".omp/agent/extensions/nixcfg-execution.js".source = ../dotfiles/omp/nixcfg-execution.js;
-  home.file.".omp/agent/extensions/larp.js".source = ../dotfiles/omp/larp.js;
-  home.file.".omp/agent/extensions/public-ip.js".source = ../dotfiles/omp/public-ip.js;
-  home.file.".omp/agent/extensions/antigravity-context.js".source = ../dotfiles/omp/antigravity-context.js;
-  home.file.".omp/agent/extensions/system-load.js".source = ../dotfiles/omp/system-load.js;
-  home.file.".omp/agent/AGENTS.md".text = ''
-    Before resource-heavy work (video/image processing, ML inference, large builds, benchmarks,
-    parallel jobs): must call `system_load`, size work to its readout.
-  '';
-
-  home.file.".omp/agent/lsp.json".text = builtins.toJSON {
-    servers =
-      lib.mapAttrs (
-        _: server:
-        server
-        // {
-          settings = server.settings or { };
-        }
-      ) tooling.servers
-      // {
-        nil.disabled = true;
-        pyright.disabled = true;
-        pylsp.disabled = true;
-        ty.disabled = true;
-        typescript-native.disabled = true;
-      };
-  };
 
   programs.direnv = {
     enable = true;
@@ -268,13 +202,8 @@ in
 
   programs.fish = {
     enable = true;
-    shellInit = lib.mkAfter ''
-      fish_add_path --global --path --move ${omp}/bin
-    '';
     shellAbbrs = {
       lg = "lazygit";
-      pic = "omp --continue";
-      pir = "omp --resume";
       gd = "git diff";
       ga = "git add .";
       gc = "git commit -am";

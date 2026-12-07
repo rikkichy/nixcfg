@@ -10,14 +10,6 @@ final: prev: {
   waydroid-pinch = final.callPackage ./waydroid-pinch { };
   strata = final.callPackage ./strata.nix { };
   openbot = final.callPackage ./openbot.nix { };
-  cachyos-eac = final.callPackage ./cachyos-eac.nix { };
-
-  epic-games-launcher = prev.epic-games-launcher.override {
-    fetchurl = _: final.fetchurl {
-      url = "https://content-download-egs.distro.on.epicgames.com/Builds/EGLv2/0.125.0%2Bg9b596b0/Linux/EpicGamesLauncher-x86_64.deb";
-      hash = "sha256-FLFVUdAzcdcLOpDeHrU7fYoURwA9rGqTv/V7EaJ4THI=";
-    };
-  };
 
   discord = prev.discord.override {
     unwrappedDiscord = prev.discord.unwrappedDiscord.overrideAttrs (old: {

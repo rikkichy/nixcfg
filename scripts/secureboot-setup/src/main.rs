@@ -18,8 +18,8 @@ use std::time::Duration;
 const EFI: &str = "/sys/firmware/efi/efivars";
 const STATE: &str = "/var/lib/sbctl";
 const BACKUP: &str = "/var/lib/sbctl/before-enrollment";
-const IMAGE: &str = "/boot/efi/limine/BOOTX64.EFI";
-const CONFIG: &str = "/boot/limine/limine.conf";
+const IMAGE: &str = "/boot/EFI/systemd/systemd-bootx64.efi";
+const CONFIG: &str = "/boot/loader/loader.conf";
 const X509: [u8; 16] = [0xa1, 0x59, 0xc0, 0xa5, 0xe4, 0x94, 0xa7, 0x4a, 0x87, 0xb5, 0xab, 0x15, 0x5c, 0x2b, 0xf0, 0x72];
 const SHA256: [u8; 16] = [0x26, 0x16, 0xc4, 0xc1, 0x4c, 0x50, 0x92, 0x40, 0xac, 0xa9, 0x41, 0xf9, 0x36, 0x93, 0x43, 0x28];
 type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
@@ -235,7 +235,9 @@ fn backup(session: &Session) -> Result<()> {
         if variable(name, directory)?.is_none() { return Err("Missing original KEK/db snapshot; review vendor trust before setup".into()); }
     }
     if backup.exists() {
-        if !backup.join("BOOTX64.EFI").is_file() || !backup.join("limine.conf").is_file() { return Err("Incomplete existing backup; inspect it instead of replacing it".into()); }
+        let has_systemd_boot = backup.join("systemd-bootx64.efi").is_file() && backup.join("loader.conf").is_file();
+        let has_limine = backup.join("BOOTX64.EFI").is_file() && backup.join("limine.conf").is_file();
+        if !has_systemd_boot && !has_limine { return Err("Incomplete existing backup; inspect it instead of replacing it".into()); }
         println!("Preserving existing backup: {BACKUP}");
         return Ok(());
     }
@@ -335,8 +337,8 @@ fn restore_dbx(session: &Session) -> Result<()> {
     let output = std::str::from_utf8(&output)?;
     let mut digests = output.split(|ch: char| ch.is_whitespace() || (!ch.is_alphanumeric() && ch != '_'))
         .filter(|word| word.len() == 64 && word.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    let hash = digests.next().ok_or("Limine Authenticode digest is unavailable or revoked")?;
-    if digests.next().is_some() || revoked.contains(sha256(hash)?.as_slice()) { return Err("Limine Authenticode digest is unavailable or revoked".into()); }
+    let hash = digests.next().ok_or("systemd-boot Authenticode digest is unavailable or revoked")?;
+    if digests.next().is_some() || revoked.contains(sha256(hash)?.as_slice()) { return Err("systemd-boot Authenticode digest is unavailable or revoked".into()); }
     check_eventlog(&session.run(Command::new("tpm2_eventlog").arg("/sys/kernel/security/tpm0/binary_bios_measurements"), true)?, &revoked)?;
     session.confirm(&format!("Restore missing dbx with {} checked factory revocations (not necessarily the latest updates)?", revocations.len()))?;
     let temporary = tempfile::Builder::new().prefix("nixcfg-dbx-").tempdir_in("/run")?;
@@ -409,17 +411,17 @@ fn enroll(session: &Session) -> Result<()> {
 }
 
 fn activate(session: &Session, repository: &Path) -> Result<()> {
-    session.confirm("Activate the reviewed checkout with nh os switch and update signed EFI boot files?")?;
+    session.confirm("Install boot files from the reviewed checkout with nh os boot?")?;
     let mut flake = OsString::from("path:");
     flake.push(repository);
-    session.run(Command::new("nh").args(["os", "switch", "--bypass-root-check", "--no-rom", "--hostname", "nix"]).arg(flake), false)?;
+    session.run(Command::new("nh").args(["os", "boot", "--bypass-root-check", "--no-rom", "--hostname", "nix"]).arg(flake), false)?;
     Ok(())
 }
 fn firmware_step(enrolled: bool) {
     if enrolled {
         println!("Keys are enrolled. In BIOS: keep Custom mode, enable Secure Boot, and select Maximum Security / Deny Execute. Do not restore factory keys.");
     } else {
-        println!("Limine installation completed without a post-install hash/signature check. In BIOS: remove ONLY PK to enter Setup Mode, retaining KEK/db/dbx. Keep Secure Boot disabled.");
+        println!("In BIOS: remove ONLY PK to enter Setup Mode, retaining KEK/db/dbx. Keep Secure Boot disabled.");
         println!("MSI: Reset To Setup Mode deletes ALL keys. If no explicit PK-only action exists, stop rather than using it.");
         println!("Keep a working recovery ISO/console, LUKS passphrase and encrypted offline key backup before changing firmware.");
     }
@@ -439,7 +441,7 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
     }
     if Path::new("/etc/sbctl/sbctl.conf").exists() { return Err("Custom sbctl configuration requires separate review; this helper uses the standard key paths".into()); }
     if !io::stdin().is_terminal() { return Err("Interactive terminal required; use --status for read-only checks".into()); }
-    if !Path::new(IMAGE).is_file() || !Path::new(CONFIG).is_file() { return Err("Expected the installed x86_64 Limine boot files under /boot".into()); }
+    if !Path::new(IMAGE).is_file() || !Path::new(CONFIG).is_file() { return Err("Expected the installed x86_64 systemd-boot files under /boot".into()); }
     let repository = fs::canonicalize(repository)?;
     root_owned(Path::new(STATE), false)?;
     if repository.starts_with(STATE) || Path::new(STATE).starts_with(&repository) { return Err("The checkout must not contain or reside in the private signing directory".into()); }
@@ -448,9 +450,9 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
     }
     let mut attribute = OsString::from("path:");
     attribute.push(&repository);
-    attribute.push("#nixosConfigurations.nix.config.boot.loader.limine.secureBoot.enable");
+    attribute.push("#nixosConfigurations.nix.config.cachyos-eac.enable");
     let enabled = session.run(Command::new("nix").args(["eval", "--json"]).arg(attribute), true)?;
-    if std::str::from_utf8(&enabled)?.trim() != "true" { return Err("This checkout must enable native Limine Secure Boot for host nix".into()); }
+    if std::str::from_utf8(&enabled)?.trim() != "true" { return Err("This checkout must enable cachyos-eac for host nix".into()); }
     if !Path::new(STATE).join("keys").exists() {
         if Path::new(STATE).exists() && fs::read_dir(STATE)?.next().transpose()?.is_some() {
             return Err("sbctl state exists without keys; restore it instead of creating a new identity".into());
@@ -469,13 +471,13 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
         return Err("Signing GUID is invalid".into());
     }
     backup(session)?;
-    activate(session, &repository)?;
     if local_key_present(session, "PK")? {
         if !local_key_present(session, "KEK")? || !local_key_present(session, "db")? || firmware("dbx")?.is_empty() {
             return Err("Local PK is enrolled but trust/revocations are incomplete; inspect before further writes".into());
         }
+        activate(session, &repository)?;
         if firmware("SecureBoot")? == [1] {
-            println!("Secure Boot is enabled; local keys are enrolled. Installed Limine was not verified. Still confirm MSI Maximum Security / Deny Execute in BIOS.");
+            println!("Secure Boot is enabled; local keys are enrolled. Installed systemd-boot was not verified. Still confirm MSI Maximum Security / Deny Execute in BIOS.");
         } else { firmware_step(true); }
         return Ok(());
     }
@@ -483,11 +485,12 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
     session.confirm("Confirm a working recovery ISO/console, LUKS passphrase, and a protected offline backup of /var/lib/sbctl before firmware writes?")?;
     restore_dbx(session)?;
     enroll(session)?;
+    activate(session, &repository)?;
     firmware_step(true);
     Ok(())
 }
 
-const HELP: &str = "usage: nixcfg-secureboot-setup [-h] [--status] [repository]\n\nGuided setup for this repository's installed NixOS/Limine desktop.\n\npositional arguments:\n  repository  reviewed checkout (default: /etc/nixos)\n\noptions:\n  -h, --help  show this help message and exit\n  --status    read-only Secure Boot status\n\nUses native sbctl. No key rotation, automatic PK deletion, firmware enforcement\ntoggle or reboot. Rerun after each BIOS step.";
+const HELP: &str = "usage: nixcfg-secureboot-setup [-h] [--status] [repository]\n\nGuided setup for this repository's installed NixOS desktop.\n\npositional arguments:\n  repository  reviewed checkout (default: /etc/nixos)\n\noptions:\n  -h, --help  show this help message and exit\n  --status    read-only Secure Boot status\n\nUses native sbctl. No key rotation, automatic PK deletion, firmware enforcement\ntoggle or reboot. Rerun after each BIOS step.";
 fn arguments() -> Result<Option<(PathBuf, bool)>> {
     let mut repository = None;
     let mut status = false;
