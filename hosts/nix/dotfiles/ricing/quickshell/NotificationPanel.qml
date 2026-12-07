@@ -129,8 +129,8 @@ Item {
         implicitHeight: cardContent.implicitHeight + 28
         radius: compact ? Theme.radiusLarge : Theme.radiusMedium
         color: critical ? Theme.tertiaryContainer : compact ? Theme.surfaceContainer : Theme.surfaceContainerHigh
-        border.width: critical || compact ? 1 : 0
-        border.color: critical ? Theme.tertiary : Theme.outlineVariant
+        border.width: critical ? 1 : 0
+        border.color: Theme.tertiary
         Accessible.role: Accessible.Grouping
         Accessible.name: notification ? notification.appName + ": " + notification.summary : "Notification"
 
