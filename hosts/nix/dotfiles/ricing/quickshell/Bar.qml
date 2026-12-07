@@ -21,8 +21,8 @@ PanelWindow {
         top: true
         bottom: true
     }
-    implicitWidth: 80
-    exclusiveZone: 80
+    implicitWidth: 72
+    exclusiveZone: 72
     color: "transparent"
     WlrLayershell.namespace: "expressive-bar"
     WlrLayershell.layer: WlrLayer.Top
@@ -56,184 +56,253 @@ PanelWindow {
             outputAudio.volume = Math.max(0, Math.min(1, outputAudio.volume + delta));
     }
 
-    component RailButton: ExpressiveButton {
-        width: 56
-        anchors.horizontalCenter: parent.horizontalCenter
-        onActiveFocusChanged: {
-            if (!activeFocus)
-                return;
-            const top = mapToItem(rail, 0, 0).y;
-            if (top < scroll.contentY)
-                scroll.contentY = top;
-            else if (top + height > scroll.contentY + scroll.height)
-                scroll.contentY = top + height - scroll.height;
+    component CapsuleButton: ExpressiveButton {
+        id: capsuleButton
+        width: 48
+        implicitWidth: 48
+        implicitHeight: 48
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        background: Rectangle {
+            radius: capsuleButton.down ? Theme.radiusSmall : capsuleButton.checked ? 16 : 24
+            color: capsuleButton.prominent ? Theme.primary
+                : capsuleButton.checked ? Theme.secondaryContainer
+                : capsuleButton.hovered ? Theme.surfaceContainerHighest
+                : "transparent"
+            border.width: capsuleButton.visualFocus ? 2 : 0
+            border.color: Theme.primary
+            Behavior on radius {
+                enabled: !Theme.reducedMotion
+                SpringAnimation {
+                    spring: 4
+                    damping: 0.8
+                    epsilon: 0.05
+                }
+            }
+            Behavior on color {
+                enabled: !Theme.morphing
+                ColorAnimation {
+                    duration: Theme.motionDuration
+                }
+            }
         }
     }
 
-    Flickable {
-        id: scroll
-        anchors.fill: parent
-        anchors.topMargin: 12
-        anchors.bottomMargin: 12
-        clip: true
-        contentWidth: width
-        contentHeight: rail.height
-        boundsBehavior: Flickable.StopAtBounds
-        flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: ScrollBar {
-            policy: scroll.contentHeight > scroll.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+    Item {
+        id: rail
+        anchors {
+            fill: parent
+            topMargin: 12
+            bottomMargin: 12
+        }
+        Keys.onEscapePressed: {
+            bar.trayExpanded = false;
+            trayToggle.forceActiveFocus();
         }
 
-        Item {
-            id: rail
-            width: scroll.width
-            height: Math.max(scroll.height, 2 * Math.max(120, controlCenterButton.height + workspaceButtons.height + 16) + clockButton.height + 24)
-            Keys.onEscapePressed: {
-                bar.trayExpanded = false;
-                trayToggle.forceActiveFocus();
+        Rectangle {
+            id: workspaceCapsule
+            visible: bar.occupiedWorkspaces.length > 0
+            anchors {
+                top: parent.top
+                horizontalCenter: parent.horizontalCenter
             }
+            width: 56
+            height: Math.min(workspaceList.implicitHeight + 8, Math.max(56, clockButton.y - 12))
+            radius: 28
+            color: Theme.surfaceContainer
+            clip: true
 
-            RailButton {
-                id: controlCenterButton
-                anchors.top: clockButton.bottom
-                anchors.topMargin: 8
-                iconName: "boxicons-slider-filled"
-                checked: shell.panel === "control" && shell.panelScreen === bar.screen
-                description: "Control Center" + (bar.outputAudio ? ", volume " + Math.round(bar.outputAudio.volume * 100) + "%" + (bar.outputAudio.muted ? ", muted" : "") + ". Scroll to adjust volume; right click or M to mute" : "")
-                onClicked: shell.togglePanel("control", bar.screen, controlCenterButton)
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped: if (bar.outputAudio)
-                        bar.outputAudio.muted = !bar.outputAudio.muted
+            Flickable {
+                id: workspaceScroll
+                anchors {
+                    fill: parent
+                    margins: 4
                 }
-                WheelHandler {
-                    onWheel: event => {
-                        bar.changeVolume(event.angleDelta.y / 120 * 0.05);
-                        event.accepted = true;
-                    }
+                clip: true
+                contentWidth: width
+                contentHeight: workspaceList.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                flickableDirection: Flickable.VerticalFlick
+                ScrollBar.vertical: ScrollBar {
+                    policy: workspaceScroll.contentHeight > workspaceScroll.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                 }
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_M && bar.outputAudio) {
-                        bar.outputAudio.muted = !bar.outputAudio.muted;
-                        event.accepted = true;
-                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
-                        bar.changeVolume(event.key === Qt.Key_Up ? 0.05 : -0.05);
-                        event.accepted = true;
-                    }
-                }
-            }
 
-            Column {
-                id: workspaceButtons
-                width: parent.width
-                anchors.top: controlCenterButton.bottom
-                anchors.topMargin: 8
-                spacing: 4
-                Repeater {
-                    model: ScriptModel {
-                        comparisonMode: ObjectComparison.Identity
-                        values: bar.occupiedWorkspaces
-                    }
-                    delegate: RailButton {
-                        id: workspaceButton
-                        required property var modelData
-                        readonly property bool selected: modelData === bar.activeWorkspace
-                        readonly property string workspaceIcon: modelData.name === "special:communication" ? "boxicons-message-circle-dots-2-filled" : modelData.name === "special:music" ? "boxicons-music-library-filled" : modelData.id < 0 ? "boxicons-layers-filled" : ""
-                        implicitHeight: selected ? 56 : 48
-                        checked: selected
-                        prominent: selected
-                        text: workspaceIcon ? "" : String(modelData.id)
-                        description: "Workspace " + modelData.name + "\n" + modelData.toplevels.values.map(window => window.title).join("\n")
-                        onClicked: modelData.activate()
-                        background: Rectangle {
-                            radius: workspaceButton.down ? Theme.radiusSmall : height / 2
-                            color: workspaceButton.selected ? Theme.primary : workspaceButton.modelData.urgent ? Theme.tertiaryContainer : workspaceButton.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                            border.width: workspaceButton.visualFocus ? 2 : 0
-                            border.color: Theme.outline
-                            Behavior on radius {
+                Column {
+                    id: workspaceList
+                    width: workspaceScroll.width
+                    spacing: 4
+                    Repeater {
+                        model: ScriptModel {
+                            comparisonMode: ObjectComparison.Identity
+                            values: bar.occupiedWorkspaces
+                        }
+                        delegate: CapsuleButton {
+                            id: workspaceButton
+                            required property var modelData
+                            readonly property bool selected: modelData === bar.activeWorkspace
+                            readonly property string workspaceIcon: modelData.name === "special:communication" ? "boxicons-message-circle-dots-2-filled" : modelData.name === "special:music" ? "boxicons-music-library-filled" : modelData.id < 0 ? "boxicons-layers-filled" : ""
+                            implicitHeight: selected ? 56 : 48
+                            checked: selected
+                            prominent: selected
+                            text: workspaceIcon ? "" : String(modelData.id)
+                            description: "Workspace " + modelData.name + "\n" + modelData.toplevels.values.map(window => window.title).join("\n")
+                            onClicked: modelData.activate()
+                            onActiveFocusChanged: {
+                                if (!activeFocus)
+                                    return;
+                                const top = mapToItem(workspaceList, 0, 0).y;
+                                if (top < workspaceScroll.contentY)
+                                    workspaceScroll.contentY = top;
+                                else if (top + height > workspaceScroll.contentY + workspaceScroll.height)
+                                    workspaceScroll.contentY = top + height - workspaceScroll.height;
+                            }
+                            background: Rectangle {
+                                radius: workspaceButton.down ? Theme.radiusSmall : 24
+                                color: workspaceButton.selected ? Theme.primary : workspaceButton.modelData.urgent ? Theme.tertiaryContainer : workspaceButton.hovered ? Theme.surfaceContainerHighest : "transparent"
+                                border.width: workspaceButton.visualFocus ? 2 : 0
+                                border.color: Theme.outline
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: Theme.motionDuration
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                Behavior on color {
+                                    enabled: !Theme.morphing
+                                    ColorAnimation {
+                                        duration: Theme.motionDuration
+                                    }
+                                }
+                            }
+                            contentItem: Item {
+                                Text {
+                                    anchors.fill: parent
+                                    visible: !workspaceButton.workspaceIcon
+                                    text: workspaceButton.text
+                                    color: workspaceButton.selected ? Theme.textOnPrimary : workspaceButton.modelData.urgent ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
+                                    font.family: Theme.fontFamily
+                                    font.styleName: workspaceButton.selected ? "Bold Rounded" : "Rounded"
+                                    font.pixelSize: 17
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                BoxIcon {
+                                    anchors.centerIn: parent
+                                    width: 22
+                                    height: 22
+                                    visible: workspaceButton.workspaceIcon !== ""
+                                    name: workspaceButton.workspaceIcon
+                                    tint: workspaceButton.selected ? Theme.textOnPrimary : workspaceButton.modelData.urgent ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
+                                }
+                            }
+                            Behavior on implicitHeight {
                                 NumberAnimation {
                                     duration: Theme.motionDuration
                                     easing.type: Easing.OutCubic
                                 }
                             }
-                            Behavior on color {
-                                enabled: !Theme.morphing
-                                ColorAnimation {
-                                    duration: Theme.motionDuration
-                                }
-                            }
-                        }
-                        contentItem: Item {
-                            Text {
-                                anchors.fill: parent
-                                visible: !workspaceButton.workspaceIcon
-                                text: workspaceButton.text
-                                color: workspaceButton.selected ? Theme.textOnPrimary : workspaceButton.modelData.urgent ? Theme.textOnTertiaryContainer : Theme.textOnSurface
-                                font.family: Theme.fontFamily
-                                font.styleName: workspaceButton.selected ? "Bold Rounded" : "Rounded"
-                                font.pixelSize: 18
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            BoxIcon {
-                                anchors.centerIn: parent
-                                visible: workspaceButton.workspaceIcon !== ""
-                                name: workspaceButton.workspaceIcon
-                                tint: workspaceButton.selected ? Theme.textOnPrimary : workspaceButton.modelData.urgent ? Theme.textOnTertiaryContainer : Theme.textOnSurface
-                            }
-                        }
-                        Behavior on implicitHeight {
-                            NumberAnimation {
-                                duration: Theme.motionDuration
-                                easing.type: Easing.OutCubic
-                            }
                         }
                     }
                 }
             }
+        }
 
-            Rectangle {
-                id: trayCapsule
-                property real expansion: bar.trayExpanded ? 1 : 0
-                Behavior on expansion {
+        ExpressiveButton {
+            id: clockButton
+            anchors.centerIn: parent
+            width: 56
+            implicitWidth: 56
+            implicitHeight: 92
+            checked: shell.panel === "calendar" && shell.panelScreen === bar.screen
+            description: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy, HH:mm") + ". Open calendar"
+            onClicked: shell.togglePanel("calendar", bar.screen, clockButton)
+            background: Rectangle {
+                radius: clockButton.down ? Theme.radiusMedium : clockButton.checked ? Theme.radiusLarge : 28
+                color: clockButton.checked ? Theme.secondaryContainer : clockButton.hovered ? Theme.surfaceContainerHigh : Theme.surfaceContainer
+                border.width: clockButton.visualFocus ? 2 : 0
+                border.color: Theme.primary
+                Behavior on radius {
                     enabled: !Theme.reducedMotion
                     SpringAnimation {
-                        spring: 3.04
-                        damping: 0.2495
-                        mass: 0.5
-                        epsilon: 0.001
+                        spring: 4
+                        damping: 0.8
+                        epsilon: 0.05
                     }
                 }
-                property real inkOpacity: bar.trayExpanded ? 1 : 0
-                Behavior on inkOpacity {
-                    enabled: !Theme.reducedMotion
-                    SpringAnimation {
-                        spring: 3.2
-                        damping: 0.16
-                        mass: 0.125
-                        epsilon: 0.001
+                Behavior on color {
+                    enabled: !Theme.morphing
+                    ColorAnimation {
+                        duration: Theme.motionDuration
                     }
                 }
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: notificationsButton.top
-                anchors.bottomMargin: 8
-                width: notificationsButton.width
-                height: trayToggle.height + trayViewport.height
-                radius: width / 2 - (width / 2 - Theme.radiusMedium) * Math.max(0, Math.min(1, expansion))
-                color: Theme.surfaceContainerHigh
+            }
+            contentItem: Text {
+                text: Qt.formatDateTime(clock.date, "HH\nmm")
+                color: clockButton.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                font.family: Theme.fontFamily
+                font.styleName: "Bold Rounded"
+                font.pixelSize: 26
+                font.weight: Font.DemiBold
+                lineHeight: 0.94
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+
+        Rectangle {
+            id: bottomCapsule
+            property real expansion: bar.trayExpanded ? 1 : 0
+            Behavior on expansion {
+                enabled: !Theme.reducedMotion
+                SpringAnimation {
+                    spring: 3.04
+                    damping: 0.2495
+                    mass: 0.5
+                    epsilon: 0.001
+                }
+            }
+            property real inkOpacity: bar.trayExpanded ? 1 : 0
+            Behavior on inkOpacity {
+                enabled: !Theme.reducedMotion
+                SpringAnimation {
+                    spring: 3.2
+                    damping: 0.16
+                    mass: 0.125
+                    epsilon: 0.001
+                }
+            }
+            anchors {
+                bottom: parent.bottom
+                horizontalCenter: parent.horizontalCenter
+            }
+            width: 56
+            height: bottomColumn.implicitHeight + 8
+            radius: 28
+            color: Theme.surfaceContainer
+
+            Column {
+                id: bottomColumn
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    margins: 4
+                }
+                spacing: 4
+
                 ScrollView {
                     id: trayViewport
-                    readonly property real maximumHeight: Math.max(48, notificationsButton.y - trayToggle.height - 32)
-                    anchors.top: parent.top
+                    readonly property real fixedBottomHeight: trayToggle.height + notificationsButton.height + controlCenterButton.height + 16
+                    readonly property real maximumHeight: Math.max(48, rail.height - (clockButton.y + clockButton.height) - fixedBottomHeight - 16)
                     width: parent.width
-                    height: Math.min(maximumHeight, Math.min(trayIcons.implicitHeight + 8, maximumHeight) * Math.max(0, trayCapsule.expansion))
-                    topPadding: 4
-                    bottomPadding: 4
+                    height: Math.min(maximumHeight, Math.min(trayIcons.implicitHeight + 4, maximumHeight) * Math.max(0, bottomCapsule.expansion))
+                    topPadding: 2
+                    bottomPadding: 2
                     clip: true
                     enabled: bar.trayExpanded
                     visible: height > 0
                     contentWidth: availableWidth
-                    opacity: Math.max(0, Math.min(1, trayCapsule.inkOpacity))
+                    opacity: Math.max(0, Math.min(1, bottomCapsule.inkOpacity))
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     Column {
                         id: trayIcons
@@ -241,10 +310,8 @@ PanelWindow {
                         spacing: 4
                         Repeater {
                             model: SystemTray.items
-                            delegate: ExpressiveButton {
+                            delegate: CapsuleButton {
                                 id: trayButton
-                                width: 48
-                                anchors.horizontalCenter: parent.horizontalCenter
                                 required property var modelData
                                 description: modelData.tooltipTitle || modelData.title || modelData.id
                                 checked: modelData.status === Status.NeedsAttention
@@ -252,7 +319,7 @@ PanelWindow {
                                 contentItem: Item {
                                     Image {
                                         anchors.centerIn: parent
-                                        width: Math.min(24, parent.width, parent.height)
+                                        width: Math.min(22, parent.width, parent.height)
                                         height: width
                                         source: trayButton.modelData.icon
                                         sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
@@ -262,7 +329,7 @@ PanelWindow {
                                 TrayMenu {
                                     id: trayMenu
                                     menuHandle: trayButton.modelData.menu
-                                    x: trayButton.width + 8
+                                    x: trayButton.width + 12
                                     y: 0
                                 }
                                 TapHandler {
@@ -291,10 +358,9 @@ PanelWindow {
                         }
                     }
                 }
-                RailButton {
+
+                CapsuleButton {
                     id: trayToggle
-                    anchors.bottom: parent.bottom
-                    implicitHeight: notificationsButton.implicitHeight
                     checked: bar.trayExpanded
                     enabled: SystemTray.items.values.length > 0
                     description: (bar.trayExpanded ? "Fold" : "Show") + " system tray · " + SystemTray.items.values.length + " items"
@@ -302,8 +368,10 @@ PanelWindow {
                     contentItem: Item {
                         BoxIcon {
                             anchors.centerIn: parent
+                            width: 20
+                            height: 20
                             name: "boxicons-chevron-up-filled"
-                            tint: trayToggle.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                            tint: trayToggle.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
                             rotation: bar.trayExpanded ? 180 : 0
                             Behavior on rotation {
                                 enabled: !Theme.reducedMotion
@@ -317,54 +385,79 @@ PanelWindow {
                         }
                     }
                 }
-            }
 
-            RailButton {
-                id: clockButton
-                implicitHeight: 88
-                anchors.verticalCenter: parent.verticalCenter
-                checked: shell.panel === "calendar" && shell.panelScreen === bar.screen
-                description: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy, HH:mm") + ". Open calendar"
-                onClicked: shell.togglePanel("calendar", bar.screen, clockButton)
-                contentItem: Text {
-                    text: Qt.formatDateTime(clock.date, "HH\nmm")
-                    color: clockButton.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
-                    font.family: Theme.fontFamily
-                    font.styleName: "Bold Rounded"
-                    font.pixelSize: 27
-                    font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-            }
-
-            RailButton {
-                id: notificationsButton
-                anchors.bottom: clockButton.top
-                anchors.bottomMargin: 8
-                iconName: shell.notifications.dnd ? "boxicons-bell-slash-filled" : shell.notifications.count > 0 ? "boxicons-bell-filled" : "boxicons-bell-check-filled"
-                checked: shell.panel === "notifications" && shell.panelScreen === bar.screen
-                description: (shell.notifications.dnd ? "Do not disturb. " : "") + shell.notifications.count + " notifications"
-                onClicked: shell.togglePanel("notifications", bar.screen, notificationsButton)
-                Rectangle {
-                    visible: shell.notifications.count > 0
-                    z: 1
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: 10
-                    anchors.verticalCenterOffset: -10
-                    width: Math.max(18, countLabel.implicitWidth + 8)
-                    height: 18
-                    radius: 9
-                    color: Theme.surfaceContainerHighest
-                    Text {
-                        id: countLabel
+                CapsuleButton {
+                    id: notificationsButton
+                    iconName: shell.notifications.dnd ? "boxicons-bell-slash-filled" : shell.notifications.count > 0 ? "boxicons-bell-filled" : "boxicons-bell-check-filled"
+                    checked: shell.panel === "notifications" && shell.panelScreen === bar.screen
+                    description: (shell.notifications.dnd ? "Do not disturb. " : "") + shell.notifications.count + " notifications"
+                    onClicked: shell.togglePanel("notifications", bar.screen, notificationsButton)
+                    Rectangle {
+                        visible: shell.notifications.count > 0
+                        z: 1
                         anchors.centerIn: parent
-                        text: shell.notifications.count > 9 ? "9+" : shell.notifications.count
-                        color: Theme.textOnSurface
-                        font.family: Theme.fontFamily
-                        font.styleName: "Rounded"
-                        font.pixelSize: 10
-                        font.bold: true
+                        anchors.horizontalCenterOffset: 10
+                        anchors.verticalCenterOffset: -10
+                        width: Math.max(18, countLabel.implicitWidth + 8)
+                        height: 18
+                        radius: 9
+                        color: Theme.primary
+                        Text {
+                            id: countLabel
+                            anchors.centerIn: parent
+                            text: shell.notifications.count > 9 ? "9+" : shell.notifications.count
+                            color: Theme.textOnPrimary
+                            font.family: Theme.fontFamily
+                            font.styleName: "Rounded"
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                    }
+                }
+
+                CapsuleButton {
+                    id: controlCenterButton
+                    iconName: "boxicons-slider-filled"
+                    checked: shell.panel === "control" && shell.panelScreen === bar.screen
+                    description: "Control Center" + (bar.outputAudio ? ", volume " + Math.round(bar.outputAudio.volume * 100) + "%" + (bar.outputAudio.muted ? ", muted" : "") + ". Scroll to adjust volume; right click or M to mute" : "")
+                    onClicked: shell.togglePanel("control", bar.screen, controlCenterButton)
+                    Rectangle {
+                        visible: bar.outputAudio?.muted ?? false
+                        z: 1
+                        anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: 10
+                        anchors.verticalCenterOffset: 10
+                        width: 14
+                        height: 14
+                        radius: 7
+                        color: Theme.error
+                        BoxIcon {
+                            anchors.centerIn: parent
+                            width: 9
+                            height: 9
+                            name: "boxicons-x-filled"
+                            tint: Theme.surface
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: if (bar.outputAudio)
+                            bar.outputAudio.muted = !bar.outputAudio.muted
+                    }
+                    WheelHandler {
+                        onWheel: event => {
+                            bar.changeVolume(event.angleDelta.y / 120 * 0.05);
+                            event.accepted = true;
+                        }
+                    }
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_M && bar.outputAudio) {
+                            bar.outputAudio.muted = !bar.outputAudio.muted;
+                            event.accepted = true;
+                        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                            bar.changeVolume(event.key === Qt.Key_Up ? 0.05 : -0.05);
+                            event.accepted = true;
+                        }
                     }
                 }
             }
