@@ -4,9 +4,9 @@ import QtQuick.Window
 
 Slider {
     id: control
-    property real handleLength: 40
-    property real endRadius: Theme.radiusMedium
-    property color inactiveColor: Theme.surfaceContainerHighest
+    property real handleLength: 52
+    property real endRadius: Theme.radiusSmall
+    property color inactiveColor: Theme.secondaryContainer
     readonly property bool firstActive: horizontal && !mirrored
     readonly property Item activeTrack: firstActive ? beforeTrack : afterTrack
     readonly property Item inactiveTrack: firstActive ? afterTrack : beforeTrack
@@ -40,7 +40,7 @@ Slider {
         id: movement
         target: control
         property: "displayedPosition"
-        duration: 140
+        duration: 150
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
     }
@@ -64,8 +64,8 @@ Slider {
     background: Item {
         x: control.horizontal ? control.leftPadding : (control.width - width) / 2
         y: control.vertical ? control.topPadding : (control.height - height) / 2
-        width: control.horizontal ? control.availableWidth : 32
-        height: control.vertical ? control.availableHeight : 32
+        width: control.horizontal ? control.availableWidth : 40
+        height: control.vertical ? control.availableHeight : 40
         readonly property real extent: control.horizontal ? width : height
         readonly property real split: control.displayedPosition * (extent - 4)
         Segment {
@@ -80,20 +80,18 @@ Slider {
     component Segment: Rectangle {
         required property int index
         readonly property bool activeSegment: (index === 0) === control.firstActive
-        readonly property real offset: index === 0 ? 0 : Math.min(parent.extent, parent.split + 4 + 5)
-        readonly property real length: Math.max(0, index === 0 ? parent.split - 5 : parent.extent - offset)
+        readonly property real offset: index === 0 ? 0 : Math.min(parent.extent, parent.split + 4 + 6)
+        readonly property real length: Math.max(0, index === 0 ? parent.split - 6 : parent.extent - offset)
         x: control.horizontal ? offset : 0
         y: control.vertical ? offset : 0
         width: control.horizontal ? length : parent.width
         height: control.vertical ? length : parent.height
-        radius: 3
-        topLeftRadius: index === 0 ? control.endRadius : 3
-        topRightRadius: (control.vertical ? index === 0 : index === 1) ? control.endRadius : 3
-        bottomLeftRadius: (control.vertical ? index === 1 : index === 0) ? control.endRadius : 3
-        bottomRightRadius: index === 1 ? control.endRadius : 3
+        radius: 2
+        topLeftRadius: index === 0 ? control.endRadius : 2
+        topRightRadius: (control.vertical ? index === 0 : index === 1) ? control.endRadius : 2
+        bottomLeftRadius: (control.vertical ? index === 1 : index === 0) ? control.endRadius : 2
+        bottomRightRadius: index === 1 ? control.endRadius : 2
         color: control.enabled ? (activeSegment ? Theme.primary : control.inactiveColor) : Theme.textOnSurface
-        border.width: !activeSegment && control.enabled ? 1 : 0
-        border.color: Theme.borderSubtle
         opacity: control.enabled ? 1 : activeSegment ? 0.38 : 0.12
     }
     handle: Item {

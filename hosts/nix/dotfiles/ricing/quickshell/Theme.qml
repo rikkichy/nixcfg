@@ -9,6 +9,7 @@ Singleton {
     property var previousPalette: ({})
     property real morph: 1
     readonly property bool morphing: morph < 1
+    property real popScale: 1
     readonly property var fallbacks: ({
             surface: "#141218",
             surfaceContainer: "#211f26",
@@ -49,17 +50,14 @@ Singleton {
     readonly property color outline: role("outline")
     readonly property color outlineVariant: role("outlineVariant")
     readonly property color error: role("error")
-    readonly property color borderSubtle: Qt.rgba(outlineVariant.r, outlineVariant.g, outlineVariant.b, 0.72)
-    readonly property color errorContainer: Qt.rgba(error.r, error.g, error.b, 0.16)
     readonly property string fontFamily: "Google Sans Flex"
-    readonly property string monoFamily: "DepartureMono Nerd Font"
     readonly property var externalProcessEnvironment: ({ QT_SCALE_FACTOR: null })
     property bool reducedMotion: Quickshell.env("QS_REDUCED_MOTION") === "1"
-    readonly property int motionDuration: reducedMotion ? 0 : 160
-    readonly property int radiusSmall: 8
-    readonly property int radiusMedium: 12
-    readonly property int radiusLarge: 20
-    readonly property int radiusExtraLarge: 20
+    readonly property int motionDuration: reducedMotion ? 0 : 200
+    readonly property int radiusSmall: 12
+    readonly property int radiusMedium: 20
+    readonly property int radiusLarge: 28
+    readonly property int radiusExtraLarge: 36
 
     function channels(color) {
         return { color, r: color.r, g: color.g, b: color.b };
@@ -86,8 +84,10 @@ Singleton {
         morphAnimation.stop();
         morph = animate ? 0 : 1;
         palette = next;
-        if (animate)
+        if (animate) {
             morphAnimation.start();
+            popAnimation.restart();
+        }
     }
 
     NumberAnimation {
@@ -98,6 +98,25 @@ Singleton {
         duration: 220
         easing.type: Easing.BezierSpline
         easing.bezierCurve: [0.2, 0, 0, 1, 1, 1]
+    }
+    SequentialAnimation {
+        id: popAnimation
+        NumberAnimation {
+            target: theme
+            property: "popScale"
+            to: 0.88
+            duration: 90
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: theme
+            property: "popScale"
+            to: 1
+            duration: 420
+            easing.type: Easing.OutElastic
+            easing.amplitude: 1
+            easing.period: 0.4
+        }
     }
 
     FileView {

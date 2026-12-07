@@ -4,9 +4,9 @@ import QtQuick.Window
 
 ComboBox {
     id: control
-    implicitHeight: 48
-    padding: 14
-    spacing: 10
+    implicitHeight: 56
+    padding: 16
+    spacing: 12
     readonly property real inlinePadding: Math.min(padding, width / 4)
     readonly property real arrowPadding: Math.min(width - inlinePadding, inlinePadding + (indicator?.width ?? 0) + spacing)
     leftPadding: mirrored ? arrowPadding : inlinePadding
@@ -14,7 +14,7 @@ ComboBox {
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     font.family: Theme.fontFamily
-    font.pixelSize: 14
+    font.pixelSize: 16
     font.styleName: "Rounded"
 
     contentItem: Text {
@@ -27,7 +27,7 @@ ComboBox {
         elide: Text.ElideRight
     }
     indicator: BoxIcon {
-        width: Math.min(18, control.width - 2 * control.inlinePadding, control.height)
+        width: Math.min(implicitWidth, control.width - 2 * control.inlinePadding, control.height)
         height: width
         x: control.availableWidth <= 0 ? (control.width - width) / 2
             : control.mirrored ? control.inlinePadding : control.width - width - control.inlinePadding
@@ -38,22 +38,22 @@ ComboBox {
         tint: Theme.textOnSurfaceVariant
         Behavior on rotation {
             NumberAnimation {
-                duration: Theme.reducedMotion ? 0 : 140
+                duration: Theme.reducedMotion ? 0 : 150
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
             }
         }
     }
     background: Rectangle {
-        radius: Theme.radiusMedium
+        radius: height / 2
         color: Theme.surfaceContainerHighest
-        border.width: control.visualFocus ? 2 : 1
-        border.color: control.visualFocus ? Theme.primary : Theme.borderSubtle
+        border.width: control.visualFocus ? 2 : 0
+        border.color: Theme.primary
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
             color: Theme.textOnSurface
-            opacity: control.down ? 0.1 : control.hovered ? 0.06 : 0
+            opacity: control.down ? 0.1 : control.hovered ? 0.08 : 0
         }
     }
     delegate: ItemDelegate {
@@ -85,8 +85,8 @@ ComboBox {
     popup: Popup {
         y: control.height + 4
         width: control.width
-        height: Math.min(list.contentHeight + topPadding + bottomPadding, 260, Math.max(0, control.Window.height - 16))
-        padding: 6
+        height: Math.min(list.contentHeight + topPadding + bottomPadding, 280, Math.max(0, control.Window.height - 16))
+        padding: 8
         margins: 8
         popupType: Popup.Item
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
