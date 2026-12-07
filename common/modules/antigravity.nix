@@ -12,17 +12,22 @@ let
   psBin = if pkgs.stdenv.hostPlatform.isDarwin then "/bin/ps" else "${pkgs.procps}/bin/ps";
 
   nixcfgPlugin = pkgs.runCommandLocal "agy-plugin-nixcfg" { } ''
-    mkdir -p "$out/rules"
+    mkdir -p "$out/rules" "$out/skills"
     cp ${
       pkgs.writeText "plugin.json" (
         builtins.toJSON {
           name = "nixcfg";
           displayName = "nixcfg Host Environment";
           version = "1.0.0";
-          description = "Host identity and resource rules, execution-context SessionStart hook, public-IP/VPN PreToolUse guard, nixcfg doc-check Stop hook, and system_load MCP server.";
+          description = "Host identity and resource rules, custom skills, execution-context SessionStart hook, public-IP/VPN PreToolUse guard, nixcfg doc-check Stop hook, and system_load MCP server.";
         }
       )
     } "$out/plugin.json"
+    for skill in "${../dotfiles/antigravity/skills}"/*; do
+      if [ -f "$skill/SKILL.md" ]; then
+        cp -a "$skill" "$out/skills/$(basename "$skill")"
+      fi
+    done
     cp ${
       pkgs.writeText "hooks.json" (
         builtins.toJSON {
