@@ -178,6 +178,10 @@ rules:
   - DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com,REJECT
   - DOMAIN-SUFFIX,oauth2.googleapis.com,PROXY
   - DOMAIN-SUFFIX,oauth2.googleapis.com,REJECT
+  - DOMAIN-SUFFIX,www.googleapis.com,PROXY
+  - DOMAIN-SUFFIX,www.googleapis.com,REJECT
+  - DOMAIN,googleapis.com,PROXY
+  - DOMAIN,googleapis.com,REJECT
   - DOMAIN-SUFFIX,daily-cloudcode-pa.googleapis.com,PROXY
   - DOMAIN-SUFFIX,daily-cloudcode-pa.googleapis.com,REJECT
   - DOMAIN-SUFFIX,aicode.googleapis.com,PROXY
