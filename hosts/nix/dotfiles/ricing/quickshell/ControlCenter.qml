@@ -882,24 +882,36 @@ Item {
                     }
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 4
-                        Layout.rightMargin: 4
-                        spacing: 10
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        spacing: 12
                         visible: internet.networkService
-                        BoxIcon {
-                            name: "boxicons-wifi-filled"
-                            tint: root.wifiOn ? Theme.primary : Theme.textOnSurfaceVariant
+                        Rectangle {
+                            Layout.preferredWidth: 38
+                            Layout.preferredHeight: 38
+                            radius: 19
+                            color: root.wifiOn ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                width: 20
+                                height: 20
+                                name: "boxicons-wifi-filled"
+                                tint: root.wifiOn ? Theme.primary : Theme.textOnSurfaceVariant
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 2
                             Label {
                                 Layout.fillWidth: true
                                 text: "Wi-Fi"
+                                font.pixelSize: 15
                                 font.styleName: "Bold Rounded"
                             }
                             Label {
                                 Layout.fillWidth: true
+                                font.pixelSize: 13
                                 color: Theme.textOnSurfaceVariant
                                 text: !root.hasWifi ? "No Wi-Fi adapter" : !Networking.wifiHardwareEnabled ? "Blocked by hardware"
                                     : wifiRequest.running ? (root.requestedWifi ? "Turning on…" : "Turning off…") : root.wifiOn ? "On" : "Off"
@@ -1083,23 +1095,35 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 4
-                        Layout.rightMargin: 4
-                        spacing: 10
-                        BoxIcon {
-                            name: "boxicons-bluetooth-filled"
-                            tint: root.adapter && root.adapter.enabled ? Theme.primary : Theme.textOnSurfaceVariant
+                        Layout.leftMargin: 12
+                        Layout.rightMargin: 12
+                        spacing: 12
+                        Rectangle {
+                            Layout.preferredWidth: 38
+                            Layout.preferredHeight: 38
+                            radius: 19
+                            color: root.adapter && root.adapter.enabled ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                width: 20
+                                height: 20
+                                name: "boxicons-bluetooth-filled"
+                                tint: root.adapter && root.adapter.enabled ? Theme.primary : Theme.textOnSurfaceVariant
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 2
                             Label {
                                 Layout.fillWidth: true
                                 text: "Bluetooth"
+                                font.pixelSize: 15
                                 font.styleName: "Bold Rounded"
                             }
                             Label {
                                 Layout.fillWidth: true
+                                font.pixelSize: 13
                                 color: root.adapter && root.adapter.state === BluetoothAdapterState.Blocked ? Theme.error : Theme.textOnSurfaceVariant
                                 text: !root.adapter ? "No Bluetooth adapter"
                                     : root.adapter.state === BluetoothAdapterState.Blocked ? "Blocked by hardware"
