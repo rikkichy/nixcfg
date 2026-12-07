@@ -9,15 +9,15 @@ Menu {
     property QsMenuEntry sourceEntry
     title: sourceEntry ? sourceEntry.text : ""
     enabled: !sourceEntry || sourceEntry.enabled
-    width: 288
+    width: 280
     height: Math.min(480, contentItem.implicitHeight + topPadding + bottomPadding)
-    padding: 8
+    padding: 6
     margins: 8
     overlap: 4
     popupType: Popup.Window
     font.family: Theme.fontFamily
     font.styleName: "Rounded"
-    font.pixelSize: 16
+    font.pixelSize: 14
     background: MenuStyle.Surface {}
     enter: MenuStyle.Enter {}
     exit: MenuStyle.Exit {}

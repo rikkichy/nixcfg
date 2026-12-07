@@ -4,8 +4,10 @@ import QtQuick.Shapes
 
 QtObject {
     component Surface: Rectangle {
-        radius: 28
-        color: Theme.surface
+        radius: Theme.radiusLarge
+        color: Theme.surfaceContainer
+        border.width: 1
+        border.color: Theme.borderSubtle
     }
     component RowBackground: Rectangle {
         required property T.AbstractButton button
@@ -13,14 +15,14 @@ QtObject {
         property bool first: false
         property bool last: false
         property bool keyboardFocus: button.visualFocus
-        radius: selected || button.highlighted || button.hovered ? 16 : 4
-        topLeftRadius: first ? 20 : radius
+        radius: Theme.radiusSmall
+        topLeftRadius: first ? Theme.radiusMedium : radius
         topRightRadius: topLeftRadius
-        bottomLeftRadius: last ? 20 : radius
+        bottomLeftRadius: last ? Theme.radiusMedium : radius
         bottomRightRadius: bottomLeftRadius
         color: button.hovered || button.highlighted && !selected ? Theme.surfaceContainerHighest : selected ? Theme.surfaceContainerHigh : "transparent"
         border.width: keyboardFocus && button.highlighted ? 1 : 0
-        border.color: Theme.outline
+        border.color: Theme.primary
         opacity: button.enabled ? 1 : 0.38
     }
     component RowContent: Item {
@@ -31,14 +33,14 @@ QtObject {
         property url iconSource
         readonly property bool leading: selected || partial || iconSource.toString() !== ""
         implicitHeight: 24
-        implicitWidth: label.implicitWidth + (leading ? 32 : 0)
+        implicitWidth: label.implicitWidth + (leading ? 30 : 0)
         opacity: button.enabled ? 1 : 0.38
         Text {
             id: label
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: !button.mirrored && parent.leading ? 32 : 0
-            anchors.rightMargin: button.mirrored && parent.leading ? 32 : 0
+            anchors.leftMargin: !button.mirrored && parent.leading ? 30 : 0
+            anchors.rightMargin: button.mirrored && parent.leading ? 30 : 0
             anchors.verticalCenter: parent.verticalCenter
             text: button.text
             font: button.font
@@ -46,7 +48,7 @@ QtObject {
             elide: Text.ElideRight
         }
         Item {
-            width: Math.min(20, parent.width, parent.height)
+            width: Math.min(18, parent.width, parent.height)
             height: width
             x: button.mirrored ? parent.width - width : 0
             anchors.verticalCenter: parent.verticalCenter
@@ -60,7 +62,7 @@ QtObject {
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width * (partial ? 0.6 : 0.4)
-                height: parent.height * (partial ? 0.1 : 0.4)
+                height: parent.height * (partial ? 0.12 : 0.4)
                 radius: height / 2
                 color: Theme.textOnSurface
                 visible: partial || selected && radio
@@ -72,7 +74,7 @@ QtObject {
                 visible: selected && !partial && !radio
                 ShapePath {
                     fillColor: "transparent"
-                    strokeColor: Theme.textOnSurface
+                    strokeColor: Theme.primary
                     scale: Qt.size(checkmark.width / 20, checkmark.height / 20)
                     strokeWidth: checkmark.width / 10
                     capStyle: ShapePath.RoundCap
@@ -94,31 +96,29 @@ QtObject {
     component Enter: Transition {
         NumberAnimation {
             property: "scale"
-            from: 0.94
+            from: 0.96
             to: 1
-            duration: Theme.reducedMotion ? 0 : 150
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
+            duration: Theme.reducedMotion ? 0 : 130
+            easing.type: Easing.OutCubic
         }
         NumberAnimation {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.reducedMotion ? 0 : 150
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: [0.31, 0.94, 0.34, 1, 1, 1]
+            duration: Theme.reducedMotion ? 0 : 130
+            easing.type: Easing.OutCubic
         }
     }
     component Exit: Transition {
         NumberAnimation {
             property: "scale"
             to: 0.98
-            duration: Theme.reducedMotion ? 0 : 100
+            duration: Theme.reducedMotion ? 0 : 90
         }
         NumberAnimation {
             property: "opacity"
             to: 0
-            duration: Theme.reducedMotion ? 0 : 100
+            duration: Theme.reducedMotion ? 0 : 90
         }
     }
 }

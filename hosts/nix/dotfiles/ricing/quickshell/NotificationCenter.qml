@@ -74,8 +74,22 @@ Scope {
             property bool active: true
             property bool popup: false
             property bool removing: false
+            property bool held: false
             property string screenName: ""
             property date receivedAt: new Date()
+
+            function setHeld(activeHold) {
+                held = !!activeHold;
+                if (held) {
+                    expiration.stop();
+                } else if (popup && active && !removing) {
+                    const timeout = notification.expireTimeout;
+                    if (timeout !== 0 && notification.urgency !== NotificationUrgency.Critical) {
+                        expiration.interval = Math.min(3000, timeout < 0 ? 3000 : Math.max(1000, timeout));
+                        expiration.restart();
+                    }
+                }
+            }
 
             function refresh() {
                 if (removing || !active)
@@ -85,6 +99,8 @@ Scope {
                 screenName = screen ? screen.name : "";
                 popup = !root.dnd;
                 expiration.stop();
+                if (held)
+                    return;
                 const timeout = notification.expireTimeout;
                 if (timeout !== 0 && notification.urgency !== NotificationUrgency.Critical) {
                     expiration.interval = timeout < 0 ? 7000 : Math.max(1, timeout);
@@ -100,7 +116,7 @@ Scope {
             Timer {
                 id: expiration
                 onTriggered: {
-                    if (entry.active)
+                    if (entry.active && !entry.held)
                         entry.notification.expire();
                 }
             }
@@ -143,6 +159,7 @@ Scope {
                 function onClosed(reason) {
                     entry.active = false;
                     entry.popup = false;
+                    entry.held = false;
                     expiration.stop();
                     if (reason !== NotificationCloseReason.Expired || entry.notification.transient)
                         root.remove(entry, false);
@@ -165,11 +182,11 @@ Scope {
                 right: true
             }
             margins {
-                top: 16
-                right: 16
+                top: 12
+                right: 12
             }
-            implicitWidth: Math.max(160, Math.min(412, modelData.width - 112))
-            implicitHeight: Math.min(popupColumn.implicitHeight, modelData.height - 32)
+            implicitWidth: Math.max(160, Math.min(392, modelData.width - 88))
+            implicitHeight: Math.min(popupColumn.implicitHeight, modelData.height - 24)
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "expressive-notification"
             WlrLayershell.layer: WlrLayer.Top
@@ -183,7 +200,7 @@ Scope {
                 Column {
                     id: popupColumn
                     width: popupWindow.width
-                    spacing: 12
+                    spacing: 10
                     Repeater {
                         model: ScriptModel {
                             comparisonMode: ObjectComparison.Identity
@@ -207,10 +224,10 @@ Scope {
     property bool audioArmed: false
     property var osdScreen: null
     property bool osdVisible: false
-    property rect osdAnchor: Qt.rect(12, 12, 56, 88)
+    property rect osdAnchor: Qt.rect(8, 10, 48, 48)
     property real lastVolume: -1
     property bool lastMuted: false
-    readonly property bool soundOpen: shell.panel === "sound"
+    readonly property bool soundOpen: shell.panel === "sound" || shell.panel === "microphone"
     onSoundOpenChanged: {
         if (soundOpen) {
             osdVisible = false;
@@ -241,8 +258,8 @@ Scope {
             osdScreen = root.shell.focusedScreen;
             if (!osdRail)
                 return;
-            const clock = osdRail.triggerForPanel("calendar");
-            osdAnchor = clock.mapToItem(osdRail.contentItem, 0, 0, clock.width, clock.height);
+            const speaker = osdRail.triggerForPanel("sound");
+            osdAnchor = speaker.mapToItem(osdRail.contentItem, 0, 0, speaker.width, speaker.height);
         }
         osdVisible = true;
         osdTimeout.restart();
@@ -281,9 +298,9 @@ Scope {
     }
     Timer {
         id: osdTimeout
-        interval: 600
+        interval: 2000
         onTriggered: {
-            if (volumeSlider.pressed || muteButton.pressed || settingsButton.pressed)
+            if (volumeSlider.pressed || muteButton.pressed || settingsButton.pressed || osdHover.hovered)
                 restart();
             else
                 root.osdVisible = false;
@@ -298,10 +315,10 @@ Scope {
             top: true
             left: true
         }
-        implicitWidth: 72
-        implicitHeight: Math.min(320, (root.osdScreen ? root.osdScreen.height : 1080) - 24)
-        margins.left: Math.max(12, Math.min((root.osdRail ? root.osdRail.width : 80) + 8, (root.osdScreen ? root.osdScreen.width : 1920) - width - 12))
-        margins.top: Math.max(12, Math.min(root.osdAnchor.y + root.osdAnchor.height / 2 - height / 2, (root.osdScreen ? root.osdScreen.height : 1080) - height - 12))
+        implicitWidth: 64
+        implicitHeight: Math.min(312, (root.osdScreen ? root.osdScreen.height : 1080) - 20)
+        margins.left: Math.max(10, Math.min((root.osdRail ? root.osdRail.width : 64) + 10, (root.osdScreen ? root.osdScreen.width : 1920) - width - 10))
+        margins.top: Math.max(10, Math.min(root.osdAnchor.y + root.osdAnchor.height / 2 - height / 2, (root.osdScreen ? root.osdScreen.height : 1080) - height - 10))
         color: "transparent"
         mask: Region {
             item: pill
@@ -315,8 +332,10 @@ Scope {
         Rectangle {
             id: pill
             anchors.fill: parent
-            radius: width / 2
-            color: Theme.surface
+            radius: Theme.radiusLarge
+            color: Theme.surfaceContainer
+            border.width: 1
+            border.color: Theme.borderSubtle
             Accessible.role: Accessible.Grouping
             Accessible.name: root.lastMuted ? "Volume controls, muted" : "Volume controls"
             focus: true
@@ -324,16 +343,22 @@ Scope {
                 root.osdVisible = false;
                 osdTimeout.stop();
             }
+            HoverHandler {
+                id: osdHover
+                onHoveredChanged: if (!hovered && root.osdVisible)
+                    osdTimeout.restart()
+            }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 8
-                spacing: 8
+                spacing: 6
                 ExpressiveButton {
                     id: muteButton
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
-                    prominent: root.lastMuted
+                    flat: !root.lastMuted
+                    danger: root.lastMuted
                     enabled: !!root.sink && root.sink.ready && !!root.audio
                     description: root.lastMuted ? "Unmute sound" : "Mute sound"
                     onPressedChanged: osdTimeout.restart()
@@ -344,20 +369,48 @@ Scope {
                     contentItem: Item {
                         BoxIcon {
                             anchors.centerIn: parent
+                            width: 20
+                            height: 20
                             name: "boxicons-speaker-filled"
-                            tint: muteButton.prominent ? Theme.textOnPrimary : Theme.primary
+                            tint: root.lastMuted ? Theme.error : Theme.primary
+                        }
+                        Rectangle {
+                            visible: root.lastMuted
+                            anchors.centerIn: parent
+                            anchors.horizontalCenterOffset: 9
+                            anchors.verticalCenterOffset: 9
+                            width: 14
+                            height: 14
+                            radius: 7
+                            color: Theme.error
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                width: 9
+                                height: 9
+                                name: "boxicons-x-filled"
+                                tint: Theme.surface
+                            }
                         }
                     }
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.lastMuted ? "MUTE" : root.lastVolume + "%"
+                    color: root.lastMuted ? Theme.error : Theme.textOnSurface
+                    font.family: Theme.monoFamily
+                    font.pixelSize: 11
+                    font.bold: true
+                    Accessible.role: Accessible.StaticText
                 }
                 ExpressiveSlider {
                     id: volumeSlider
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 56
+                    Layout.preferredWidth: 48
                     Layout.fillHeight: true
                     orientation: Qt.Vertical
-                    handleLength: 56
-                    endRadius: Theme.radiusMedium
-                    inactiveColor: Theme.surfaceContainerHigh
+                    handleLength: 36
+                    endRadius: Theme.radiusSmall
+                    inactiveColor: Theme.surfaceContainerHighest
                     from: 0
                     to: 100
                     stepSize: 1
@@ -372,38 +425,28 @@ Scope {
                         root.audio.volume = value / 100;
                         osdTimeout.restart();
                     }
-                    BoxIcon {
-                        parent: volumeSlider.inactiveTrack
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: 12
-                        name: "boxicons-music-library-filled"
-                        visible: parent !== null && parent.height >= 48
-                    }
                 }
                 ExpressiveButton {
                     id: settingsButton
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: 48
                     Layout.preferredHeight: 48
+                    flat: true
                     description: "Open sound controls"
                     onPressedChanged: osdTimeout.restart()
                     onClicked: {
                         root.osdVisible = false;
                         osdTimeout.stop();
                         if (root.osdRail)
-                            root.shell.togglePanel("sound", root.osdScreen, root.osdRail.triggerForPanel("calendar"));
-                    }
-                    background: Rectangle {
-                        radius: height / 2
-                        color: settingsButton.hovered ? Theme.surfaceContainerHigh : "transparent"
-                        border.width: settingsButton.visualFocus ? 2 : 0
-                        border.color: Theme.primary
+                            root.shell.togglePanel("sound", root.osdScreen, root.osdRail.triggerForPanel("sound"));
                     }
                     contentItem: Item {
                         BoxIcon {
                             anchors.centerIn: parent
+                            width: 20
+                            height: 20
                             name: "boxicons-slider-filled"
+                            tint: Theme.textOnSurfaceVariant
                         }
                     }
                 }

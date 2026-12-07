@@ -7,36 +7,45 @@ import Quickshell.Services.Notifications
 Item {
     id: root
     required property var center
-    implicitWidth: 440
-    implicitHeight: center.count > 0 ? Math.min(480, Math.max(1, notificationList.contentHeight) + clearAll.implicitHeight + 16) : emptyState.implicitHeight + 32
+    implicitWidth: 368
+    implicitHeight: center.count > 0 ? Math.min(480, Math.max(1, notificationList.contentHeight) + clearAll.implicitHeight + 14) : emptyState.implicitHeight + 48
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 16
+        spacing: 12
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             ColumnLayout {
                 id: emptyState
                 anchors.centerIn: parent
-                width: parent.width - 48
-                spacing: 12
+                width: parent.width - 32
+                spacing: 8
                 visible: root.center.count === 0
                 BoxIcon {
                     Layout.alignment: Qt.AlignHCenter
-                    name: "boxicons-bell-check-filled"
-                    Layout.preferredWidth: 64
-                    Layout.preferredHeight: 64
-                    tint: Theme.textOnSurfaceVariant
+                    name: root.center.dnd ? "boxicons-bell-slash-filled" : "boxicons-bell-check-filled"
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    tint: root.center.dnd ? Theme.tertiary : Theme.textOnSurfaceVariant
                 }
                 Text {
-                    text: "Clean."
+                    text: root.center.dnd ? "Do not disturb is on" : "No notifications"
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    font.family: Theme.fontFamily
+                    font.styleName: "Bold Rounded"
+                    font.pixelSize: 17
+                    color: Theme.textOnSurface
+                }
+                Text {
+                    text: root.center.dnd ? "New notifications are muted" : "You're all caught up"
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     font.family: Theme.fontFamily
                     font.styleName: "Rounded"
-                    font.pixelSize: 24
-                    color: Theme.textOnSurface
+                    font.pixelSize: 13
+                    color: Theme.textOnSurfaceVariant
                 }
             }
             ScrollView {
@@ -50,7 +59,7 @@ Item {
                     id: notificationList
                     width: history.availableWidth
                     height: history.availableHeight
-                    spacing: 12
+                    spacing: 8
                     reuseItems: true
                     model: ScriptModel {
                         comparisonMode: ObjectComparison.Identity
@@ -75,13 +84,18 @@ Item {
             contentItem: RowLayout {
                 spacing: 8
                 Item { Layout.fillWidth: true }
-                BoxIcon { name: "boxicons-checks-filled"; tint: Theme.textOnSurface }
+                BoxIcon {
+                    width: 18
+                    height: 18
+                    name: "boxicons-checks-filled"
+                    tint: Theme.textOnSurface
+                }
                 Text {
                     text: clearAll.text
                     color: Theme.textOnSurface
                     font.family: Theme.fontFamily
                     font.styleName: "Bold Rounded"
-                    font.pixelSize: 15
+                    font.pixelSize: 14
                 }
                 Item { Layout.fillWidth: true }
             }
@@ -95,13 +109,39 @@ Item {
         property bool compact: false
         readonly property var notification: entry ? entry.notification : null
         readonly property bool critical: notification && notification.urgency === NotificationUrgency.Critical
-        implicitHeight: cardContent.implicitHeight + 32
-        radius: critical ? Theme.radiusMedium : Theme.radiusLarge
+        implicitHeight: cardContent.implicitHeight + 24
+        radius: Theme.radiusMedium
         color: critical ? Theme.tertiaryContainer : Theme.surfaceContainerHigh
-        border.width: critical ? 1 : 0
-        border.color: Theme.tertiary
+        border.width: 1
+        border.color: critical ? Theme.tertiary : Theme.borderSubtle
         Accessible.role: Accessible.Grouping
         Accessible.name: notification ? notification.appName + ": " + notification.summary : "Notification"
+
+        HoverHandler {
+            id: cardHover
+            onHoveredChanged: if (card.compact && card.entry)
+                card.entry.setHeld(hovered)
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.LeftButton
+            onTapped: {
+                if (!card.entry || !card.entry.active || !card.notification)
+                    return;
+                const actions = card.notification.actions;
+                for (let i = 0; i < actions.length; ++i) {
+                    if (actions[i].identifier === "default") {
+                        actions[i].invoke();
+                        return;
+                    }
+                }
+            }
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.MiddleButton
+            onTapped: card.center.dismiss(card.entry)
+        }
 
         ColumnLayout {
             id: cardContent
@@ -109,25 +149,25 @@ Item {
                 left: parent.left
                 right: parent.right
                 top: parent.top
-                margins: 16
+                margins: 12
             }
-            spacing: 10
+            spacing: 8
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
                 Image {
                     readonly property string icon: card.notification ? card.notification.appIcon : ""
                     visible: icon !== "" && status !== Image.Error
                     source: icon === "" ? "" : icon.startsWith("/") ? "file://" + icon : icon.startsWith("file:") || icon.startsWith("image:") ? icon : Quickshell.iconPath(icon)
                     asynchronous: true
                     sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 26
                     fillMode: Image.PreserveAspectFit
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: 1
                     Text {
                         Layout.fillWidth: true
                         text: card.notification ? card.notification.appName || "Notification" : ""
@@ -135,21 +175,21 @@ Item {
                         elide: Text.ElideRight
                         font.family: Theme.fontFamily
                         font.styleName: "Rounded"
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         font.weight: Font.Medium
                         color: card.critical ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
                     }
                     Text {
-                        text: (card.critical ? "Important · " : "") + Qt.formatTime(card.entry.receivedAt, "hh:mm")
+                        text: (card.critical ? "URGENT · " : "") + Qt.formatTime(card.entry.receivedAt, "HH:mm")
                         textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.styleName: "Rounded"
-                        font.pixelSize: 12
+                        font.family: Theme.monoFamily
+                        font.pixelSize: 11
                         color: card.critical ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
                     }
                 }
                 ExpressiveButton {
                     implicitWidth: 48
+                    flat: true
                     iconName: "boxicons-x-filled"
                     description: "Dismiss " + (card.notification ? card.notification.summary : "notification")
                     onClicked: card.center.dismiss(card.entry)
@@ -162,9 +202,9 @@ Item {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
-                font.styleName: "Rounded"
-                font.pixelSize: 19
-                font.weight: Font.Medium
+                font.styleName: "Bold Rounded"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
                 color: card.critical ? Theme.textOnTertiaryContainer : Theme.textOnSurface
             }
             Text {
@@ -173,16 +213,16 @@ Item {
                 visible: text !== ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                maximumLineCount: card.compact ? 5 : 2147483647
+                maximumLineCount: card.compact ? 4 : 2147483647
                 elide: card.compact ? Text.ElideRight : Text.ElideNone
                 font.family: Theme.fontFamily
                 font.styleName: "Rounded"
-                font.pixelSize: 14
+                font.pixelSize: 13
                 color: card.critical ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
             }
             Image {
                 Layout.fillWidth: true
-                Layout.preferredHeight: card.compact ? 128 : 180
+                Layout.preferredHeight: card.compact ? 120 : 172
                 visible: source.toString() !== "" && status !== Image.Error
                 source: card.notification ? card.notification.image : ""
                 asynchronous: true
@@ -194,7 +234,7 @@ Item {
             }
             Flow {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 6
                 visible: actionButtons.count > 0
                 Repeater {
                     id: actionButtons

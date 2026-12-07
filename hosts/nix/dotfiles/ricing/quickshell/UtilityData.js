@@ -1,8 +1,18 @@
-function entry(name, icon, action, value) {
-    return { name: name, nameKey: name.toLocaleLowerCase(), keywords: "", icon: icon, action: action, value: value };
+function entry(name, icon, action, value, meta, active) {
+    const detail = meta || "";
+    return {
+        name: name,
+        nameKey: name.toLocaleLowerCase(),
+        keywords: (detail + (active ? " active" : "")).toLocaleLowerCase(),
+        icon: icon,
+        action: action,
+        value: value,
+        meta: detail,
+        active: !!active
+    };
 }
 
-function vpnRows(text, subscriptions) {
+function vpnRows(text, subscriptions, currentValue) {
     return text.split("\n").filter(line => line !== "").map(line => {
         const tab = line.indexOf("\t");
         if (tab < 1 || tab === line.length - 1)
@@ -11,9 +21,16 @@ function vpnRows(text, subscriptions) {
         const name = line.slice(tab + 1);
         if (!subscriptions && !/^\d+$/.test(key))
             throw new Error("Invalid VPN latency");
-        return entry(subscriptions ? name : name + " · " + (Number(key) === 0 ? "--" : key + " ms"),
-                     subscriptions ? "network-vpn" : "network-server",
-                     subscriptions ? "subscription" : "select", subscriptions ? key : name);
+        const isCurrent = !!currentValue && (subscriptions ? key === currentValue || name === currentValue : name === currentValue);
+        const latency = Number(key) === 0 ? "--" : key + " ms";
+        return entry(
+            name,
+            subscriptions ? "boxicons-shield-filled" : "boxicons-swap-horizontal-filled",
+            subscriptions ? "subscription" : "select",
+            subscriptions ? key : name,
+            subscriptions ? (isCurrent ? "Active" : "") : latency,
+            isCurrent
+        );
     });
 }
 
@@ -23,7 +40,7 @@ function emojis(text) {
         const match = line.match(/;\s*fully-qualified\s*#\s*(\S+)\s+E[\d.]+\s+(.+)$/);
         if (!match)
             continue;
-        const item = entry(match[2], "", "emoji", match[1]);
+        const item = entry(match[2], "", "emoji", match[1], "", false);
         item.glyph = match[1];
         item.keywords = match[1] + " " + match[2].toLocaleLowerCase();
         result.push(item);

@@ -13,15 +13,28 @@ ShellRoot {
     property var panelScreen: null
     property PanelWindow panelWindow: null
     property Item panelTrigger: null
-    property rect origin: Qt.rect(12, 12, 56, 48)
+    property rect origin: Qt.rect(8, 10, 48, 48)
     property bool barsVisible: true
     property alias notifications: notificationCenter
+    readonly property bool isControlPanel: ["microphone", "sound", "network", "bluetooth"].includes(presentedPanel)
     readonly property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) || Quickshell.screens[0] || null
 
     onPanelWindowChanged: if (!panelWindow && popover)
         closePanel()
     onPanelTriggerChanged: if (!panelTrigger && popover)
         closePanel()
+
+    function switchControlSection(name) {
+        if (!["microphone", "sound", "network", "bluetooth"].includes(name))
+            return;
+        if (panelWindow) {
+            const button = panelWindow.triggerForPanel(name);
+            if (button)
+                panelTrigger = button;
+        }
+        presentedPanel = name;
+        panel = name;
+    }
 
     function togglePanel(name, targetScreen, trigger) {
         if (["launcher", "tools", "night-light", "vpn", "emoji"].includes(name)) {
@@ -49,6 +62,9 @@ ShellRoot {
             closePanel();
             return;
         }
+
+        if (name === "calendar")
+            calendar.resetToToday();
 
         origin = button.mapToItem(rail.contentItem, 0, 0, button.width, button.height);
         panelScreen = screen;
@@ -165,11 +181,11 @@ ShellRoot {
         id: popover
         readonly property real screenWidth: desktop.panelScreen ? desktop.panelScreen.width : 1920
         readonly property real screenHeight: desktop.panelScreen ? desktop.panelScreen.height : 1080
-        readonly property real targetWidth: Math.max(1, Math.min(desktop.presentedPanel === "calendar" ? 400 : 420, screenWidth - 104))
+        readonly property real targetWidth: Math.max(1, Math.min(desktop.presentedPanel === "calendar" ? 360 : desktop.presentedPanel === "notifications" ? 400 : 420, screenWidth - 88))
         readonly property real contentHeight: desktop.presentedPanel === "calendar" ? calendar.implicitHeight : desktop.presentedPanel === "notifications" ? inbox.implicitHeight : controls.implicitHeight
-        readonly property real targetHeight: Math.max(1, Math.min(contentHeight + header.implicitHeight + 56, screenHeight - 24))
-        readonly property real targetX: Math.max(12, Math.min((desktop.panelWindow ? desktop.panelWindow.width : 80) + 8, screenWidth - targetWidth - 12))
-        readonly property real targetY: Math.max(12, Math.min(desktop.origin.y + desktop.origin.height / 2 - targetHeight / 2, screenHeight - targetHeight - 12))
+        readonly property real targetHeight: Math.max(1, Math.min(contentHeight + header.implicitHeight + 44, screenHeight - 20))
+        readonly property real targetX: Math.max(10, Math.min((desktop.panelWindow ? desktop.panelWindow.width : 64) + 10, screenWidth - targetWidth - 10))
+        readonly property real targetY: Math.max(10, Math.min(desktop.origin.y + desktop.origin.height / 2 - targetHeight / 2, screenHeight - targetHeight - 10))
         visible: desktop.panelWindow !== null && desktop.panel !== ""
         screen: desktop.panelScreen
         anchors {
@@ -192,54 +208,52 @@ ShellRoot {
             clip: true
             radius: Theme.radiusLarge
             color: Theme.surfaceContainer
+            border.width: 1
+            border.color: Theme.borderSubtle
             focus: true
             Keys.onEscapePressed: desktop.closePanel()
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 20
-                spacing: 16
+                anchors.margins: 16
+                spacing: 12
                 RowLayout {
                     id: header
                     Layout.fillWidth: true
+                    spacing: 8
                     Text {
                         Layout.fillWidth: true
-                        text: ({
-                                microphone: "Microphone",
-                                sound: "Sound",
-                                network: "Internet",
-                                bluetooth: "Bluetooth",
-                                calendar: "Calendar",
-                                notifications: "Notifications"
-                            })[desktop.presentedPanel]
+                        text: desktop.isControlPanel ? "Control Center"
+                            : desktop.presentedPanel === "notifications" ? "Notifications"
+                            : Qt.formatDate(calendar.today, "ddd, d MMM yyyy")
                         color: Theme.textOnSurface
-                        font.family: Theme.fontFamily
-                        font.styleName: "Bold Rounded"
-                        font.pixelSize: 28
+                        font.family: desktop.presentedPanel === "calendar" ? Theme.monoFamily : Theme.fontFamily
+                        font.styleName: desktop.presentedPanel === "calendar" ? "" : "Bold Rounded"
+                        font.pixelSize: desktop.presentedPanel === "calendar" ? 15 : 19
                         font.weight: Font.Bold
+                        elide: Text.ElideRight
                     }
                     ExpressiveButton {
                         id: dndButton
                         visible: desktop.presentedPanel === "notifications"
                         implicitWidth: 48
+                        flat: true
                         description: notificationCenter.dnd ? "Turn off Do not disturb" : "Turn on Do not disturb"
                         checkable: true
                         checked: notificationCenter.dnd
                         onClicked: notificationCenter.dnd = !notificationCenter.dnd
-                        background: Rectangle {
-                            radius: height / 2
-                            color: dndButton.checked || dndButton.hovered ? Theme.surfaceContainerHighest : "transparent"
-                            border.width: dndButton.visualFocus ? 2 : 0
-                            border.color: Theme.primary
-                        }
                         contentItem: Item {
                             BoxIcon {
                                 anchors.centerIn: parent
+                                width: 20
+                                height: 20
                                 name: notificationCenter.dnd ? "boxicons-bell-slash-filled" : "boxicons-bell-filled"
-                                tint: dndButton.checked ? Theme.textOnSurface : Theme.textOnSurfaceVariant
+                                tint: dndButton.checked ? Theme.tertiary : Theme.textOnSurfaceVariant
                             }
                         }
                     }
                     ExpressiveButton {
+                        implicitWidth: 48
+                        flat: true
                         iconName: "boxicons-x-filled"
                         description: "Close panel"
                         onClicked: desktop.closePanel()
@@ -253,6 +267,7 @@ ShellRoot {
                         id: controls
                         shell: desktop
                         section: desktop.presentedPanel
+                        panelVisible: popover.visible && desktop.isControlPanel
                     }
                     NotificationPanel {
                         id: inbox

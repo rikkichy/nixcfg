@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Effects
 import QtQml.Models
 import Quickshell
 import Quickshell.Io
@@ -19,6 +18,8 @@ PanelWindow {
     property int generation: 0
     readonly property bool wallpaperMode: mode === "wallpapers" || mode === "animated-wallpapers"
     readonly property bool utilityMode: ["night-light", "vpn", "emoji"].includes(mode)
+    readonly property bool listMode: mode === "vpn" || mode === "night-light"
+    readonly property bool emojiMode: mode === "emoji"
     readonly property string wallpaperHelper: mode === "animated-wallpapers" ? "awpp" : "wpp"
     property var wallpapers: []
     property bool wallpaperLoading: false
@@ -26,7 +27,17 @@ PanelWindow {
     property bool visibilityDirty: true
     property var previewStates: new Map()
     property var previewCache: new Map()
+    property var launchCounts: ({})
+    property var pendingPower: null
+    property var hoveredItem: null
     property string errorMessage: ""
+    readonly property var modeTabs: [
+        { id: "apps", label: "Apps", icon: "boxicons-layers-filled" },
+        { id: "tools", label: "Tools", icon: "boxicons-slider-filled" },
+        { id: "vpn", label: "VPN", icon: "boxicons-shield-filled" },
+        { id: "night-light", label: "Night light", icon: "boxicons-night-light-filled" },
+        { id: "emoji", label: "Emoji", icon: "boxicons-smile-filled" }
+    ]
     readonly property var toolIcons: new Map([
         ["awpp", "boxicons-movie-play-filled"],
         ["sunp", "boxicons-night-light-filled"],
@@ -65,16 +76,40 @@ PanelWindow {
     readonly property string query: search.text.trim().toLocaleLowerCase()
     readonly property var entries: wallpaperMode ? wallpapers : utilityMode ? utilities.entries : applications
     readonly property var results: {
-        if (!query)
-            return entries;
+        const counts = launchCounts;
+        if (!query) {
+            if (mode !== "apps")
+                return entries;
+            return entries.slice().sort((a, b) => {
+                const diff = (counts["apps:" + b.id] || 0) - (counts["apps:" + a.id] || 0);
+                return diff !== 0 ? diff : a.name.localeCompare(b.name);
+            });
+        }
         const matches = [];
         for (const app of entries) {
-            const rank = score(app.nameKey, query) || (app.keywords.includes(query) ? 1 : 0);
-            if (rank > 0)
+            let rank = score(app.nameKey, query) || (app.keywords.includes(query) ? 1 : 0);
+            if (rank > 0) {
+                if (mode === "apps")
+                    rank += Math.min(80, (counts["apps:" + app.id] || 0) * 10);
                 matches.push({ app, score: rank });
+            }
         }
         matches.sort((a, b) => b.score - a.score || a.app.name.localeCompare(b.app.name));
         return matches.map(result => result.app);
+    }
+    readonly property int activeIndex: listMode ? listView.currentIndex : grid.currentIndex
+    readonly property var activeItem: activeIndex >= 0 && activeIndex < results.length ? results[activeIndex] : null
+
+    function recordLaunch(key) {
+        const next = {};
+        for (const existing in launchCounts)
+            next[existing] = launchCounts[existing];
+        next[key] = (next[key] || 0) + 1;
+        launchCounts = next;
+    }
+
+    function isPowerAction(item) {
+        return mode === "tools" && item && !item.action && (item.id === "reboot" || item.id === "shutdown");
     }
 
     function score(name, query) {
@@ -91,9 +126,19 @@ PanelWindow {
         return 2;
     }
 
+    function resetSelection() {
+        const idx = results.length ? 0 : -1;
+        grid.currentIndex = idx;
+        grid.positionViewAtBeginning();
+        listView.currentIndex = idx;
+        listView.positionViewAtBeginning();
+    }
+
     function open(targetScreen, targetMode, targetDirectory) {
         generation++;
         previewStates = new Map();
+        pendingPower = null;
+        hoveredItem = null;
         screen = targetScreen;
         mode = targetMode;
         directory = targetDirectory || "";
@@ -101,8 +146,7 @@ PanelWindow {
         wallpaperLoading = wallpaperMode;
         search.text = "";
         errorMessage = "";
-        grid.currentIndex = results.length ? 0 : -1;
-        grid.positionViewAtBeginning();
+        resetSelection();
         opened = true;
         if (wallpaperMode) {
             refresh.stop();
@@ -179,10 +223,40 @@ PanelWindow {
     function close() {
         if (opened)
             generation++;
+        pendingPower = null;
+        hoveredItem = null;
         opened = false;
     }
 
+    function handleEscape() {
+        if (pendingPower) {
+            pendingPower = null;
+            search.forceActiveFocus(Qt.ShortcutFocusReason);
+            return;
+        }
+        if (mode === "vpn" && utilities.page !== "") {
+            utilities.open("");
+            return;
+        }
+        close();
+    }
+
+    function confirmPower() {
+        if (!pendingPower || launchProcess.running)
+            return;
+        const target = pendingPower;
+        pendingPower = null;
+        errorMessage = "";
+        launchProcess.generation = generation;
+        launchProcess.closeOnSuccess = true;
+        launchProcess.exec(["systemctl", target.id === "shutdown" ? "poweroff" : "reboot"]);
+    }
+
     function launch(index) {
+        if (pendingPower) {
+            confirmPower();
+            return;
+        }
         const app = results[index];
         if (!opened || !app || (wallpaperMode && wallpaperLoading))
             return;
@@ -202,26 +276,33 @@ PanelWindow {
             close();
             return;
         }
+        if (isPowerAction(app)) {
+            pendingPower = { id: app.id, name: app.name };
+            return;
+        }
         if (launchProcess.running)
             return;
         errorMessage = "";
         launchProcess.generation = generation;
         const wallpaperTool = !app.action && (app.id === "wpp" || app.id === "awpp");
         launchProcess.closeOnSuccess = !wallpaperTool;
+        if (mode === "apps")
+            recordLaunch("apps:" + app.id);
         if (wallpaperTool)
             launchProcess.exec([app.id]);
-        else if (mode === "tools" && !app.action && (app.id === "reboot" || app.id === "shutdown"))
-            launchProcess.exec(["systemctl", app.id === "shutdown" ? "poweroff" : "reboot"]);
         else
             launchProcess.exec(["expressive-apps", mode, app.id + ".desktop", ...(app.action ? [app.action] : [])]);
     }
 
     onQueryChanged: {
-        grid.currentIndex = results.length ? 0 : -1;
-        grid.positionViewAtBeginning();
+        pendingPower = null;
+        hoveredItem = null;
+        resetSelection();
     }
     onResultsChanged: {
-        grid.currentIndex = results.length ? Math.max(0, Math.min(grid.currentIndex, results.length - 1)) : -1;
+        const clamped = results.length ? Math.max(0, Math.min(activeIndex, results.length - 1)) : -1;
+        grid.currentIndex = clamped;
+        listView.currentIndex = clamped;
         Qt.callLater(loadPreviews);
     }
     onOpenedChanged: Qt.callLater(loadPreviews)
@@ -236,8 +317,7 @@ PanelWindow {
         host: launcher
         onResetSearch: {
             search.text = "";
-            grid.currentIndex = 0;
-            grid.positionViewAtBeginning();
+            launcher.resetSelection();
             search.forceActiveFocus(Qt.ShortcutFocusReason);
         }
     }
@@ -411,8 +491,8 @@ PanelWindow {
     }
 
     visible: opened
-    implicitWidth: Math.max(1, Math.min(wallpaperMode ? 1120 : 820, (screen ? screen.width : 1920) - 112))
-    implicitHeight: Math.max(1, Math.min(wallpaperMode ? 780 : utilityMode ? 620 : 468, (screen ? screen.height : 1080) - 48))
+    implicitWidth: Math.max(1, Math.min(wallpaperMode ? 1120 : listMode || emojiMode ? 720 : 780, (screen ? screen.width : 1920) - 96))
+    implicitHeight: Math.max(1, Math.min(wallpaperMode ? 780 : listMode || emojiMode ? 560 : 500, (screen ? screen.height : 1080) - 48))
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: Theme.reducedMotion ? "expressive-panel-static" : "expressive-panel"
@@ -426,69 +506,129 @@ PanelWindow {
     }
 
     Rectangle {
-        id: iconMask
-        width: 48
-        height: 48
-        radius: 24
-        visible: false
-        layer.enabled: true
-    }
-
-    Rectangle {
         anchors.fill: parent
-        radius: Theme.radiusExtraLarge
+        radius: Theme.radiusLarge
         color: Theme.surfaceContainer
+        border.width: 1
+        border.color: Theme.borderSubtle
         clip: true
-        Keys.onEscapePressed: launcher.close()
+        Keys.onEscapePressed: launcher.handleEscape()
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 24
-            spacing: 16
+            anchors.margins: 18
+            spacing: 12
 
-            ExpressiveButton {
-                visible: launcher.mode === "vpn" && utilities.page !== ""
-                text: "VPN"
-                description: "Back to VPN"
-                onClicked: utilities.open("")
+            RowLayout {
+                visible: !launcher.wallpaperMode
+                Layout.fillWidth: true
+                spacing: 6
+
+                ExpressiveButton {
+                    visible: launcher.mode === "vpn" && utilities.page !== ""
+                    flat: true
+                    leftPadding: 10
+                    rightPadding: 12
+                    description: "Back to VPN"
+                    onClicked: utilities.open("")
+                    contentItem: RowLayout {
+                        spacing: 4
+                        BoxIcon {
+                            width: 18
+                            height: 18
+                            name: "boxicons-chevron-left-filled"
+                            tint: Theme.textOnSurface
+                        }
+                        Text {
+                            text: "VPN"
+                            color: Theme.textOnSurface
+                            font.family: Theme.fontFamily
+                            font.styleName: "Bold Rounded"
+                            font.pixelSize: 13
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: launcher.modeTabs
+                    delegate: ExpressiveButton {
+                        id: modeTab
+                        required property var modelData
+                        readonly property bool selected: launcher.mode === modelData.id
+                        Layout.fillWidth: true
+                        implicitHeight: 48
+                        flat: !selected
+                        checked: selected
+                        description: "Switch to " + modelData.label
+                        onClicked: {
+                            if (launcher.mode !== modelData.id || (modelData.id === "vpn" && utilities.page !== ""))
+                                launcher.open(launcher.screen, modelData.id);
+                        }
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Item { Layout.fillWidth: true }
+                            BoxIcon {
+                                width: 16
+                                height: 16
+                                name: modeTab.modelData.icon
+                                tint: modeTab.selected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                            }
+                            Text {
+                                text: modeTab.modelData.label
+                                color: modeTab.selected ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                                font.family: Theme.fontFamily
+                                font.styleName: modeTab.selected ? "Bold Rounded" : "Rounded"
+                                font.pixelSize: 13
+                                elide: Text.ElideRight
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 16
+                spacing: 12
 
                 TextField {
                     id: search
                     Layout.fillWidth: true
-                    Layout.preferredHeight: launcher.wallpaperMode ? 48 : 56
-                    leftPadding: launcher.wallpaperMode ? 18 : 24
-                    rightPadding: clearSearch.visible ? (launcher.wallpaperMode ? 56 : 64) : leftPadding
-                    placeholderText: launcher.utilityMode ? (launcher.mode === "emoji" ? "Search emoji to copy" : "Search " + utilities.title.toLocaleLowerCase()) : launcher.wallpaperMode ? "Search wallpapers" : launcher.mode === "tools" ? "Execute.." : "Launch.."
+                    Layout.preferredHeight: 48
+                    leftPadding: 16
+                    rightPadding: clearSearch.visible ? 52 : 16
+                    placeholderText: launcher.utilityMode
+                        ? (launcher.mode === "emoji" ? "Search emoji to copy…" : "Search " + utilities.title.toLocaleLowerCase() + "…")
+                        : launcher.wallpaperMode ? "Search wallpapers…"
+                        : launcher.mode === "tools" ? "Search system tools…" : "Search applications…"
                     placeholderTextColor: Theme.textOnSurfaceVariant
                     color: Theme.textOnSurface
                     selectionColor: Theme.primary
                     selectedTextColor: Theme.textOnPrimary
                     font.family: Theme.fontFamily
-                    font.pixelSize: launcher.wallpaperMode ? 16 : 18
+                    font.pixelSize: 15
                     selectByMouse: true
                     Accessible.name: placeholderText
                     background: Rectangle {
-                        radius: height / 2
+                        radius: Theme.radiusMedium
                         color: Theme.surfaceContainerHigh
-                        border.width: search.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(search.focusReason) ? 2 : 0
-                        border.color: Theme.primary
+                        border.width: search.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(search.focusReason) ? 2 : 1
+                        border.color: search.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason, Qt.ShortcutFocusReason].includes(search.focusReason) ? Theme.primary : Theme.borderSubtle
                     }
                     onTextEdited: forceActiveFocus(Qt.OtherFocusReason)
-                    onAccepted: launcher.launch(grid.currentIndex)
+                    onAccepted: launcher.launch(launcher.activeIndex)
+                    Keys.onEscapePressed: launcher.handleEscape()
                     Keys.onDownPressed: {
-                        if (grid.count)
+                        if (launcher.listMode && listView.count)
+                            listView.forceActiveFocus(Qt.TabFocusReason);
+                        else if (!launcher.listMode && grid.count)
                             grid.forceActiveFocus(Qt.TabFocusReason);
                     }
                     ExpressiveButton {
                         id: clearSearch
                         visible: search.text.length > 0
+                        flat: true
                         anchors.right: parent.right
-                        anchors.rightMargin: launcher.wallpaperMode ? 0 : 4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 48
                         height: 48
@@ -500,6 +640,8 @@ PanelWindow {
                         contentItem: Item {
                             BoxIcon {
                                 anchors.centerIn: parent
+                                width: 18
+                                height: 18
                                 name: "boxicons-x-filled"
                                 tint: Theme.textOnSurfaceVariant
                             }
@@ -509,12 +651,59 @@ PanelWindow {
 
                 Text {
                     visible: launcher.wallpaperMode && !launcher.wallpaperLoading && !launcher.errorMessage
-                    text: grid.count
+                    text: grid.count + ""
                     color: Theme.textOnSurfaceVariant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
+                    font.family: Theme.monoFamily
+                    font.pixelSize: 13
                     Accessible.role: Accessible.StaticText
                     Accessible.name: "Wallpaper results: " + text
+                }
+            }
+
+            Rectangle {
+                id: powerConfirm
+                visible: launcher.pendingPower !== null
+                Layout.fillWidth: true
+                implicitHeight: powerConfirmRow.implicitHeight + 16
+                radius: Theme.radiusMedium
+                color: Theme.errorContainer
+                border.width: 1
+                border.color: Theme.error
+                RowLayout {
+                    id: powerConfirmRow
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 10
+                    BoxIcon {
+                        width: 20
+                        height: 20
+                        name: "boxicons-alert-triangle-filled"
+                        tint: Theme.error
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: launcher.pendingPower ? "Confirm " + launcher.pendingPower.name + "?" : ""
+                        color: Theme.error
+                        font.family: Theme.fontFamily
+                        font.styleName: "Bold Rounded"
+                        font.pixelSize: 14
+                        elide: Text.ElideRight
+                    }
+                    ExpressiveButton {
+                        text: "Cancel"
+                        description: "Cancel power action"
+                        onClicked: {
+                            launcher.pendingPower = null;
+                            search.forceActiveFocus(Qt.ShortcutFocusReason);
+                        }
+                    }
+                    ExpressiveButton {
+                        text: launcher.pendingPower ? launcher.pendingPower.name : "Confirm"
+                        danger: true
+                        prominent: true
+                        description: launcher.pendingPower ? "Confirm " + launcher.pendingPower.name : "Confirm"
+                        onClicked: launcher.confirmPower()
+                    }
                 }
             }
 
@@ -524,297 +713,375 @@ PanelWindow {
                 text: {
                     if (launcher.errorMessage)
                         return launcher.errorMessage;
-                    if (launcher.utilityMode)
-                        return utilities.busy ? "Working…" : utilities.status || launcher.results.length + " entries";
+                    if (launcher.utilityMode && utilities.busy)
+                        return "Working…";
                     return launcher.wallpaperMode && wallpaperApply.running ? "Applying wallpaper…" : "";
                 }
                 color: launcher.errorMessage ? Theme.error : Theme.textOnSurfaceVariant
                 font.family: Theme.fontFamily
-                font.pixelSize: 14
+                font.pixelSize: 13
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
                 Accessible.role: Accessible.StaticText
             }
 
-            GridView {
-                id: grid
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                readonly property int columns: Math.max(1, Math.floor(width / (launcher.wallpaperMode ? 300 : launcher.utilityMode && launcher.mode !== "emoji" ? 220 : 116)))
-                cellWidth: width / columns
-                cellHeight: launcher.wallpaperMode ? (cellWidth - 8) * 9 / 16 + 8 : 116
-                readonly property int previewStart: Math.max(0, Math.floor((contentY - originY) / cellHeight)) * columns
-                readonly property int visibleEnd: Math.min(count, Math.max(0, Math.ceil((contentY - originY + height) / cellHeight)) * columns)
-                readonly property int previewEnd: Math.min(count, visibleEnd + columns)
-                onVisibleEndChanged: Qt.callLater(launcher.loadPreviews)
-                onPreviewStartChanged: Qt.callLater(launcher.loadPreviews)
-                onPreviewEndChanged: Qt.callLater(launcher.loadPreviews)
-                model: launcher.results
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                keyNavigationEnabled: true
-                activeFocusOnTab: true
-                highlightMoveDuration: 0
-                ScrollBar.vertical: ScrollBar { }
-                Keys.priority: Keys.AfterItem
-                Keys.forwardTo: [search]
-                Keys.onReturnPressed: launcher.launch(currentIndex)
-                Keys.onEnterPressed: launcher.launch(currentIndex)
-                Keys.onEscapePressed: launcher.close()
 
-                delegate: ExpressiveButton {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    readonly property var previewState: launcher.previewStates.get(modelData.previewKey)
-                    readonly property string toolIcon: launcher.mode === "tools" && !modelData.action ? launcher.toolIcons.get(modelData.id) ?? "" : ""
-                    width: grid.cellWidth - 8
-                    height: grid.cellHeight - 8
-                    checked: GridView.isCurrentItem
-                    activeFocusOnTab: false
-                    enabled: launcher.utilityMode ? !utilities.busy : !launcher.wallpaperMode || !wallpaperApply.running
-                    description: (launcher.mode === "emoji" ? "Copy emoji " : launcher.wallpaperMode ? "Apply wallpaper " : "Open ") + modelData.name
-                        + (launcher.wallpaperMode && (previewState === null || wallpaperFrame.item?.failed) ? ". Preview unavailable" : "")
-                    onClicked: {
-                        grid.currentIndex = index;
-                        launcher.launch(index);
-                    }
-                    background: Rectangle {
-                        visible: !launcher.wallpaperMode
-                        radius: tile.down ? Theme.radiusSmall : tile.checked ? Theme.radiusLarge : Theme.radiusMedium
-                        color: tile.checked ? Theme.secondaryContainer : tile.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                        border.width: tile.visualFocus || (grid.activeFocus && tile.checked) ? 2 : 0
-                        border.color: Theme.primary
-                        Behavior on radius { enabled: !Theme.reducedMotion; SpringAnimation { spring: 4; damping: 0.8; epsilon: 0.05 } }
-                        Behavior on color { enabled: !Theme.morphing; ColorAnimation { duration: Theme.motionDuration } }
-                    }
-                    contentItem: Column {
-                        spacing: 8
-                        topPadding: launcher.wallpaperMode ? 0 : (height - artwork.height - spacing - caption.height) / 2
-                        Item {
-                            id: artwork
-                            width: parent.width
-                            height: launcher.wallpaperMode ? tile.height : 48
-                            Loader {
-                                id: wallpaperFrame
-                                anchors.fill: parent
-                                active: launcher.wallpaperMode
-                                sourceComponent: ClippingRectangle {
-                                    readonly property bool failed: wallpaperPreview.status === Image.Error
-                                    radius: Theme.radiusMedium
-                                    color: Theme.surfaceContainerHighest
-                                    contentUnderBorder: true
-                                    border.width: tile.checked ? (grid.activeFocus ? 3 : 2) : tile.hovered ? 1 : 0
-                                    border.color: tile.checked ? Theme.primary : Theme.outline
-                                    Image {
-                                        id: wallpaperPreview
-                                        anchors.fill: parent
-                                        Binding {
-                                            target: wallpaperPreview
-                                            property: "source"
-                                            value: launcher.wallpaperMode && tile.index >= grid.previewStart && tile.index < grid.visibleEnd
-                                                && tile.previewState !== null ? tile.modelData.preview || tile.previewState || "" : ""
-                                            when: launcher.opened
-                                            restoreMode: Binding.RestoreNone
-                                        }
-                                        sourceSize: Qt.size(640, 360)
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: true
-                                        autoTransform: true
-                                        onStatusChanged: {
-                                            if (status === Image.Error && launcher.opened && launcher.wallpaperMode) {
-                                                launcher.previewCache.delete(tile.modelData.previewKey);
-                                                launcher.previewStates.set(tile.modelData.previewKey, null);
-                                                launcher.previewStatesChanged();
-                                            }
-                                        }
-                                    }
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: wallpaperPreview.status !== Image.Ready
-                                        text: tile.previewState === null || wallpaperPreview.status === Image.Error ? "Preview unavailable" : "Loading preview…"
-                                        color: Theme.textOnSurfaceVariant
-                                        font.family: Theme.fontFamily
-                                        font.pixelSize: 14
-                                    }
-                                }
-                            }
-                            Loader {
-                                anchors.centerIn: parent
-                                active: !launcher.wallpaperMode
-                                sourceComponent: tile.modelData.glyph ? glyphArtwork
-                                    : launcher.mode !== "tools" ? iconArtwork
-                                    : tile.toolIcon ? builtInToolArtwork : themedToolArtwork
-                            }
-                            Component {
-                                id: builtInToolArtwork
-                                BoxIcon {
-                                    width: Math.min(36, artwork.width, artwork.height)
-                                    height: width
-                                    name: tile.toolIcon
-                                    tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                                }
-                            }
-                            Component {
-                                id: themedToolArtwork
-                                Item {
-                                    width: Math.min(32, artwork.width, artwork.height)
-                                    height: width
-                                    Image {
-                                        id: toolImage
-                                        anchors.fill: parent
-                                        source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
-                                        sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
-                                        fillMode: Image.PreserveAspectFit
-                                        asynchronous: true
-                                    }
-                                    BoxIcon {
-                                        anchors.centerIn: parent
-                                        width: Math.min(28, parent.width)
-                                        height: width
-                                        visible: toolImage.status !== Image.Ready
-                                        name: visible ? "boxicons-layers-filled" : ""
-                                        tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                                    }
-                                }
-                            }
-                            Component {
-                                id: iconArtwork
-                                Item {
-                                    width: 48
-                                    height: 48
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: 24
-                                        color: Theme.surfaceContainerHighest
-                                    }
-                                    Item {
-                                        anchors.fill: parent
-                                        visible: appIcon.status === Image.Ready
-                                        layer.enabled: visible
-                                        layer.effect: MultiEffect {
-                                            colorization: 1
-                                            colorizationColor: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                                            maskEnabled: true
-                                            maskSource: iconMask
-                                            maskThresholdMin: 0.5
-                                            maskSpreadAtMin: 1
-                                        }
-                                        Image {
-                                            id: appIcon
-                                            anchors.centerIn: parent
-                                            width: 56
-                                            height: 56
-                                            source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
-                                            sourceSize: Qt.size(56, 56)
-                                            fillMode: Image.PreserveAspectCrop
-                                            asynchronous: true
-                                        }
-                                    }
-                                    BoxIcon {
-                                        anchors.centerIn: parent
-                                        width: 40
-                                        height: 40
-                                        visible: appIcon.status !== Image.Ready
-                                        name: "boxicons-layers-filled"
-                                        tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
-                                    }
-                                }
-                            }
-                            Component {
-                                id: glyphArtwork
-                                Text {
-                                    text: tile.modelData.glyph || ""
-                                    font.pixelSize: 36
-                                }
-                            }
+                ListView {
+                    id: listView
+                    anchors.fill: parent
+                    visible: launcher.listMode
+                    model: launcher.listMode ? launcher.results : []
+                    spacing: 6
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    keyNavigationEnabled: true
+                    activeFocusOnTab: visible
+                    highlightMoveDuration: 0
+                    ScrollBar.vertical: ScrollBar { }
+                    Keys.priority: Keys.AfterItem
+                    Keys.forwardTo: [search]
+                    Keys.onReturnPressed: launcher.launch(currentIndex)
+                    Keys.onEnterPressed: launcher.launch(currentIndex)
+                    Keys.onEscapePressed: launcher.handleEscape()
+
+                    delegate: ExpressiveButton {
+                        id: rowItem
+                        required property var modelData
+                        required property int index
+                        width: listView.width
+                        implicitHeight: 48
+                        leftPadding: 12
+                        rightPadding: 12
+                        checked: ListView.isCurrentItem
+                        activeFocusOnTab: false
+                        enabled: !utilities.busy
+                        description: modelData.name + (modelData.meta ? ", " + modelData.meta : "")
+                        onClicked: {
+                            listView.currentIndex = index;
+                            launcher.launch(index);
                         }
-                        Text {
-                            id: caption
-                            visible: !launcher.wallpaperMode
-                            width: parent.width
-                            text: launcher.utilityMode ? tile.modelData.name : captionMetrics.shortened
-                            color: tile.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
-                            font.family: Theme.fontFamily
-                            font.styleName: tile.checked ? "Bold Rounded" : "Rounded"
-                            font.pixelSize: 13
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: launcher.utilityMode ? Text.Wrap : Text.NoWrap
-                            maximumLineCount: launcher.utilityMode ? 2 : 1
-                            elide: launcher.utilityMode ? Text.ElideRight : Text.ElideNone
-                            textFormat: Text.PlainText
-
-                            TextMetrics {
-                                id: captionMetrics
-                                readonly property string sourceText: caption.visible && !launcher.utilityMode ? tile.modelData.name : ""
-                                readonly property real availableWidth: caption.width
-                                property string shortened: ""
-                                font: caption.font
+                        background: Rectangle {
+                            radius: Theme.radiusMedium
+                            color: rowItem.checked ? Theme.secondaryContainer
+                                : rowItem.modelData.active ? Theme.surfaceContainerHighest
+                                : rowItem.hovered ? Theme.surfaceContainerHighest
+                                : Theme.surfaceContainerHigh
+                            border.width: rowItem.visualFocus || (listView.activeFocus && rowItem.checked) ? 2 : 1
+                            border.color: rowItem.visualFocus || rowItem.checked || rowItem.modelData.active ? Theme.primary : Theme.borderSubtle
+                            Behavior on color { enabled: !Theme.morphing; ColorAnimation { duration: Theme.motionDuration } }
+                        }
+                        contentItem: RowLayout {
+                            spacing: 10
+                            BoxIcon {
+                                width: 18
+                                height: 18
+                                name: rowItem.modelData.icon || "boxicons-layers-filled"
+                                tint: rowItem.checked ? Theme.textOnSecondaryContainer
+                                    : rowItem.modelData.active ? Theme.primary : Theme.textOnSurfaceVariant
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: rowItem.modelData.name
+                                color: rowItem.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                                font.family: Theme.fontFamily
+                                font.styleName: rowItem.checked || rowItem.modelData.active ? "Bold Rounded" : "Rounded"
+                                font.pixelSize: 14
                                 elide: Text.ElideRight
-
-                                function updateCaption() {
-                                    text = sourceText;
-                                    if (advanceWidth <= availableWidth) {
-                                        shortened = sourceText;
-                                        return;
-                                    }
-                                    for (let budget = availableWidth; budget > 0;) {
-                                        text = sourceText;
-                                        elideWidth = budget;
-                                        const candidate = elidedText;
-                                        text = candidate === sourceText ? candidate : candidate.replace(/[.…]+([\u200e\u200f\u202a-\u202e\u2066-\u2069]*)$/, "..$1");
-                                        const overflow = advanceWidth - availableWidth;
-                                        if (overflow <= 0) {
-                                            shortened = text;
-                                            return;
-                                        }
-                                        budget -= Math.max(1, overflow);
-                                    }
-                                    shortened = "";
+                                textFormat: Text.PlainText
+                            }
+                            Rectangle {
+                                visible: !!rowItem.modelData.active
+                                implicitWidth: activeTag.implicitWidth + 12
+                                implicitHeight: 22
+                                radius: 6
+                                color: Theme.primary
+                                Text {
+                                    id: activeTag
+                                    anchors.centerIn: parent
+                                    text: "ACTIVE"
+                                    color: Theme.textOnPrimary
+                                    font.family: Theme.monoFamily
+                                    font.pixelSize: 10
+                                    font.bold: true
                                 }
-
-                                onSourceTextChanged: updateCaption()
-                                onAvailableWidthChanged: updateCaption()
-                                onFontChanged: updateCaption()
+                            }
+                            Text {
+                                visible: !!rowItem.modelData.meta && !(rowItem.modelData.active && rowItem.modelData.meta === "Active")
+                                text: rowItem.modelData.meta || ""
+                                color: rowItem.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                                font.family: Theme.monoFamily
+                                font.pixelSize: 13
+                                textFormat: Text.PlainText
                             }
                         }
                     }
                 }
+
+                GridView {
+                    id: grid
+                    anchors.fill: parent
+                    visible: !launcher.listMode
+                    readonly property int columns: Math.max(1, Math.floor(width / (launcher.wallpaperMode ? 300 : launcher.emojiMode ? 68 : 122)))
+                    cellWidth: width / columns
+                    cellHeight: launcher.wallpaperMode ? (cellWidth - 8) * 9 / 16 + 8 : launcher.emojiMode ? 60 : 104
+                    readonly property int previewStart: Math.max(0, Math.floor((contentY - originY) / cellHeight)) * columns
+                    readonly property int visibleEnd: Math.min(count, Math.max(0, Math.ceil((contentY - originY + height) / cellHeight)) * columns)
+                    readonly property int previewEnd: Math.min(count, visibleEnd + columns)
+                    onVisibleEndChanged: Qt.callLater(launcher.loadPreviews)
+                    onPreviewStartChanged: Qt.callLater(launcher.loadPreviews)
+                    onPreviewEndChanged: Qt.callLater(launcher.loadPreviews)
+                    model: launcher.listMode ? [] : launcher.results
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    keyNavigationEnabled: true
+                    activeFocusOnTab: visible
+                    highlightMoveDuration: 0
+                    ScrollBar.vertical: ScrollBar { }
+                    Keys.priority: Keys.AfterItem
+                    Keys.forwardTo: [search]
+                    Keys.onReturnPressed: launcher.launch(currentIndex)
+                    Keys.onEnterPressed: launcher.launch(currentIndex)
+                    Keys.onEscapePressed: launcher.handleEscape()
+
+                    delegate: ExpressiveButton {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        readonly property var previewState: launcher.previewStates.get(modelData.previewKey)
+                        readonly property string toolIcon: launcher.mode === "tools" && !modelData.action ? launcher.toolIcons.get(modelData.id) ?? "" : ""
+                        readonly property bool powerTile: launcher.isPowerAction(modelData)
+                        width: grid.cellWidth - 8
+                        height: grid.cellHeight - 8
+                        checked: GridView.isCurrentItem
+                        danger: powerTile
+                        activeFocusOnTab: false
+                        enabled: launcher.utilityMode ? !utilities.busy : !launcher.wallpaperMode || !wallpaperApply.running
+                        description: (launcher.mode === "emoji" ? "Copy emoji " : launcher.wallpaperMode ? "Apply wallpaper " : "Open ") + modelData.name
+                            + (launcher.wallpaperMode && (previewState === null || wallpaperFrame.item?.failed) ? ". Preview unavailable" : "")
+                        onClicked: {
+                            grid.currentIndex = index;
+                            launcher.launch(index);
+                        }
+                        onHoveredChanged: {
+                            if (hovered)
+                                launcher.hoveredItem = modelData;
+                            else if (launcher.hoveredItem === modelData)
+                                launcher.hoveredItem = null;
+                        }
+                        background: Rectangle {
+                            visible: !launcher.wallpaperMode
+                            radius: tile.down ? 6 : Theme.radiusMedium
+                            color: tile.powerTile
+                                ? (tile.checked || tile.hovered ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.24) : Theme.errorContainer)
+                                : tile.checked ? Theme.secondaryContainer
+                                : tile.hovered ? Theme.surfaceContainerHighest
+                                : Theme.surfaceContainerHigh
+                            border.width: tile.visualFocus || (grid.activeFocus && tile.checked) ? 2 : 1
+                            border.color: tile.powerTile ? Theme.error
+                                : tile.visualFocus || tile.checked ? Theme.primary
+                                : Theme.borderSubtle
+                            Behavior on color { enabled: !Theme.morphing; ColorAnimation { duration: Theme.motionDuration } }
+                        }
+                        contentItem: Column {
+                            spacing: launcher.emojiMode ? 0 : 6
+                            topPadding: launcher.wallpaperMode ? 0 : launcher.emojiMode ? (height - artwork.height) / 2 : (height - artwork.height - spacing - caption.height) / 2
+                            Item {
+                                id: artwork
+                                width: parent.width
+                                height: launcher.wallpaperMode ? tile.height : launcher.emojiMode ? 36 : 44
+                                Loader {
+                                    id: wallpaperFrame
+                                    anchors.fill: parent
+                                    active: launcher.wallpaperMode
+                                    sourceComponent: ClippingRectangle {
+                                        readonly property bool failed: wallpaperPreview.status === Image.Error
+                                        radius: Theme.radiusMedium
+                                        color: Theme.surfaceContainerHighest
+                                        contentUnderBorder: true
+                                        border.width: tile.checked ? (grid.activeFocus ? 3 : 2) : 1
+                                        border.color: tile.checked ? Theme.primary : tile.hovered ? Theme.outline : Theme.borderSubtle
+                                        Image {
+                                            id: wallpaperPreview
+                                            anchors.fill: parent
+                                            Binding {
+                                                target: wallpaperPreview
+                                                property: "source"
+                                                value: launcher.wallpaperMode && tile.index >= grid.previewStart && tile.index < grid.visibleEnd
+                                                    && tile.previewState !== null ? tile.modelData.preview || tile.previewState || "" : ""
+                                                when: launcher.opened
+                                                restoreMode: Binding.RestoreNone
+                                            }
+                                            sourceSize: Qt.size(640, 360)
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            cache: true
+                                            autoTransform: true
+                                            onStatusChanged: {
+                                                if (status === Image.Error && launcher.opened && launcher.wallpaperMode) {
+                                                    launcher.previewCache.delete(tile.modelData.previewKey);
+                                                    launcher.previewStates.set(tile.modelData.previewKey, null);
+                                                    launcher.previewStatesChanged();
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: wallpaperPreview.status !== Image.Ready
+                                            text: tile.previewState === null || wallpaperPreview.status === Image.Error ? "Preview unavailable" : "Loading preview…"
+                                            color: Theme.textOnSurfaceVariant
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 13
+                                        }
+                                    }
+                                }
+                                Loader {
+                                    anchors.centerIn: parent
+                                    active: !launcher.wallpaperMode
+                                    sourceComponent: tile.modelData.glyph ? glyphArtwork
+                                        : launcher.mode !== "tools" ? iconArtwork
+                                        : tile.toolIcon ? builtInToolArtwork : themedToolArtwork
+                                }
+                                Component {
+                                    id: builtInToolArtwork
+                                    BoxIcon {
+                                        width: Math.min(30, artwork.width, artwork.height)
+                                        height: width
+                                        name: tile.toolIcon
+                                        tint: tile.powerTile ? Theme.error : tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                    }
+                                }
+                                Component {
+                                    id: themedToolArtwork
+                                    Item {
+                                        width: Math.min(32, artwork.width, artwork.height)
+                                        height: width
+                                        Image {
+                                            id: toolImage
+                                            anchors.fill: parent
+                                            source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
+                                            sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                        }
+                                        BoxIcon {
+                                            anchors.centerIn: parent
+                                            width: Math.min(26, parent.width)
+                                            height: width
+                                            visible: toolImage.status !== Image.Ready
+                                            name: visible ? "boxicons-layers-filled" : ""
+                                            tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                        }
+                                    }
+                                }
+                                Component {
+                                    id: iconArtwork
+                                    Item {
+                                        width: 40
+                                        height: 40
+                                        Image {
+                                            id: appIcon
+                                            anchors.fill: parent
+                                            source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, true) : ""
+                                            sourceSize: Qt.size(48, 48)
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true
+                                        }
+                                        BoxIcon {
+                                            anchors.centerIn: parent
+                                            width: 32
+                                            height: 32
+                                            visible: appIcon.status !== Image.Ready
+                                            name: "boxicons-layers-filled"
+                                            tint: tile.checked ? Theme.textOnSecondaryContainer : Theme.primary
+                                        }
+                                    }
+                                }
+                                Component {
+                                    id: glyphArtwork
+                                    Text {
+                                        text: tile.modelData.glyph || ""
+                                        font.pixelSize: 28
+                                    }
+                                }
+                            }
+                            Text {
+                                id: caption
+                                visible: !launcher.wallpaperMode && !launcher.emojiMode
+                                width: parent.width - 12
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: tile.modelData.name
+                                color: tile.powerTile ? Theme.error : tile.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurface
+                                font.family: Theme.fontFamily
+                                font.styleName: tile.checked || tile.powerTile ? "Bold Rounded" : "Rounded"
+                                font.pixelSize: 12
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.NoWrap
+                                maximumLineCount: 1
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+                }
+
                 Text {
                     anchors.centerIn: parent
-                    visible: grid.count === 0
-                    text: launcher.utilityMode ? (launcher.errorMessage ? "Entries unavailable" : utilities.status.startsWith("Loading") ? utilities.status : launcher.query ? "No matching entries" : "No entries available") : launcher.wallpaperMode ? (launcher.wallpaperLoading ? "Loading wallpapers…" : launcher.errorMessage ? "Wallpapers could not be loaded" : launcher.query ? "No matching wallpapers" : "No wallpapers in this directory") : visibilityProcess.running ? "Loading…" : launcher.query ? "No matching entries" : "No entries available"
+                    visible: launcher.results.length === 0
+                    text: launcher.utilityMode ? (launcher.errorMessage ? "Entries unavailable" : utilities.status.startsWith("Loading") ? utilities.status : launcher.query ? "No matching entries" : "No entries available")
+                        : launcher.wallpaperMode ? (launcher.wallpaperLoading ? "Loading wallpapers…" : launcher.errorMessage ? "Wallpapers could not be loaded" : launcher.query ? "No matching wallpapers" : "No wallpapers in this directory")
+                        : visibilityProcess.running ? "Loading…" : launcher.query ? "No matching entries" : "No entries available"
                     color: Theme.textOnSurfaceVariant
                     font.family: Theme.fontFamily
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
             }
 
-            RowLayout {
-                visible: launcher.wallpaperMode
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 16
+                implicitHeight: 1
+                color: Theme.borderSubtle
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
 
                 Text {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: launcher.wallpaperMode ? launcher.results[grid.currentIndex]?.name ?? "" : ""
+                    text: {
+                        if (launcher.wallpaperMode)
+                            return launcher.activeItem ? launcher.activeItem.name : "";
+                        if (launcher.emojiMode) {
+                            const shown = launcher.hoveredItem || launcher.activeItem;
+                            return shown ? shown.glyph + "  " + shown.name : "";
+                        }
+                        if (launcher.listMode)
+                            return utilities.status || (launcher.results.length + " entries");
+                        return launcher.activeItem ? launcher.activeItem.name : launcher.results.length + " entries";
+                    }
                     color: Theme.textOnSurface
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    elide: Text.ElideLeft
+                    font.family: launcher.listMode ? Theme.monoFamily : Theme.fontFamily
+                    font.pixelSize: 12
+                    elide: launcher.wallpaperMode ? Text.ElideLeft : Text.ElideRight
                     textFormat: Text.PlainText
                 }
                 Text {
-                    text: grid.count > 0 && !wallpaperApply.running ? "Enter Apply · Esc Close" : "Esc Close"
+                    text: launcher.pendingPower ? "Enter Confirm · Esc Cancel"
+                        : launcher.wallpaperMode ? (grid.count > 0 && !wallpaperApply.running ? "Enter Apply · Esc Close" : "Esc Close")
+                        : launcher.emojiMode ? "Enter Copy · Esc Close"
+                        : launcher.mode === "vpn" && utilities.page !== "" ? "Enter Select · Esc Back"
+                        : "Enter Open · Esc Close"
                     color: Theme.textOnSurfaceVariant
-                    font.family: Theme.fontFamily
-                    font.pixelSize: 14
-                    Accessible.name: grid.count > 0 && !wallpaperApply.running ? "Press Enter to apply or Escape to close" : "Press Escape to close"
+                    font.family: Theme.monoFamily
+                    font.pixelSize: 12
+                    Accessible.name: text
                 }
             }
         }

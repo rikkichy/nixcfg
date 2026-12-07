@@ -7,5 +7,5 @@ Read [docs/reference/quickshell.md](../../../../../docs/reference/quickshell.md)
 - Pass all external inputs as argv arrays (never shell interpolation); keep GIO visibility/action rechecks, `vpn select` exact names, revision guards, and `hyprctl hyprsunset` exact `ok` checks.
 - Preserve keyboard-only focus rings (`visualFocus`, `TextField` `focusReason`), Tab/Backtab, 48 px targets, accessible action labels, and `QS_REDUCED_MOTION=1` (`expressive-panel-static`). Hyprland alone animates panels; popovers use on-demand layer focus + bounded `HyprlandFocusGrab`.
 - Tray menus use `Popup.Window` + `takeItem`/`takeMenu`; device menus use `Popup.Item`; notifications use `tracked = true` + `RetainableLock` + ms timeouts.
-- `Theme.qml` reads writable `quickshell/colors.json`; use `textOn*` color properties, `Google Sans Flex` / `Bold Rounded`.
+- `Theme.qml` reads writable `quickshell/colors.json`; use `textOn*` color properties, `Google Sans Flex` for UI text, and `DepartureMono Nerd Font` (`Theme.monoFamily`) for tabular telemetry, timestamps, and key hints.
 - Preview only in a nested Hyprland + private D-Bus session, snapshotting and restoring activation environments on exit.
