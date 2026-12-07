@@ -162,6 +162,22 @@ rules:
   - DOMAIN-SUFFIX,openai.com,REJECT
   - DOMAIN-SUFFIX,openbot.run,PROXY
   - DOMAIN-SUFFIX,openbot.run,REJECT
+  - DOMAIN-SUFFIX,gemini.google.com,PROXY
+  - DOMAIN-SUFFIX,gemini.google.com,REJECT
+  - DOMAIN-SUFFIX,aistudio.google.com,PROXY
+  - DOMAIN-SUFFIX,aistudio.google.com,REJECT
+  - DOMAIN-SUFFIX,makersuite.google.com,PROXY
+  - DOMAIN-SUFFIX,makersuite.google.com,REJECT
+  - DOMAIN-SUFFIX,deepmind.google,PROXY
+  - DOMAIN-SUFFIX,deepmind.google,REJECT
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,PROXY
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,REJECT
+  - DOMAIN-SUFFIX,aiplatform.googleapis.com,PROXY
+  - DOMAIN-SUFFIX,aiplatform.googleapis.com,REJECT
+  - DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com,PROXY
+  - DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com,REJECT
+  - DOMAIN-SUFFIX,oauth2.googleapis.com,PROXY
+  - DOMAIN-SUFFIX,oauth2.googleapis.com,REJECT
   - DOMAIN-SUFFIX,instagram.com,INSTAGRAM
   - DOMAIN-SUFFIX,instagram.com,REJECT
   - DOMAIN-SUFFIX,cdninstagram.com,INSTAGRAM
