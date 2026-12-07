@@ -11,7 +11,7 @@ Sources: `hosts/nix/dotfiles/ricing/quickshell/`, `hosts/nix/modules/home/{quick
   - Occupied workspaces filter `workspace.toplevels.values`; special workspace selection reads `lastIpcObject.specialWorkspace` refreshed on `activespecial`/`activespecialv2` (icons keyed by name, not ID).
   - Guard null pointers on transient workspace/monitor/audio/service objects; wait for `node.ready` on `PwObjectTracker` (volume is a fraction, not percentage).
   - Tray menus (`TrayMenu.qml` + `QsMenuOpener`): use `Popup.Window` (not rail-clipped `Popup.Item`); detach loader-owned entries with `takeItem`/`takeMenu`, never `removeItem`/`removeMenu`.
-  - Notifications: set `tracked = true`, hold history/images with `RetainableLock`, treat D-Bus timeouts as ms (ignoring misleading upstream header comment); identical payloads emit no update signal.
+  - Notifications: set `tracked = true`, hold history/images with `RetainableLock`, treat D-Bus timeouts as ms (ignoring misleading upstream header comment); identical payloads emit no update signal. `NotificationPanel.Card` clips app icons and aspect-fitted preview images with `ClippingRectangle`, pauses toast expiration on pointer hover (`entry.setHeld`), and escapes body HTML before restoring only safe inline `<b>`/`<i>`/`<u>` tags for `Text.StyledText`.
   - QML JS lacks `flatMap` and object spread. A Quickshell `Process` that fails to start becomes stopped without emitting `exited`.
   - **Quickshell 0.3.2 `ScriptModel` crash**: launcher grid must use a plain array model because score-reordering moves crash `ScriptModel`'s delegate model; keep `ScriptModel` only for order-preserving lists (workspaces, notifications).
 

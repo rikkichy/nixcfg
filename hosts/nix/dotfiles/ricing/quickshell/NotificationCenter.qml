@@ -74,8 +74,22 @@ Scope {
             property bool active: true
             property bool popup: false
             property bool removing: false
+            property bool held: false
             property string screenName: ""
             property date receivedAt: new Date()
+
+            function setHeld(activeHold) {
+                held = !!activeHold;
+                if (held) {
+                    expiration.stop();
+                } else if (popup && active && !removing) {
+                    const timeout = notification.expireTimeout;
+                    if (timeout !== 0 && notification.urgency !== NotificationUrgency.Critical) {
+                        expiration.interval = Math.min(3000, timeout < 0 ? 3000 : Math.max(1000, timeout));
+                        expiration.restart();
+                    }
+                }
+            }
 
             function refresh() {
                 if (removing || !active)
@@ -85,6 +99,8 @@ Scope {
                 screenName = screen ? screen.name : "";
                 popup = !root.dnd;
                 expiration.stop();
+                if (held)
+                    return;
                 const timeout = notification.expireTimeout;
                 if (timeout !== 0 && notification.urgency !== NotificationUrgency.Critical) {
                     expiration.interval = timeout < 0 ? 7000 : Math.max(1, timeout);
@@ -100,7 +116,7 @@ Scope {
             Timer {
                 id: expiration
                 onTriggered: {
-                    if (entry.active)
+                    if (entry.active && !entry.held)
                         entry.notification.expire();
                 }
             }
@@ -143,6 +159,7 @@ Scope {
                 function onClosed(reason) {
                     entry.active = false;
                     entry.popup = false;
+                    entry.held = false;
                     expiration.stop();
                     if (reason !== NotificationCloseReason.Expired || entry.notification.transient)
                         root.remove(entry, false);
