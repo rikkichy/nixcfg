@@ -110,7 +110,10 @@ Item {
         property bool compact: false
         readonly property var notification: entry ? entry.notification : null
         readonly property bool critical: notification && notification.urgency === NotificationUrgency.Critical
-        readonly property string imageSource: notification && notification.image ? notification.image.toString() : ""
+        readonly property string imageSource: {
+            const raw = notification && notification.image ? notification.image.toString() : "";
+            return raw === "" ? "" : raw.startsWith("/") ? "file://" + raw : raw;
+        }
         readonly property color primaryText: critical ? Theme.textOnTertiaryContainer : Theme.textOnSurface
         readonly property color secondaryText: critical ? Theme.textOnTertiaryContainer : Theme.textOnSurfaceVariant
 
@@ -306,52 +309,44 @@ Item {
                         color: card.secondaryText
                     }
                 }
-                Loader {
+                ClippingRectangle {
                     id: toastThumb
-                    active: card.compact && card.imageSource !== ""
-                    visible: active && (!item || item.visible)
+                    visible: card.compact && card.imageSource !== "" && thumbImage.status !== Image.Error
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
                     Layout.alignment: Qt.AlignVCenter
-                    sourceComponent: ClippingRectangle {
-                        implicitWidth: 64
-                        implicitHeight: 64
-                        radius: Theme.radiusSmall
-                        color: Theme.surfaceContainerHighest
-                        visible: thumbImage.status !== Image.Error
-                        Image {
-                            id: thumbImage
-                            anchors.fill: parent
-                            source: card.imageSource
-                            asynchronous: true
-                            sourceSize: Qt.size(160, 160)
-                            fillMode: Image.PreserveAspectCrop
-                        }
+                    radius: Theme.radiusSmall
+                    color: Theme.surfaceContainerHighest
+                    Image {
+                        id: thumbImage
+                        anchors.fill: parent
+                        source: card.compact ? card.imageSource : ""
+                        asynchronous: true
+                        sourceSize: Qt.size(160, 160)
+                        fillMode: Image.PreserveAspectCrop
                     }
                 }
             }
 
-            Loader {
+            ClippingRectangle {
                 id: inboxBanner
-                active: !card.compact && card.imageSource !== ""
-                visible: active && (!item || item.visible)
+                readonly property real aspect: bannerImage.implicitHeight > 0 ? bannerImage.implicitWidth / bannerImage.implicitHeight : 16 / 9
+                visible: !card.compact && card.imageSource !== "" && bannerImage.status !== Image.Error
                 Layout.fillWidth: true
                 Layout.topMargin: 2
-                sourceComponent: ClippingRectangle {
-                    readonly property real aspect: bannerImage.implicitHeight > 0 ? bannerImage.implicitWidth / bannerImage.implicitHeight : 16 / 9
-                    implicitHeight: bannerImage.status === Image.Ready ? Math.round(Math.min(180, Math.max(72, width / aspect))) : 0
-                    radius: Theme.radiusSmall
-                    color: Theme.surfaceContainerHighest
-                    visible: bannerImage.status !== Image.Error
-                    Image {
-                        id: bannerImage
-                        anchors.fill: parent
-                        source: card.imageSource
-                        asynchronous: true
-                        sourceSize {
-                            width: 768
-                            height: 360
-                        }
-                        fillMode: Image.PreserveAspectCrop
+                Layout.preferredHeight: bannerImage.status === Image.Ready ? Math.round(Math.min(180, Math.max(72, cardContent.width / aspect))) : 0
+                radius: Theme.radiusSmall
+                color: Theme.surfaceContainerHighest
+                Image {
+                    id: bannerImage
+                    anchors.fill: parent
+                    source: !card.compact ? card.imageSource : ""
+                    asynchronous: true
+                    sourceSize {
+                        width: 768
+                        height: 360
                     }
+                    fillMode: Image.PreserveAspectCrop
                 }
             }
 
