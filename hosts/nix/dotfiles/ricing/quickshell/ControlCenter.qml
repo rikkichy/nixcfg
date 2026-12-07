@@ -16,7 +16,7 @@ Item {
     required property var shell
     required property string section
     implicitWidth: 440
-    implicitHeight: Math.min(580, tabGroup.implicitHeight + Math.max(1, content.implicitHeight) + 16)
+    implicitHeight: tabGroup.implicitHeight + Math.max(1, content.implicitHeight) + 14
     property string networkError: ""
     property string bluetoothError: ""
     readonly property bool hasWifi: Networking.devices.values.some(device => device.type === DeviceType.Wifi)
@@ -1182,10 +1182,6 @@ Item {
                         description: "Discover, pair and manage Bluetooth devices in Blueman"
                         onClicked: root.launch(["blueman-manager"])
                     }
-                }
-
-                Item {
-                    Layout.preferredHeight: 4
                 }
             }
         }
