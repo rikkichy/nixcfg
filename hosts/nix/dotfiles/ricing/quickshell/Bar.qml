@@ -505,26 +505,6 @@ PanelWindow {
 
         Rectangle {
             id: bottomCapsule
-            property real expansion: bar.trayExpanded ? 1 : 0
-            Behavior on expansion {
-                enabled: !Theme.reducedMotion
-                SpringAnimation {
-                    spring: 3.04
-                    damping: 0.2495
-                    mass: 0.5
-                    epsilon: 0.001
-                }
-            }
-            property real inkOpacity: bar.trayExpanded ? 1 : 0
-            Behavior on inkOpacity {
-                enabled: !Theme.reducedMotion
-                SpringAnimation {
-                    spring: 3.2
-                    damping: 0.16
-                    mass: 0.125
-                    epsilon: 0.001
-                }
-            }
             anchors {
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
@@ -544,96 +524,118 @@ PanelWindow {
                 }
                 spacing: 4
 
-                ScrollView {
-                    id: trayViewport
-                    readonly property real fixedBottomHeight: trayToggle.height + notificationsButton.height + controlCenterButton.height + 16
-                    readonly property real maximumHeight: Math.max(48, rail.height - (clockButton.y + clockButton.height) - fixedBottomHeight - 16)
+                Rectangle {
+                    id: trayCapsule
+                    property real expansion: bar.trayExpanded ? 1 : 0
+                    Behavior on expansion {
+                        enabled: !Theme.reducedMotion
+                        NumberAnimation {
+                            duration: 170
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     width: parent.width
-                    height: Math.min(maximumHeight, Math.min(trayIcons.implicitHeight + 4, maximumHeight) * Math.max(0, bottomCapsule.expansion))
-                    topPadding: 2
-                    bottomPadding: 2
-                    clip: true
-                    enabled: bar.trayExpanded
-                    visible: height > 0
-                    contentWidth: availableWidth
-                    opacity: Math.max(0, Math.min(1, bottomCapsule.inkOpacity))
-                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                    Column {
-                        id: trayIcons
-                        width: trayViewport.availableWidth
-                        spacing: 4
-                        Repeater {
-                            model: SystemTray.items
-                            delegate: CapsuleButton {
-                                id: trayButton
-                                required property var modelData
-                                description: modelData.tooltipTitle || modelData.title || modelData.id
-                                checked: modelData.status === Status.NeedsAttention
-                                onClicked: modelData.onlyMenu && modelData.hasMenu ? trayMenu.open() : modelData.activate()
-                                contentItem: Item {
-                                    Image {
-                                        anchors.centerIn: parent
-                                        width: Math.min(22, parent.width, parent.height)
-                                        height: width
-                                        source: trayButton.modelData.icon
-                                        sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
-                                        fillMode: Image.PreserveAspectFit
+                    height: trayToggle.height + trayViewport.height
+                    radius: 24 - 6 * expansion
+                    color: bar.trayExpanded ? Theme.surfaceContainerHigh : "transparent"
+                    Behavior on color {
+                        enabled: !Theme.morphing
+                        ColorAnimation {
+                            duration: Theme.motionDuration
+                        }
+                    }
+
+                    ScrollView {
+                        id: trayViewport
+                        readonly property real fixedBottomHeight: trayToggle.height + notificationsButton.height + controlCenterButton.height + 16
+                        readonly property real maximumHeight: Math.max(48, rail.height - (clockButton.y + clockButton.height) - fixedBottomHeight - 16)
+                        anchors.top: parent.top
+                        width: parent.width
+                        height: Math.min(maximumHeight, Math.min(trayIcons.implicitHeight + 8, maximumHeight) * Math.max(0, trayCapsule.expansion))
+                        topPadding: 4
+                        bottomPadding: 4
+                        clip: true
+                        enabled: bar.trayExpanded
+                        visible: height > 0
+                        contentWidth: availableWidth
+                        opacity: Math.max(0, Math.min(1, trayCapsule.expansion))
+                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                        Column {
+                            id: trayIcons
+                            width: trayViewport.availableWidth
+                            spacing: 2
+                            Repeater {
+                                model: SystemTray.items
+                                delegate: CapsuleButton {
+                                    id: trayButton
+                                    required property var modelData
+                                    description: modelData.tooltipTitle || modelData.title || modelData.id
+                                    checked: modelData.status === Status.NeedsAttention
+                                    onClicked: modelData.onlyMenu && modelData.hasMenu ? trayMenu.open() : modelData.activate()
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent
+                                            width: Math.min(22, parent.width, parent.height)
+                                            height: width
+                                            source: trayButton.modelData.icon
+                                            sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
+                                            fillMode: Image.PreserveAspectFit
+                                        }
                                     }
-                                }
-                                TrayMenu {
-                                    id: trayMenu
-                                    menuHandle: trayButton.modelData.menu
-                                    x: trayButton.width + 12
-                                    y: 0
-                                }
-                                TapHandler {
-                                    acceptedButtons: Qt.RightButton
-                                    onTapped: if (trayButton.modelData.hasMenu)
-                                        trayMenu.open()
-                                }
-                                TapHandler {
-                                    acceptedButtons: Qt.MiddleButton
-                                    onTapped: trayButton.modelData.secondaryActivate()
-                                }
-                                WheelHandler {
-                                    onWheel: event => {
-                                        trayButton.modelData.scroll(event.angleDelta.y || event.angleDelta.x, event.angleDelta.y === 0);
-                                        event.accepted = true;
+                                    TrayMenu {
+                                        id: trayMenu
+                                        menuHandle: trayButton.modelData.menu
+                                        x: trayButton.width + 12
+                                        y: 0
                                     }
-                                }
-                                Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
-                                        if (modelData.hasMenu)
-                                            trayMenu.open();
-                                        event.accepted = true;
+                                    TapHandler {
+                                        acceptedButtons: Qt.RightButton
+                                        onTapped: if (trayButton.modelData.hasMenu)
+                                            trayMenu.open()
+                                    }
+                                    TapHandler {
+                                        acceptedButtons: Qt.MiddleButton
+                                        onTapped: trayButton.modelData.secondaryActivate()
+                                    }
+                                    WheelHandler {
+                                        onWheel: event => {
+                                            trayButton.modelData.scroll(event.angleDelta.y || event.angleDelta.x, event.angleDelta.y === 0);
+                                            event.accepted = true;
+                                        }
+                                    }
+                                    Keys.onPressed: event => {
+                                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
+                                            if (modelData.hasMenu)
+                                                trayMenu.open();
+                                            event.accepted = true;
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                CapsuleButton {
-                    id: trayToggle
-                    checked: bar.trayExpanded
-                    enabled: SystemTray.items.values.length > 0
-                    description: (bar.trayExpanded ? "Fold" : "Show") + " system tray · " + SystemTray.items.values.length + " items"
-                    onClicked: bar.trayExpanded = !bar.trayExpanded
-                    contentItem: Item {
-                        BoxIcon {
-                            anchors.centerIn: parent
-                            width: 20
-                            height: 20
-                            name: "boxicons-chevron-up-filled"
-                            tint: trayToggle.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
-                            rotation: bar.trayExpanded ? 180 : 0
-                            Behavior on rotation {
-                                enabled: !Theme.reducedMotion
-                                SpringAnimation {
-                                    spring: 3.2
-                                    damping: 0.13576
-                                    mass: 0.25
-                                    epsilon: 0.05
+                    CapsuleButton {
+                        id: trayToggle
+                        anchors.bottom: parent.bottom
+                        checked: bar.trayExpanded
+                        enabled: SystemTray.items.values.length > 0
+                        description: (bar.trayExpanded ? "Fold" : "Show") + " system tray · " + SystemTray.items.values.length + " items"
+                        onClicked: bar.trayExpanded = !bar.trayExpanded
+                        contentItem: Item {
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                width: 20
+                                height: 20
+                                name: "boxicons-chevron-up-filled"
+                                tint: trayToggle.checked ? Theme.textOnSecondaryContainer : Theme.textOnSurfaceVariant
+                                rotation: bar.trayExpanded ? 180 : 0
+                                Behavior on rotation {
+                                    enabled: !Theme.reducedMotion
+                                    NumberAnimation {
+                                        duration: 150
+                                        easing.type: Easing.OutCubic
+                                    }
                                 }
                             }
                         }
