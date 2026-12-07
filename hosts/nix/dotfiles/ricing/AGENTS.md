@@ -1,12 +1,10 @@
-# Linux shell and theme assets
+# Linux shell and theme assets (`nix`)
 
-Tree belongs to host `nix`, not Darwin. Source ownership paths below repository-relative. Read applicable [host operator section](../../../../docs/nix.md) before consequential action.
+Static assets for host `nix`; deployment/services live in `hosts/nix/modules/home/{quickshell,matugen,desktop-tools}.nix` ([module guidance](../../modules/home/AGENTS.md)).
 
-- Keep assets here; deployment, runtime commands, services belong to `hosts/nix/modules/home/{quickshell,matugen,desktop-tools}.nix`. Follow [module guidance](../../modules/home/AGENTS.md) when crossing that boundary.
-- Home Manager owns static sources, not generated palettes. Edit templates, never generated outputs. Keep `hypr/scheme/current.lua`, runtime Quickshell `colors.json`, GTK/Qt/terminal palettes writable. Whole Hyprland directory = live out-of-store symlink; QML store-deployed with service restart trigger.
-- Display accepted wallpaper before palette generation, terminal OSC delivery, success recording. Preserve still/animated failure ordering: later theme failure leaves selected image/video visible. Critical steps cannot live in Matugen hooks, whose failure does not fail Matugen. See [wallpaper state machine and sandbox](../../../../docs/reference/wallpapers.md).
-- Shared terminal/btop/Spotify templates live in `common/dotfiles/matugen/templates/`. Preserve both Linux and Darwin consumers; Darwin has own lifecycle, not Linux services or OSC delivery. See [shared template guidance](../../../../common/dotfiles/matugen/AGENTS.md) and [palette contracts](../../../../docs/reference/palettes.md).
-- Bibata Modern Ice static, immutable, Home Manager-owned, not wallpaper-generated. Keep `home.pointerCursor` + Hyprland theme/size aligned. Inspect and back up unmanaged collisions, never force-delete themes. Activation or client/session restarts need operator approval; screenshots may omit hardware cursors. See [cursor contracts](../../../../docs/reference/cursors.md).
-- Never preview on live notification bus, wallpaper service, pointer, audio or network state. Use separate compositor + D-Bus session; snapshot and restore both user-manager and D-Bus activation environments, incl. unset variables, even on failure. Follow [complete preview procedure](../../../../docs/reference/quickshell.md#preview-isolation) before starting anything.
-
-Local API, accessibility, live-config constraints: [Quickshell guidance](quickshell/AGENTS.md) or [Hyprland guidance](hypr/AGENTS.md). Shared shell/Zed policy stays under [common guidance](../../../../common/AGENTS.md).
+- Edit templates/sources only; keep generated palettes (`hypr/scheme/current.lua`, `quickshell/colors.json`, GTK/Qt/terminal outputs) writable. `~/.config/hypr` is a live out-of-store symlink; QML is store-deployed with restart trigger.
+- Shared terminal/btop/Spotify/LazyVim templates live in `common/dotfiles/matugen/templates/` ([shared matugen guidance](../../../../common/dotfiles/matugen/AGENTS.md), [palettes reference](../../../../docs/reference/palettes.md)).
+- Keep wallpaper apply order (display → Matugen → OSC → state record) outside Matugen hooks ([wallpapers reference](../../../../docs/reference/wallpapers.md)).
+- Keep `bibata-cursors` (`hosts/nix/home.nix`) aligned with `hypr/variables.lua`.
+- Isolate visual/shell previews ([preview isolation](../../../../docs/reference/quickshell.md#preview-isolation)).
+- Subtree rules: [quickshell/AGENTS.md](quickshell/AGENTS.md) · [hypr/AGENTS.md](hypr/AGENTS.md).

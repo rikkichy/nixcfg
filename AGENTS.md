@@ -2,110 +2,86 @@
 
 Public repo `rikkichy/nixcfg`.
 
-## Hard priorities
+## Priorities (earlier wins ties)
 
-Earlier wins ties:
-
-1. **Secure.** Keep authentication, encryption, least privilege, recovery boundaries.
-2. **Reliable.** No silent failures, no success-shaped fallbacks. Handle interruption, partial state, missing dependencies.
-3. **Easy to operate.** One obvious native workflow over extra switches, wrappers, settings.
-4. **No repetition.** Reuse existing modules, helpers, authoritative config before adding.
-5. **Private.** No analytics, tracking SDKs, third-party telemetry. Operational monitoring never exposes secrets or personal data.
-6. **Predictable.** Explicit ownership, scoped changes, unsurprising behavior.
+1. **Secure** — preserve auth, encryption, least privilege, recovery boundaries.
+2. **Reliable** — fail loudly, no silent/success-shaped fallbacks; handle interruption and partial state.
+3. **Simple** — one native workflow over extra switches, wrappers, or settings.
+4. **DRY** — reuse existing modules, helpers, authoritative config.
+5. **Private** — no analytics, tracking SDKs, or telemetry; never expose secrets or personal data.
+6. **Predictable** — explicit ownership, scoped changes.
 
 ## Hosts
 
-1. `nix` = gaming NixOS desktop — [host rules](hosts/nix/AGENTS.md).
-2. `nixos-server` = headless NixOS server — [host rules](hosts/nixos-server/AGENTS.md).
-3. `ne` = Apple Silicon M5 Pro MacBook — [host rules](hosts/ne/AGENTS.md).
+1. `nix` — x86_64 NixOS gaming desktop (`ri`) — [hosts/nix/AGENTS.md](hosts/nix/AGENTS.md)
+2. `nixos-server` — x86_64 headless NixOS server (`ri`) — [hosts/nixos-server/AGENTS.md](hosts/nixos-server/AGENTS.md)
+3. `ne` — Apple Silicon macOS (`rii`) — [hosts/ne/AGENTS.md](hosts/ne/AGENTS.md)
 
 ## Coding rules
 
-- One-line commands, in syntax of shell running them. Interactive shell = Fish; no Bash syntax there.
-- Nix-native only. No Bash/Python/similar wrappers.
-- Smallest complete solution. No placeholder UI, TODO stubs, speculative abstractions, needless dependencies.
-- Reuse existing helpers/patterns first. Share genuinely common policy, not machine-specific details to dedupe lookalike lines.
-- Edit authoritative source, not generated files or deployed/store copies. Use existing build/provisioning entry points.
-- Refactors keep behavior. No unrequested animations, visual changes, unrelated improvements.
-- No code comments. Docs are the center: rationale, constraints, attribution, operator steps → relevant runbook, reference, or scoped instructions. Read the code itself. Only shebangs and `# shellcheck` directives stay.
+- One-line commands in the running shell's syntax (interactive shell = Fish).
+- Nix-native only; no unnecessary Bash/Python wrappers.
+- Smallest complete fix; no placeholder UI, TODO stubs, speculative abstractions, or unrequested visual/behavior changes.
+- Edit authoritative source, never generated files or store copies.
+- **No code comments** (only shebangs and `# shellcheck` directives). Put rationale, constraints, and attribution in docs or scoped `AGENTS.md`.
 
 ## Workflow
 
-- Before diagnosing/editing: follow directory guidance below for every affected path, read its engineering reference + operator runbook. Route by symptom and ownership, even for terse requests.
-- Read implementation, callers, and documented intent before making claims. Treat suggested diagnoses as hypotheses.
-- Structure: ast-grep.
-- Audit finding needs reachable failure path + genuinely missing guarantee. Accepted documented tradeoff ≠ bug without new evidence. Label uncertain findings "needs verification".
-- Answer from repo first. Ask only for unresolved requirements or materially different tradeoffs. UI redesign or multi-layer feature: propose design, get agreement before implementing. Never relocate existing controls unasked.
-- Shared contract change: first enumerate every affected host and layer (system modules, Home Manager, packages, runtime consumers, tests, docs). Update all consumers together.
-- Commit requests include all staged, unstaged, and non-ignored untracked changes in this repo, regardless of author, unless the user narrows the scope. Check for secrets; push or deploy only on explicit request.
+- Read applicable directory `AGENTS.md` + referenced docs before diagnosing/editing. Treat suggested diagnoses as hypotheses until verified in code.
+- Use `ast-grep` for structural searches.
+- Shared contract change: enumerate every affected host/layer and update all consumers together.
+- Commit completed task changes locally (after checking for secrets) once a task finishes so edits can be cleanly reverted; push or deploy only on explicit request. On explicit commit requests, include all staged, unstaged, and non-ignored untracked changes unless narrowed.
 
 ## Security and operational boundaries
 
-- Public repo. Never expose plaintext credentials, private keys, subscription URLs, sensitive identifiers: not in Git, Nix store, arguments, logs, dry-run output, scratch files, docs. Check names/presence, not values. Use existing secret-management path. Private material is not exploration source.
-- Keep encrypted storage, authenticated transport where required. Admin/diagnostic surfaces private; service identities least-privileged. Never weaken them to pass a check.
-- Never turn authentication error into authorization bypass. No development bypasses in production. Keep documented failure policies, tested recovery paths.
-- Validate untrusted input, bound resource use at authoritative boundary. Keep authorization on every mutation path; atomic ownership checks where concurrency matters.
-- Never treat unreadable/corrupt state as empty and overwrite it. Keep existing data on failure. Atomic replacement for critical mutable files; rename alone ≠ power-loss durability.
-- Source edits ≠ authorization for activation, service restarts, reboot, enrollment, key replacement/retirement, secret changes, destructive operations. Need separate operator approval + owning runbook. Keep recovery access, known-working generations; Nix rollback does not restore out-of-store state.
-- Never bypass signing, identity-continuity, secret checks for convenience. Security exceptions: narrow, justified. Deleting exposed text does not rotate leaked credential.
-- Keep required third-party licenses/attribution when packaging or redistributing assets. Publish only explicitly permitted artifacts, never whole host closure.
+- Public repo: never expose plaintext credentials, private keys, subscription URLs, or sensitive identifiers in Git, Nix store, argv, logs, scratch files, or docs.
+- Never weaken auth, encryption, firewall, or least-privilege boundaries; never overwrite unreadable/corrupt state as empty; use atomic replacement for critical mutable files.
+- Source edits never authorize activation, service restarts, reboot, enrollment, key changes, or destructive operations.
+- Keep required third-party licenses/attribution when packaging or redistributing assets.
 
 ## Verification
 
-- Do not run verification unless the user explicitly requests it. This includes tests, linters, diagnostics, evals, builds, smoke checks, and UI previews run to validate changes. A request to edit or commit is not permission to verify. This rule takes precedence over verification instructions in scoped files and runbooks.
-- When the user requests tests, run them inline in the Python eval tool. Do not write test code to files, even temporary ones.
-- If verification is requested, report exactly what ran, what passed, and what remains unverified. Passing eval, build, process start, or a hook does not prove runtime behavior.
-- Preserve accessibility and reduced-motion behavior in UI changes.
-- Operator-only boot, authentication, activation, live-service checks stay pending until approved and done. Give concrete steps; wait for confirmation before calling them verified.
-- Performance claims need actual effective config, comparable current controls, representative independent samples, retained results. Disclose confounders, incomplete coverage. Never call unapplied setting an optimization.
+- **Do not run verification unless the user explicitly requests it** (tests, linters, diagnostics, evals, builds, smoke checks, UI previews). A request to edit or commit is not permission to verify. This overrides verification instructions in scoped files and docs.
+- When tests are requested, run them inline in the Python eval tool; never write test files.
+- When verification runs, report what ran, what passed, and what remains unverified.
 
 ## Documentation
 
-- This file: contributor policy + ownership/runbook index. Nested `AGENTS.md` files: local constraints. Linked runbooks + `docs/reference/`: detailed procedures, engineering contracts. Each fact in canonical location only, not competing tables, transient audit snapshots, private agent memory.
-- Docs describe current design + reasons, backed by source pointers or reproducible checks. Link authoritative values, never copy drifting inventories. Never widen security/privacy guarantee beyond demonstrated behavior.
-- Update affected canonical docs in the same commit as the permanent change. Separate implemented behavior from pending operator acceptance. No invented docs edits to satisfy a gate.
-- Rewriting stale sections: keep valid rationale, documented constraints. History, failed approaches, changelog language → commit history, not runbooks.
-- Scoped instructions: short, subtree-specific. No duplicated ancestor rules, no inlined runbooks. Fix stale paths, remove obsolete names, no compatibility prose.
+- Audience is agents, not end users. Current state only — never add changelogs, history, or tombstones for removed features.
+- One canonical owner per fact; link source instead of copying inventories or UI geometry. Update affected docs in the same change.
+- Scoped `AGENTS.md` files hold short subtree-specific invariants and pointers; do not repeat ancestor rules.
 
-## Directory guidance
+## Directory index
 
-`AGENTS.md` files inherit from repo root down to their directory. OMP loads that chain at session startup; changing a tool's working directory does not reload it. Work outside startup scope: read named applicable files before editing. Markdown links are pointers, not automatic imports. OMP task subagents do not inherit `AGENTS.md`: pass relevant constraints + reference paths explicitly when delegating.
+`AGENTS.md` files inherit along the working directory (changing a tool's cwd does not reload them). Read named files before working outside startup scope; pass relevant constraints explicitly to subagents.
 
 | Scope | Instructions |
 | --- | --- |
-| Shared modules, packages and dotfiles | [common/AGENTS.md](common/AGENTS.md) |
-| Linux desktop, hardware and system services | [hosts/nix/AGENTS.md](hosts/nix/AGENTS.md) |
-| Headless server, SSH and services | [hosts/nixos-server/AGENTS.md](hosts/nixos-server/AGENTS.md) |
-| macOS system, applications and integration | [hosts/ne/AGENTS.md](hosts/ne/AGENTS.md) |
-| Installation, provisioning and root package entrypoints | [scripts/AGENTS.md](scripts/AGENTS.md) |
-| Runbooks and engineering references | [docs/AGENTS.md](docs/AGENTS.md) |
+| Shared modules, packages, dotfiles | [common/AGENTS.md](common/AGENTS.md) |
+| Desktop Linux (`nix`) | [hosts/nix/AGENTS.md](hosts/nix/AGENTS.md) |
+| Headless server (`nixos-server`) | [hosts/nixos-server/AGENTS.md](hosts/nixos-server/AGENTS.md) |
+| macOS (`ne`) | [hosts/ne/AGENTS.md](hosts/ne/AGENTS.md) |
+| Installers and setup helpers | [scripts/AGENTS.md](scripts/AGENTS.md) |
+| Documentation rules | [docs/AGENTS.md](docs/AGENTS.md) |
 
-Shared and desktop instructions point to narrower asset/module/package scopes. `flake.nix` or shared-contract changes also need affected hosts' guidance. Use native directory context, not repo-local skills or custom loader.
+## Architecture
 
-## Architecture and ownership
+`flake.nix` owns inputs and host outputs; hosts import modules explicitly. Darwin never imports Linux overlays or systemd modules. `nixcfgPath` = `/etc/nixos`.
 
-`flake.nix` owns inputs + three host outputs. Hosts explicitly import their system and Home Manager modules. Keep architecture, users, state versions, boot, disks, networking, workloads explicit. Darwin never imports Linux overlays or system modules. No default reuse of desktop hardware, PAM enrollment, secret recipients. `nixcfgPath` = runtime checkout `/etc/nixos`, independent of evaluation and Nix store paths.
+- `hosts/<host>/{default,home}.nix` — identity, users, explicit imports
+- `hosts/<host>/modules/{system,home}/` — system and Home Manager policy
+- `hosts/<host>/{pkgs,dotfiles}/` — host packages and assets
+- `hosts/nix/{hardware,boot,hardware-policy,lighting,storage}.nix` — machine-specific desktop hardware/boot/storage/RGB
+- `common/{modules,pkgs,dotfiles}/` — shared policy, packages, assets
+- `install.nix`, `secureboot-setup.nix`, `scripts/` — guided Linux installer and desktop Secure Boot helper
+- External plugin repo `rikkichy/vts-opendeck` owns its own source/toolchain; this checkout only pins and exposes its package.
 
-| Path | Ownership |
-| --- | --- |
-| `hosts/<host>/{default,home}.nix` | Identity, users, explicit imports |
-| `hosts/<host>/modules/{system,home}/` | System and Home Manager policy |
-| `hosts/<host>/{pkgs,dotfiles}/` | Host packages and assets |
-| `hosts/nix/{hardware,boot,lighting,storage}.nix` | Desktop hardware, boot, lighting, storage |
-| `hosts/nix/dotfiles/ricing/{hypr,quickshell}/` | Live Hyprland config, store-deployed Quickshell |
-| `common/{modules,pkgs,dotfiles}/` | Genuinely shared policy, packages, assets |
-| `install.nix`, `scripts/install.sh` | Guided Linux installer and dependencies |
+## Docs
 
-`hosts/nix/hardware.nix`: intentionally tracked, machine-specific. Portable shell config → `common/`. Linux modules Linux-only. Linux themes, Foot, systemd user services stay host-owned. Scoped instructions name precise source owners, runtime pitfalls.
-
-External projects own their toolchains. Native VTube Studio OpenDeck plugin: edit in `rikkichy/vts-opendeck`; this checkout only pins and exposes its package.
-
-## Runbooks
-
-- [Linux installation, desktop recovery, checkout adoption](docs/install.md)
-- [Desktop apps, shell, themes, maintenance](docs/nix.md)
-- [Desktop Mihomo routing and Telegram proxy](docs/nix-networking.md)
-- [Disk unlock, Limine recovery, sudo fallback, private VPN inputs](docs/nix-security.md)
-- [Darwin bootstrap, apps, recovery](docs/ne.md)
-- [Server SSH, remote sudo, Hysteria2](docs/nixos-server.md)
-- [Shared shell, editor, rebuilds, Spotify](docs/shared.md)
+- [docs/install.md](docs/install.md) — Linux installer, offline recovery, checkout adoption
+- [docs/nix.md](docs/nix.md) — Desktop apps, hardware, audio, rebuilds, subsystem index
+- [docs/nix-networking.md](docs/nix-networking.md) — Desktop Mihomo VPN and Telegram proxy
+- [docs/nix-security.md](docs/nix-security.md) — LUKS/FIDO2, systemd-boot, Secure Boot, EAC, sudo U2F, Mihomo inputs
+- [docs/ne.md](docs/ne.md) — Darwin bootstrap, Brew, apps, profiles, recovery
+- [docs/nixos-server.md](docs/nixos-server.md) — Server SSH, remote sudo, Mihomo, OpenBot/Obsidian
+- [docs/shared.md](docs/shared.md) — Rebuild commands, shell, Neovim, Antigravity, Discord, Spotify

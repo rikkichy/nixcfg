@@ -1,14 +1,11 @@
-# Quickshell UI
+# Quickshell UI (`nix`)
 
-Use [native service and component contracts](../../../../../docs/reference/quickshell.md) for API work, [launcher contracts](../../../../../docs/reference/launchers.md) for app/tool/gallery changes. Source ownership paths below repository-relative.
+Read [docs/reference/quickshell.md](../../../../../docs/reference/quickshell.md) before modifying QML or `desktop-apps.py`.
 
-- `hosts/nix/modules/home/quickshell.nix` deploys `expressive` config, command dependencies, restart trigger. Read pinned package's `.qmltypes` or matching upstream tag before assuming API.
-- Use native Quickshell services + Qt controls, not subprocess polling or replacement input stacks. `ShellRoot` owns shared services/IPC; `Variants` owns per-screen panels. Native workspace/audio/service objects disposable: guard null/ready state, never retain deleted native objects in persistent JS state. Wait for PipeWire `node.ready`; volume fractional. Hyprland dispatch uses Lua `hl.dsp.*`, not legacy strings.
-- External data travels as argv, never shell interpolation. Keep GIO bridge's visibility/action-membership rechecks + terminal/working-directory/field-code semantics. Utility selection uses exact model values, not raw search; VPN names retain trailing spaces. Preserve revision guards against stale completions. Night-light requires exit success **and** `ok` response.
-- Preserve Tab/Backtab, accessible action names, keyboard-only focus rings (`visualFocus`, or TextField `focusReason`), reduced motion. Reuse native Basic-style controls + shared expressive components, not caller-specific input/animation logic. Keep bundled palette-tinted Boxicons for shell-owned icons; app-provided icons stay external.
-- Hyprland owns surface animation; no QML resize springs or first-frame gates. Keep compact, screen-clamped popovers, on-demand layer focus, bounded focus grabs, outside-click/Escape dismissal, zero popover/OSD reservation. `QS_REDUCED_MOTION=1` selects nonanimated layer namespace. Launcher and rail popovers stay mutually exclusive.
-- Tray menus use native models with `Popup.Window`; device menus use `Popup.Item`. Detach loader-owned entries with `takeItem`/`takeMenu`, never destructive removal. Notifications tracked on delivery; retain expired history with `RetainableLock`, release on close, disable expired actions, respect millisecond timeouts.
-- `Theme.qml` reads writable runtime `quickshell/colors.json`, reloads changes, keeps last valid palette. Do not deploy that output. Color properties use `textOn*`, not QML handler-like `on*` names. UI family = `Google Sans Flex`; emphasized style = `Bold Rounded`.
-- Candidate runs require both separate compositor and D-Bus session. Never displace running notification daemon or change live audio/network state. Before nesting Hyprland, snapshot `WAYLAND_DISPLAY`, `DISPLAY`, `HYPRLAND_INSTANCE_SIGNATURE` + compositor/cursor variables, incl. unset state; restore manager **and** bus activation environments on every exit. Check restored manager display against `hyprctl instances` before real services start. See [preview isolation](../../../../../docs/reference/quickshell.md#preview-isolation).
-
-When verification authorized, use pinned API + isolated preview procedure; exercise keyboard-only and reduced-motion behavior without destructive power actions or live VPN changes. Detailed reference records remaining component geometry, lifetimes, stock-package crash limitations.
+- Inspect pinned Quickshell `.qmltypes` before assuming APIs; use native Quickshell services/Qt Basic controls rather than subprocess polling.
+- Guard null/disposed native objects; wait for PipeWire `node.ready` (fractional volume); dispatch Hyprland with Lua `hl.dsp.*`; keep `ScriptModel` off the reordered launcher grid (Quickshell 0.3.2 crash).
+- Pass all external inputs as argv arrays (never shell interpolation); keep GIO visibility/action rechecks, `vpn select` exact names, revision guards, and `hyprctl hyprsunset` exact `ok` checks.
+- Preserve keyboard-only focus rings (`visualFocus`, `TextField` `focusReason`), Tab/Backtab, 48 px targets, accessible action labels, and `QS_REDUCED_MOTION=1` (`expressive-panel-static`). Hyprland alone animates panels; popovers use on-demand layer focus + bounded `HyprlandFocusGrab`.
+- Tray menus use `Popup.Window` + `takeItem`/`takeMenu`; device menus use `Popup.Item`; notifications use `tracked = true` + `RetainableLock` + ms timeouts.
+- `Theme.qml` reads writable `quickshell/colors.json`; use `textOn*` color properties, `Google Sans Flex` / `Bold Rounded`.
+- Preview only in a nested Hyprland + private D-Bus session, snapshotting and restoring activation environments on exit.

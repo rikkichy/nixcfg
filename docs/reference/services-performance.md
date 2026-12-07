@@ -1,154 +1,27 @@
-# Services and performance — host nix
+# Services and Performance Reference (`nix`)
 
-Sources: `hosts/nix/boot.nix`, `hosts/nix/hardware-policy.nix`,
-`hosts/nix/lighting.nix`, `hosts/nix/storage.nix`, and
-`hosts/nix/modules/system/{nix,security,session,gaming,flatpak}.nix`.
-Operator procedures: [docs/nix.md](../nix.md).
-Any activation or disruptive runtime experiment needs operator approval.
+Sources: `hosts/nix/{boot,hardware-policy,lighting,storage}.nix`, `hosts/nix/modules/system/{nix,security,session,gaming,flatpak,anticheat}.nix`.
 
-## Polkit subjects under UWSM
+## Polkit under UWSM (`security.nix`, `session.nix`)
 
-`hosts/nix/modules/system/session.nix` starts Hyprland through greetd/UWSM.
-The compositor and its children run under the user manager, not greetd's logind
-session scope. For those sessionless subjects, an `allow_active` polkit grant
-does not apply. Login1 falls back to `auth_admin_keep`.
-An authentication agent registered to a session cannot answer on their behalf. A power picker
-can close while `systemctl poweroff`, `reboot`, or `suspend` fails with
-“Interactive authentication required.” `uwsm stop` is a user-manager logout
-operation and is not this authorization path.
+- Hyprland and its children run under `systemd --user`, outside greetd's logind session scope, so `allow_active` polkit rules do not apply (login1 falls back to `auth_admin_keep` and session polkit agents cannot answer).
+- `security.nix` grants `ri` only the enumerated `org.freedesktop.login1.{power-off,reboot,suspend}*` and `org.debian.pcsc-lite.access_{pcsc,card}` actions (PC/SC uses polkit-enabled `pcsclite`; rejected clients look like a missing daemon — check `journalctl -u pcscd`).
+- Diagnose caller scope with `pkcheck --action-id org.freedesktop.login1.power-off --process PID` and `busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff`.
 
-`hosts/nix/modules/system/security.nix` grants only the enumerated login1 power
-and PC/SC action IDs to `ri`. Do not replace this with a broad authorization
-rule. To distinguish policy failure from a broken picker, run
-`pkcheck --action-id org.freedesktop.login1.power-off --process PID` against the
-actual caller. Inspect its unit/session. From the same context, `busctl call
-org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager
-CanPowerOff` should report `yes`, not `challenge`, when the rule applies.
+## Storage durability and watchdogs (`nix.nix`, `storage.nix`, `boot.nix`)
 
-PC/SC uses the polkit-enabled pcsclite package when polkit is enabled. Both
-`org.debian.pcsc-lite.access_pcsc` (context) and
-`org.debian.pcsc-lite.access_card` (card) are in the same narrow rule. A refused
-client is disconnected: Yubico Authenticator can say that the daemon is missing
-while pcscd is running. Check the pcscd journal for “Rejected unauthorized
-PC/SC client” rather than reinstalling it or changing token credentials.
+- `/persist` is XFS (metadata journaling only; unflushed store files can zero on power loss). Preserve paired settings in `nix.nix`: `fsync-store-paths = true` and `auto-optimise-store = false` (avoid hardlink pooling in `/nix/store/.links`). `storage.nix` enables XFS metadata scrub timers (not a backup).
+- `boot.nix` enables 30 s journald sync, 30 s runtime watchdog, 3 min reboot watchdog, `split_lock_detect=off` (prevents Steam split-lock stalls), `fs.suid_dumpable = 0`, `dev.tty.ldisc_autoload = 0`, `vsyscall=none`, `slab_nomerge`, `page_alloc.shuffle=1` (`init_on_free` omitted for gaming cost).
 
-## Crash resilience
+## 9950X3D scheduling, kernel, and allocator
 
-Root is XFS: metadata journaling does not guarantee that unflushed file contents
-survive an unclean stop. An apparently valid store path can contain a zero-length
-or damaged file. Preserve the paired settings in
-`hosts/nix/modules/system/nix.nix`:
+- Cores 0–7 have 96 MB L3, cores 8–15 have 32 MB. `hardware-policy.nix` sets `amd_x3d_mode=cache` on udev `DRIVER=="amd_x3d_vcache"` (waits for driver bind, unlike racing boot tmpfiles).
+- Under `amd_pstate=active`, `powersave` is the dynamic scaling governor (`performance` pins min frequency and disables EPP); udev sets `energy_performance_preference=performance`, and GameMode keeps `powersave` while using native L3 detection.
+- `gaming.nix` uses `ananicy-cpp` + CachyOS rules (priority ≠ CPU affinity). No `sched_ext` daemon (previous `scx_lavd` caused runnable-task desktop freezes).
+- Default `libc` allocator stays active (hardened-malloc preload broke Spotify CEF startup). Note: `appimageTools` AppImages run under bwrap `--tmpfs /etc` and do not see host `/etc/ld-nix.so.preload`.
+- Kernel/NVIDIA stack comes from `cachyos-eac` ([nix-security.md#easy-anti-cheat-boot-path](../nix-security.md#easy-anti-cheat-boot-path)).
 
-- `fsync-store-paths = true` flushes paths before registration as valid.
-- `auto-optimise-store = false` avoids pooling identical files through hardlinks
-  in `/nix/store/.links`, where one corrupt shared file affects multiple paths.
+## systemd unit rules
 
-`nix-store --verify --check-contents` detects corrupt contents. A source with no
-substituter cannot be repaired by downloading it. It must be re-imported after
-safe removal. Do not delete referenced store paths or recovery
-closures without checking the consequences. `hosts/nix/storage.nix` enables XFS scrub timers and error reporting.
-Scrubbing metadata is not a backup of file contents.
-
-`hosts/nix/boot.nix` syncs journald every 30 seconds, enables a 30-second runtime
-watchdog and a three-minute reboot watchdog. Watchdog evidence helps distinguish
-a hang from power loss. Absence of a final log is not proof of an application
-fault. `split_lock_detect=off` avoids system-wide stalls caused by frequent
-split-lock traps from affected Steam workloads.
-
-## Scheduling and asymmetric CCDs
-
-`hosts/nix/modules/system/gaming.nix` uses ananicy-cpp with CachyOS rules.
-There is no configured sched_ext service. Priority rules are not CPU affinity:
-the CachyOS `cpuNN` cgroups are quotas used only by rules explicitly naming them.
-Do not infer game placement from a `Game` priority rule.
-
-The 9950X3D CCDs are asymmetric: cores 0–7 have 96 MB L3 and cores 8–15 have
-32 MB. CPPC performance rankings alone do not distinguish the cache-rich half.
-`hosts/nix/hardware-policy.nix` sets `amd_x3d_mode=cache` through udev with
-`DRIVER=="amd_x3d_vcache"`. The attribute appears only after driver binding.
-Keying on the driver waits for that event, unlike a racing tmpfiles/boot write.
-Read `amd_x3d_mode` to confirm the preference. There is no scheduler log confirming
-the preference.
-
-With `amd_pstate=active`, EPP is the bias, not the governor. amd-pstate-epp's
-`powersave` governor is dynamic mode, not a fixed low-power mode. The udev rule
-sets `cpufreq/energy_performance_preference=performance` on CPU devices. The
-`performance` governor instead pins minimum performance at the maximum and
-makes EPP inert. Do not conflate the two.
-Both host policy and GameMode select the dynamic governor explicitly.
-GameMode's native L3 detection handles participating games without hard-coded core lists.
-For operating checks and NTSync behavior, read [desktop hardware performance](../nix.md#desktop-hardware-performance).
-
-Do not re-enable scx_lavd as a generic performance tweak. A runnable-task stall
-can freeze the whole desktop until the sched_ext watchdog ejects the scheduler.
-`Restart=` can repeat that cycle. The named victim may be a game worker,
-Vulkan submission, or Chromium thread, not the cause. Diagnose with
-`journalctl -b -g 'EXIT:'`, the scheduler service restart count, and samples of
-process CPU ticks and `/proc/pressure/{cpu,io,memory}`. Zero victim CPU ticks,
-high CPU pressure, low I/O/memory pressure, and no `D` state point toward
-starvation rather than a blocked application or busy GPU. Any proposed
-sched_ext change needs matched kernel/userspace BPF interfaces and real workload
-proof. Missing struct_ops members or deprecated direct task-field writes are
-compatibility warnings, not evidence that restarting will fix it.
-
-## Allocator and kernel hardening boundaries
-
-The host uses the default `libc` allocator. `graphene-hardened-light` is not
-configured because Spotify's CEF aborts during startup with the allocator
-preload. The same Spicetify package opens on native Wayland when `/etc/ld-nix.so.preload` is
-hidden in a process-local mount namespace. Its profile and theme remain unchanged.
-Re-enabling the hardened allocator requires a successful Spotify startup check.
-
-`hosts/nix/boot.nix` sets `fs.suid_dumpable = 0` (systemd defaults it to 2, piping
-setuid dumps to systemd-coredump) and `dev.tty.ldisc_autoload = 0`, because the
-CachyOS kernel otherwise autoloads TTY line disciplines for unprivileged users.
-
-Only processes started after activation see the new allocator. A running
-session is mixed until restarted. Use a **verified** known-working generation
-for recovery, not an assumption that every older generation used libc.
-
-AppImages wrapped by `appimageTools` run under bwrap with `--tmpfs /etc` and
-only the FHS environment's own files bound back. The host preload file is
-absent there. A host allocator-provider bisect therefore cannot diagnose those
-payloads. Inspect the actual wrapper before attributing their crashes to it.
-See [desktop package guidance](../../hosts/nix/pkgs/AGENTS.md) for package scope.
-
-`openrgb-off` is a bounded root-only
-`Type=exec` service with no SDK server, GUI or polling.
-It releases boot targets without waiting for lighting completion. Its detector allowlist comes
-from the package registry at build time. See [RGB lighting](../nix.md#rgb-lighting) for devices/actions and permission boundaries.
-
-`hosts/nix/boot.nix` selects the cached CachyOS `zen4` LTO kernel and the provider's `latest` NVIDIA branch.
-v4l2loopback also uses that kernel package set.
-The normal boot configures no explicit lockdown or module-signature enforcement; the
-[Easy Anti-Cheat specialisation](../nix-security.md#easy-anti-cheat-boot-path) boots a prebuilt signed kernel that does.
-Read the [kernel policy and recovery checks](../nix-security.md#local-module-signing-and-integrity-lockdown)
-and [cache trust procedure](../nix.md#updates-and-prebuilt-systems) before using additional caches.
-Boot parameters include `vsyscall=none`, `slab_nomerge`, and `page_alloc.shuffle=1`.
-`init_on_free` is deliberately absent because of its gaming cost.
-
-## systemd startup and staged updates
-
-Do not put slow **oneshot installation/update work** in `default.target`'s
-login path. A blocking job can stall `nixos-rebuild switch` at user-unit reload.
-Use timers, bounded `TimeoutStartSec`, and visible failures rather than
-`|| true`. `hosts/nix/modules/system/flatpak.nix` starts bootstrap from a timer
-with a ten-minute timeout. Use `dl.flathub.org`, not `flathub.org`, for the remote.
-Unreachable remote setup can hang instead of failing promptly.
-This timer rule is not a blanket ban on ordinary session daemons.
-The local Telegram proxy in `hosts/nix/modules/home/applications.nix` is a `default.target` service.
-
-Prefer package-shipped units using `systemd.packages` and an explicit
-`wantedBy`. NixOS does not act on a packaged unit's `[Install]`. Inspect package
-outputs before inventing `ExecStart`. Hyprpolkitagent lives in `libexec`, not
-`bin`. `Restart=on-failure` can hide an endless `203/EXEC` loop rather than fix
-it. `hosts/nix/modules/system/session.nix` uses the packaged hyprpolkitagent and
-hyprsunset units, targeted to `graphical-session.target`.
-
-`hosts/nix/modules/system/nix.nix` sets two concurrent builds and eight cores per
-build. Before activation, pass `--max-jobs 2 --cores 8` to `nh`.
-
-Compare `/run/booted-system` with `/nix/var/nix/profiles/system` to identify pending
-activation. Preserve recovery generations, especially before boot/authentication
-changes. See [prebuilds](../nix.md#updates-and-prebuilt-systems)
-and [boot recovery](boot-auth-secrets.md#boot-evidence-and-recovery).
+- Keep slow oneshots (`flatpak-bootstrap`, `dl.flathub.org`, 10 min timeout) on timers outside `default.target` so `nixos-rebuild switch` does not block at user-unit reload; never hide failures with `|| true`.
+- Prefer `systemd.packages` + explicit `wantedBy` (NixOS ignores packaged `[Install]`). Inspect output paths before writing `ExecStart` (e.g. `hyprpolkitagent` is in `libexec/`, not `bin/`).

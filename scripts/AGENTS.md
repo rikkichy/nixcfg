@@ -1,31 +1,12 @@
-# Provisioning and verification scripts
+# Provisioning helpers
 
-Root `install.nix`, `hysteria-setup.nix`, `attic-setup.nix`, `secureboot-setup.nix`
-package these entry points and prepend `scripts/lib.sh` to each script. Its `create` refuses
-existing files and symlinks and writes with a private umask. Use their Nix-provided dependencies; no parallel wrappers.
-Paths in prose are repository-relative.
+`install.nix` prepends `scripts/lib.sh` (`create` refuses existing files/symlinks with private umask) to `scripts/install.sh`; `secureboot-setup.nix` builds Rust helper `scripts/secureboot-setup/`. Read [docs/install.md](../docs/install.md) and [docs/nix-security.md](../docs/nix-security.md) before changing them.
 
-## Safety contracts
+## Invariants
 
-- Before installer work, read [installation/recovery](../docs/install.md); before authentication or
-  firmware work, read [security](../docs/nix-security.md) + [boot/authentication engineering](../docs/reference/boot-auth-secrets.md).
-- Fresh installation erases selected disk. Recovery never does. Never rerun erasing installer
-  after post-erase failure; preserve mounted target + recovery shell.
-- Keep physical device verification, explicit confirmations, pre-erasure checks. Re-evaluate
-  actual target hardware/mapping after formatting; source-checkout hardware ≠ installed target.
-- Desktop installation restores protected existing sbctl identity; does not mint replacement or
-  change firmware trust. Preserve GUID/key/certificate/signature continuity + encrypted offline backups.
-- Keep FIDO2 enrollment approvals + password recovery. Never reset tokens, wipe keyslots, bypass
-  incompatible hardware, or claim enrollment from config flags alone.
-- `secureboot-setup/` = desktop-only native Rust helper. Never apply it to headless server;
-  never replace native implementation with shell glue or promise blank-machine bootstrapping.
-- Hysteria + Attic procedures live in [the server guide](../docs/nixos-server.md). Preserve restricted
-  secret files, explicit client/server roles, scoped cache publishing, independent activation approval.
-  Never expose credentials through prompts echoed to logs, dry-run output, arguments, or checkout.
-
-## Checks
-
-Packaged `--help` and installer `--plan` exercise read-only paths, not real
-installation, live PAM, firmware enrollment or cold boot.
-For wallpaper picker verification, follow the [wallpaper reference](../docs/reference/wallpapers.md)
-and use isolated state, never the live desktop or private credentials.
+- Fresh install erases one selected disk after physical device verification, lock, and `ERASE` confirmation; recovery never erases. Never rerun erasing installer after a post-erase failure.
+- Re-evaluate target hardware/UUIDs after formatting; on `nix`, generate `hardware.nix` before Preservation bind mounts.
+- Desktop install restores an explicitly supplied `/var/lib/sbctl` backup (validating GUID/keys/certs/expiry, never minting replacements or changing firmware trust) and verifies installed `systemd-boot` binaries against `cachyos-eac-signing-key`.
+- Preserve mandatory FIDO2 boot/sudo approvals and passphrase/password fallbacks; never wipe keyslots or reset tokens.
+- `scripts/secureboot-setup/` is a desktop-only Rust helper (never apply to `nixos-server` or replace with shell glue); keep immutable-flag restoration on exit/signal and existing backup preservation.
+- `--help` and `--plan` exercise read-only paths only.
