@@ -52,9 +52,15 @@
       flake = false;
     };
 
+    waydroid-nvidia-src = {
+      url = "github:Shiro836/waydroid-nvidia/v0.4.0";
+      flake = false;
+    };
+
     waydroid-nvidia = {
       url = "github:yigexuanmu/waydroid-nvidia-nix/28a092527b56f3ddba4592083bc7154d84599d79";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.wnv-src.follows = "waydroid-nvidia-src";
     };
   };
 

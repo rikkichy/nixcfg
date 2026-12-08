@@ -253,7 +253,8 @@
         "preservation": "preservation",
         "spicetify-nix": "spicetify-nix",
         "tg-ws-proxy": "tg-ws-proxy",
-        "waydroid-nvidia": "waydroid-nvidia"
+        "waydroid-nvidia": "waydroid-nvidia",
+        "waydroid-nvidia-src": "waydroid-nvidia-src"
       }
     },
     "spicetify-nix": {
@@ -313,7 +314,9 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "wnv-src": "wnv-src"
+        "wnv-src": [
+          "waydroid-nvidia-src"
+        ]
       },
       "locked": {
         "lastModified": 1793534322,
@@ -330,19 +333,19 @@
         "type": "github"
       }
     },
-    "wnv-src": {
+    "waydroid-nvidia-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1793197103,
-        "narHash": "sha256-4crDAMPDrF5UD3IjbGx6F7Gl/Mgb0jT3gqOuxSi3g1s=",
+        "lastModified": 1796510947,
+        "narHash": "sha256-l/EPBmGjZ5Vuaz88ZD5bwWiiso7/Gx5iEN7NF8YJXkI=",
         "owner": "Shiro836",
         "repo": "waydroid-nvidia",
-        "rev": "15838e131d3f48f3038ec9f3fd7c4975541c9d81",
+        "rev": "08dbccf378d0a24e6e56dc9d406a87c39c6e38c3",
         "type": "github"
       },
       "original": {
         "owner": "Shiro836",
-        "ref": "v0.2.0",
+        "ref": "v0.4.0",
         "repo": "waydroid-nvidia",
         "type": "github"
       }
