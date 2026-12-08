@@ -28,8 +28,21 @@ in
 
   systemd.services.openrgb-off = {
     description = "Turn off RAM, GPU and motherboard RGB lighting";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-modules-load.service" "systemd-udev-trigger.service" ];
+    wantedBy = [
+      "multi-user.target"
+      "suspend.target"
+      "hibernate.target"
+      "hybrid-sleep.target"
+      "suspend-then-hibernate.target"
+    ];
+    after = [
+      "systemd-modules-load.service"
+      "systemd-udev-trigger.service"
+      "suspend.target"
+      "hibernate.target"
+      "hybrid-sleep.target"
+      "suspend-then-hibernate.target"
+    ];
     environment = {
       HOME = stateDirectory;
       XDG_CONFIG_HOME = stateDirectory;

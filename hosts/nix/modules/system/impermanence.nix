@@ -64,6 +64,7 @@ in
         { directory = "/var/lib/waydroid"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/fwupd"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/etc/fwupd"; user = "-"; group = "-"; mode = "-"; }
+        { directory = "/var/cache/fwupd"; user = "-"; group = "-"; mode = "-"; }
         { directory = "/var/lib/xfsprogs"; user = "root"; group = "root"; mode = "0700"; }
         { directory = "/var/log"; user = "-"; group = "-"; mode = "-"; }
       ];

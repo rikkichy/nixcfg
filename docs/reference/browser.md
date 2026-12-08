@@ -1,16 +1,16 @@
 # Browser Reference
 
-Sources: `hosts/nix/modules/system/applications.nix` (`programs.chromium`), `hosts/nix/modules/home/applications.nix`, `hosts/ne/home.nix`, `hosts/ne/modules/system/preferences.nix`, `common/modules/chrome-profile.nix`.
+Sources: `common/lib/chrome-policies.nix`, `hosts/nix/modules/system/applications.nix` (`programs.chromium`), `hosts/nix/modules/home/applications.nix`, `hosts/ne/home.nix`, `hosts/ne/modules/system/preferences.nix`, `common/modules/chrome-profile.nix`.
 
 ## Policy ownership and macOS vs Linux split
 
-- Both `nix` and `ne` install `pkgs.google-chrome`. On `nix`, `programs.chromium` installs no browser — it writes managed policy JSON to `/etc/opt/chrome/policies/managed/` (mandatory). On `ne`, `preferences.nix` writes `com.google.Chrome` user defaults (recommended only) plus `/etc/nixcfg-chrome-default.mobileconfig` for mandatory `DefaultBrowserSettingEnabled`. Verify via `chrome://policy`.
-- Desktop-only mandatory policies (Chrome ignores these at recommended level on macOS):
-  - `AutofillSettings` blocks payment methods while leaving `AutofillAddressEnabled` off (keeping general form autocomplete); macOS uses user-overridable `AutofillAddressEnabled`/`AutofillCreditCardEnabled`.
-  - `SavingBrowserHistoryDisabled` (also disables tab sync); on macOS, only seeded profiles disable history.
+- Both `nix` and `ne` install `pkgs.google-chrome` and share mandatory Chrome policies + uBlock Origin Lite managed rulesets from `common/lib/chrome-policies.nix`. On `nix`, `programs.chromium` writes managed JSON to `/etc/opt/chrome/policies/managed/` (`3rdparty.extensions.<id>`). On `ne`, `/etc/nixcfg-chrome-default.mobileconfig` enforces those same mandatory policies (`com.google.Chrome` + `DefaultBrowserSettingEnabled`) and uBOL managed storage (`com.google.Chrome.extensions.<id>`), while `preferences.nix` keeps recommended user defaults as fallback. Verify via `chrome://policy`.
+- Shared mandatory policies:
+  - `AutofillSettings` blocks payment methods while leaving `AutofillAddressEnabled` off (keeping general form autocomplete).
+  - `SavingBrowserHistoryDisabled` (also disables tab sync).
   - `RemoteDebuggingAllowed = false` (applies even to disposable profiles).
   - `Default{WebUsb,Serial,WebHid,WebBluetooth}GuardSetting = 2` with WebHID exception for `https://wootility.io`.
-  - `ExtensionSettings."*"` blocks all extensions except uBlock Origin Lite (`ddkjiahejlhfcafbddmgiahcphecmpfh`, `normal_installed` + `3rdparty` managed storage `defaultFiltering = "complete"`, `annoyances-*`, `rus-0`, `rus-1`) and Bitwarden (`nngceckbapebfimnlniiiahkandclblb`, `allowed`). On macOS, the profile seed drops `External Extensions/<id>.json` (user enables once and configures rulesets in dashboard).
+  - `ExtensionSettings."*"` blocks all extensions except uBlock Origin Lite (`ddkjiahejlhfcafbddmgiahcphecmpfh`, `normal_installed` + managed storage `defaultFiltering = "complete"`, `annoyances-*`, `rus-0`, `rus-1`) and Bitwarden (`nngceckbapebfimnlniiiahkandclblb`, `allowed`). On macOS, the profile seed also drops `External Extensions/<id>.json` for first-run bootstrap before profile installation.
   - `NewTabPageLocation` serves a Nix-store solid-black HTML page.
 
 ## Profile seed (`common/modules/chrome-profile.nix`)

@@ -7,14 +7,15 @@ Imported across `nix`, `nixos-server`, and `ne`.
 Sets `NH_FLAKE=/etc/nixos`, enables flakes, and installs `nh` from root `nixpkgs`:
 - `nix`: `nh os switch --no-rom` (or `nh os boot --no-rom` when EAC kernel/NVIDIA changes)
 - `nixos-server`: `nh os switch`
-- `ne`: `nh darwin switch --hostname ne`
+- `ne`: `nh darwin switch` (`NH_DARWIN_FLAKE=/etc/nixos#ne` in `hosts/ne/default.nix`)
 
 Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixos` to include untracked files.
 
 ## Shell and editor (`common/modules/{shell,neovim,lazyvim,language-servers}.nix`)
 
-- `common/modules/shell.nix` (all 3 hosts): portable CLI packages, `antigravity.nix`, Fish abbreviations/aliases (`ls` = `eza`, `cd` = `zoxide`, `har` = `agy --dangerously-skip-permissions`), `direnv` + `nix-direnv`, `fzf`, `starship` (plus session-local `larp [soviet|deep-space]` theme switcher), `btop`, `fastfetch`, `micro`, `nerd-fonts.departure-mono`. Optional local Fish hooks go in `~/.config/fish/user-config.fish`.
-- `common/modules/neovim.nix` + `lazyvim.nix` (`nix` and `ne` only): default `nvim` runs LazyVim (plugins/parsers pinned in Nix; Mason and `.lazy.lua` disabled; plugin dir basename must match `pname`; keep `plenary.job` while `todo-comments.nvim` uses it); `NVIM_APPNAME=nvim nvim` selects the plugin-free profile.
+- `common/modules/shell.nix` (all 3 hosts): portable CLI packages (`matugen`, `nerd-fonts.departure-mono`, and fontconfig omitted on headless `nixos-server`), `antigravity.nix`, Fish abbreviations/aliases (host-aware `ns`/`nb`/`nu`/`nc`, `ls` = `eza`, `cd` = `zoxide`, `har` = `agy --dangerously-skip-permissions`), `deploy-server` helper on `nix`/`ne`, `direnv` + `nix-direnv`, `fzf`, `starship` (plus session-local `larp [soviet|deep-space]` theme switcher), `btop`, `fastfetch`, `micro`. Optional local Fish hooks go in `~/.config/fish/user-config.fish`.
+- `common/modules/ssh.nix` (`nix` and `ne`): enables Home Manager `services.ssh-agent`, global keepalives + `HashKnownHosts` + `ControlMaster` (`ControlPersist = "no"`), `SetEnv = "TERM=xterm-256color"` on `r1`/`r2`, and `AddKeysToAgent`/`ForwardAgent` scoped to `nixos-server`.
+- `common/modules/neovim.nix` + `lazyvim.nix` (`nix` and `ne` only): default `nvim` runs LazyVim (plugins/parsers pinned in Nix; Mason, `.lazy.lua`, `change_detection`, and `checker` disabled; plugin dir basename must match `pname`; keep `plenary.job` while `todo-comments.nvim` uses it); `common/dotfiles/lazyvim/colors/matugen.lua` live-reloads `matugen.json` via a debounced `fs_event` watcher; `NVIM_APPNAME=nvim nvim` selects the plugin-free profile.
 - `common/modules/language-servers.nix`: shared LSPs scoped to languages in this repo (`nixd` evaluates `nixcfgPath` system + host Home Manager options; `qmlls` on `nix` only; Darwin uses `rust-analyzer-unwrapped` with mutable Nix-managed `rustup`).
 - `common/pkgs/filen.nix`: hash-pinned official Rust Filen CLI (`x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `--skip-update`). Sync services run with `--no-input` and `nixcfg-sync-pairs.json`, fail on missing roots, write `.filenignore`, and move local deletes to `.filen-sync-trash`.
 - `common/pkgs/tg-ws-proxy.nix`: headless `Flowseal/tg-ws-proxy` (`httpx`, `h2`, MIT license via PEP 639, tray deps stripped, version parsed from `proxy/__init__.py`).

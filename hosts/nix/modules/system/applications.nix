@@ -1,6 +1,7 @@
 { config, inputs, lib, pkgs, ... }:
 
 let
+  chrome = import ../../../../common/lib/chrome-policies.nix { inherit pkgs; };
   waydroidNvidia = inputs.waydroid-nvidia;
   waydroid = pkgs.callPackage ../../pkgs/waydroid.nix {
     waydroidNvidia = waydroidNvidia.packages.${pkgs.stdenv.hostPlatform.system};
@@ -95,59 +96,9 @@ in
   programs.chromium = {
     enable = true;
     defaultSearchProviderEnabled = true;
-    defaultSearchProviderSearchURL = "https://www.google.com/search?q={searchTerms}";
-    extraOpts = {
-      TranslateEnabled = false;
-      PasswordManagerEnabled = false;
-      AutofillAddressEnabled = false;
-      AutofillSettings = [
-        {
-          url_pattern = "*";
-          blocked_types = [ "payments" ];
-        }
-      ];
-      SavingBrowserHistoryDisabled = true;
-      SearchSuggestEnabled = false;
-      DefaultSearchProviderName = "Google";
-      RemoteDebuggingAllowed = false;
-      DefaultWebUsbGuardSetting = 2;
-      DefaultSerialGuardSetting = 2;
-      DefaultWebHidGuardSetting = 2;
-      DefaultWebBluetoothGuardSetting = 2;
-      WebHidAskForUrls = [ "https://wootility.io" ];
-      ExtensionSettings = {
-        "*".installation_mode = "blocked";
-        ddkjiahejlhfcafbddmgiahcphecmpfh = {
-          installation_mode = "normal_installed";
-          update_url = "https://clients2.google.com/service/update2/crx";
-        };
-        nngceckbapebfimnlniiiahkandclblb.installation_mode = "allowed";
-      };
-      "3rdparty".extensions.ddkjiahejlhfcafbddmgiahcphecmpfh = {
-        defaultFiltering = "complete";
-        disableFirstRunPage = true;
-        rulesets = [
-          "+annoyances-cookies"
-          "+annoyances-overlays"
-          "+annoyances-social"
-          "+annoyances-widgets"
-          "+annoyances-notifications"
-          "+annoyances-others"
-          "+annoyances-ai"
-          "+rus-0"
-          "+rus-1"
-        ];
-      };
-      NewTabPageLocation = "file://${pkgs.writeText "chromium-new-tab.html" ''
-        <!doctype html>
-        <html lang="en">
-        <meta charset="utf-8">
-        <meta name="color-scheme" content="dark">
-        <title>New Tab</title>
-        <style>html { background: #000; }</style>
-        <body></body>
-        </html>
-      ''}";
+    defaultSearchProviderSearchURL = chrome.searchUrl;
+    extraOpts = chrome.policies // {
+      "3rdparty".extensions.${chrome.ubolId} = chrome.ubolPolicy;
     };
   };
 

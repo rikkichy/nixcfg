@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   scrubFailure = message: {
@@ -32,6 +32,26 @@ in
 
   systemd.timers.xfs_scrub_all.wantedBy = [ "timers.target" ];
   systemd.services = {
+    NetworkManager-wait-online.enable = lib.mkForce true;
+    "notify-failure@" = {
+      description = "Record failed service %i to journal";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.systemd}/bin/systemd-cat --identifier=unit-failure --priority=err ${pkgs.coreutils}/bin/echo \"Systemd unit failed: %i\"";
+      };
+    };
+    nixcfg-prestage = {
+      description = "Pre-stage latest nixos-server closure in the Nix store";
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" "mihomo.service" ];
+      onFailure = [ "notify-failure@%n" ];
+      serviceConfig = {
+        Type = "oneshot";
+        Nice = 15;
+        IOSchedulingClass = "idle";
+        ExecStart = "${pkgs.nix}/bin/nix build --no-link --no-write-lock-file github:rikkichy/nixcfg#nixosConfigurations.nixos-server.config.system.build.toplevel";
+      };
+    };
     xfs_scrub_all_fail.serviceConfig = scrubFailure
       "XFS scrub-all failed -- inspect journalctl -u xfs_scrub_all.service";
     "xfs_scrub_fail@" = {
@@ -80,6 +100,15 @@ in
     };
   };
   users.users.ri.extraGroups = [ "docker" "networkmanager" ];
+
+  systemd.timers.nixcfg-prestage = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "weekly";
+      RandomizedDelaySec = "30min";
+      Persistent = true;
+    };
+  };
 
   time.timeZone = "Europe/Moscow";
 }

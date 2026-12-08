@@ -36,6 +36,7 @@
             "node.description" = "SSL Mic (Input 1)";
             "media.class" = "Audio/Source";
             "audio.position" = [ "MONO" ];
+            "priority.session" = 2500;
           };
         };
       }

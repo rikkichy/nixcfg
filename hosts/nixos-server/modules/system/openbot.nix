@@ -1,4 +1,4 @@
-{ config, lib, pkgs, utils, nixcfgPath, ... }:
+{ config, lib, pkgs, nixcfgPath, ... }:
 
 let
   openbot = pkgs.callPackage ../../pkgs/openbot { };
@@ -9,33 +9,40 @@ let
   vaultReady = "${vault}/.obsidian";
   nixcfgView = "/run/openbot-nixcfg";
   nixcfgReady = "${nixcfgPath}/.git";
-  mountUnit = path: "${utils.escapeSystemdPath path}.mount";
-  agentView = { description, what, where, ready, options }: {
-    inherit description what where;
-    type = "fuse.bindfs";
-    options = lib.concatStringsSep "," ([
-      "rw"
-      "nodev"
-      "nosuid"
-      "noexec"
-      "nosymfollow"
-      "force-user=1000"
-      "force-group=1000"
-      "create-for-user=${owner.name}"
-      "create-for-group=${owner.group}"
-      "chmod-deny"
-      "chown-deny"
-      "chgrp-deny"
-      "xattr-none"
-    ] ++ options);
-    after = [ "systemd-tmpfiles-setup.service" ];
-    unitConfig.ConditionPathIsDirectory = ready;
-    mountConfig.DirectoryMode = "0700";
-  };
+  agentViewService = { description, what, where, ready, options }:
+    let
+      opts = lib.concatStringsSep "," ([
+        "rw"
+        "nodev"
+        "nosuid"
+        "noexec"
+        "nosymfollow"
+        "force-user=1000"
+        "force-group=1000"
+        "create-for-user=${owner.name}"
+        "create-for-group=${owner.group}"
+        "chmod-deny"
+        "chown-deny"
+        "chgrp-deny"
+        "xattr-none"
+      ] ++ options);
+    in
+    {
+      inherit description;
+      after = [ "systemd-tmpfiles-setup.service" ];
+      partOf = [ "docker-openbot-server.service" ];
+      unitConfig.ConditionPathIsDirectory = ready;
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${lib.escapeShellArg where}";
+        ExecStart = "${pkgs.bindfs}/bin/bindfs -o ${lib.escapeShellArg opts} ${lib.escapeShellArg what} ${lib.escapeShellArg where}";
+        ExecStop = "${pkgs.util-linux}/bin/umount ${lib.escapeShellArg where}";
+      };
+    };
 in
 {
   environment.systemPackages = [ pkgs.obsidian-headless ];
-  system.fsPackages = [ pkgs.bindfs ];
 
   systemd.tmpfiles.rules = [
     "d ${vaultParent} 0700 ${owner.name} ${owner.group} -"
@@ -47,6 +54,7 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" "mihomo.service" ];
+    onFailure = [ "notify-failure@%n" ];
     unitConfig.ConditionPathIsDirectory = vaultReady;
     environment.HOME = owner.home;
     serviceConfig = {
@@ -59,28 +67,44 @@ in
     };
   };
 
-  systemd.mounts = [
-    (agentView {
-      description = "Writable Obsidian vault view for OpenBot";
-      what = vault;
-      where = vaultView;
-      ready = vaultReady;
-      options = [
-        "perms=0000:u+rwD"
-        "create-with-perms=0000:u+rwD"
-      ];
-    })
-    (agentView {
-      description = "Writable configuration checkout view for OpenBot";
-      what = nixcfgPath;
-      where = nixcfgView;
-      ready = nixcfgReady;
-      options = [
-        "chmod-allow-x"
-        "create-with-perms=og-w"
-      ];
-    })
-  ];
+  systemd.services.openbot-vault-view = agentViewService {
+    description = "Writable Obsidian vault view for OpenBot";
+    what = vault;
+    where = vaultView;
+    ready = vaultReady;
+    options = [
+      "perms=0000:u+rwD"
+      "create-with-perms=0000:u+rwD"
+    ];
+  };
+
+  systemd.services.openbot-nixcfg-view = agentViewService {
+    description = "Writable configuration checkout view for OpenBot";
+    what = nixcfgPath;
+    where = nixcfgView;
+    ready = nixcfgReady;
+    options = [
+      "chmod-allow-x"
+      "create-with-perms=og-w"
+    ];
+  };
+
+  systemd.paths.obsidian-vault-ready = {
+    description = "Start Obsidian sync and OpenBot once vault is initialized";
+    wantedBy = [ "multi-user.target" ];
+    pathConfig = {
+      PathExists = vaultReady;
+      Unit = "obsidian-vault-ready.service";
+    };
+  };
+
+  systemd.services.obsidian-vault-ready = {
+    description = "Trigger Obsidian sync and OpenBot startup";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block obsidian-sync.service docker-openbot-server.service";
+    };
+  };
 
   virtualisation.oci-containers = {
     backend = "docker";
@@ -91,6 +115,8 @@ in
       extraOptions = [
         "--security-opt=seccomp=${openbot.seccomp}"
         "--security-opt=no-new-privileges:true"
+        "--pids-limit=512"
+        "--memory=4g"
         "--shm-size=1g"
         "--stop-timeout=60"
         "--add-host=analytics.openbot.run:0.0.0.0"
@@ -103,8 +129,9 @@ in
   };
 
   systemd.services.docker-openbot-server = {
-    bindsTo = [ (mountUnit vaultView) (mountUnit nixcfgView) ];
-    after = [ (mountUnit vaultView) (mountUnit nixcfgView) "mihomo.service" ];
+    bindsTo = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" ];
+    after = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" "mihomo.service" ];
+    onFailure = [ "notify-failure@%n" ];
     unitConfig.ConditionPathIsDirectory = [ vaultReady nixcfgReady ];
   };
 }

@@ -29,5 +29,8 @@
     nix-clean = terminalEntry "Clean"
       "nh clean all --keep 5 --keep-since 14d --ask"
       "user-trash";
+    waydroid-nvidia-setup = terminalEntry "Waydroid NVIDIA setup"
+      "sudo waydroid-nvidia-setup"
+      "preferences-system";
   };
 }

@@ -1,7 +1,7 @@
 # Darwin host `ne`
 
 `aarch64-darwin`, user `rii`, home `/Users/rii`, checkout `/etc/nixos`. Reference: [docs/ne.md](../../docs/ne.md).
-Activate: `nh darwin switch --hostname ne` (keep `--hostname ne` when local hostname ≠ flake attribute).
+Activate: `nh darwin switch` (`NH_DARWIN_FLAKE=/etc/nixos#ne` pins the flake attribute).
 
 ## Ownership
 

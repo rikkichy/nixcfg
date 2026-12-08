@@ -1,7 +1,80 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   home = config.users.users.rii.home;
+  chrome = import ../../../../common/lib/chrome-policies.nix { inherit pkgs; };
+  checkProfiles = pkgs.writeText "check-mobileconfig-profiles.py" ''
+    import glob
+    import os
+    import plistlib
+    import subprocess
+    import sys
+
+    def normalize(value):
+        if isinstance(value, bool):
+            return int(value)
+        if isinstance(value, dict):
+            return {k: normalize(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [normalize(v) for v in value]
+        return value
+
+    def expected_payloads(profile):
+        out = {}
+        for item in profile.get("PayloadContent") or []:
+            pid = item.get("PayloadIdentifier")
+            ptype = item.get("PayloadType")
+            if ptype == "com.apple.ManagedClient.preferences":
+                out[pid] = normalize(item.get("PayloadContent") or {})
+            else:
+                meta = {"PayloadDisplayName", "PayloadIdentifier", "PayloadType", "PayloadUUID", "PayloadVersion", "PayloadDescription"}
+                out[pid] = normalize({k: v for k, v in item.items() if k not in meta})
+        return out
+
+    proc = subprocess.run(
+        ["/usr/bin/profiles", "show", "-output", "stdout-xml"],
+        capture_output=True,
+        timeout=15,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        sys.exit(0)
+
+    installed_raw = plistlib.loads(proc.stdout)
+    installed = {}
+    for prof in installed_raw.get("_computerlevel") or []:
+        ident = prof.get("ProfileIdentifier")
+        if not ident:
+            continue
+        payloads = {}
+        for item in prof.get("ProfileItems") or []:
+            pid = item.get("PayloadIdentifier")
+            ptype = item.get("PayloadType")
+            content = item.get("PayloadContent") or {}
+            if ptype == "com.apple.ManagedClient.preferences":
+                payloads[pid] = normalize(content.get("PayloadContent") or content)
+            else:
+                payloads[pid] = normalize(content)
+        installed[ident] = payloads
+
+    for path in sorted(glob.glob("/etc/nixcfg-*.mobileconfig")):
+        with open(path, "rb") as f:
+            prof = plistlib.load(f)
+        ident = prof.get("PayloadIdentifier")
+        if not ident:
+            continue
+        name = os.path.basename(path)
+        if ident not in installed:
+            print(
+                f"warning: macOS profile {name} ({ident}) is not installed; install {path} in System Settings -> General -> Device Management",
+                file=sys.stderr,
+            )
+            continue
+        if installed[ident] != expected_payloads(prof):
+            print(
+                f"warning: installed macOS profile {name} ({ident}) differs from {path}; reinstall {path} in System Settings -> General -> Device Management",
+                file=sys.stderr,
+            )
+  '';
 in
 {
   networking.applicationFirewall = {
@@ -107,7 +180,7 @@ in
       PayloadIdentifier = "io.github.rikkichy.nixcfg.chrome-default";
       PayloadUUID = "8175EC6B-D720-4C72-990F-9D61F262EB0E";
       PayloadVersion = 1;
-      PayloadDisplayName = "Chrome Default Browser (nixcfg)";
+      PayloadDisplayName = "Google Chrome Policies (nixcfg)";
       PayloadScope = "System";
       PayloadRemovalDisallowed = false;
       PayloadContent = [
@@ -116,10 +189,21 @@ in
           PayloadIdentifier = "io.github.rikkichy.nixcfg.chrome-default.preferences";
           PayloadUUID = "B587DD45-0BF5-4F58-A994-A1E7DF9A89BC";
           PayloadVersion = 1;
-          PayloadDisplayName = "Google Chrome default browser policy";
-          PayloadContent."com.google.Chrome".Forced = [
-            { mcx_preference_settings.DefaultBrowserSettingEnabled = true; }
-          ];
+          PayloadDisplayName = "Google Chrome policies";
+          PayloadContent = {
+            "com.google.Chrome".Forced = [
+              {
+                mcx_preference_settings = chrome.policies // {
+                  DefaultBrowserSettingEnabled = true;
+                  DefaultSearchProviderEnabled = true;
+                  DefaultSearchProviderSearchURL = chrome.searchUrl;
+                };
+              }
+            ];
+            "com.google.Chrome.extensions.${chrome.ubolId}".Forced = [
+              { mcx_preference_settings = chrome.ubolPolicy; }
+            ];
+          };
         }
       ];
     };
@@ -183,5 +267,9 @@ in
   system.activationScripts.power.text = lib.mkAfter ''
     /usr/bin/pmset -b displaysleep 3 sleep 1 disksleep 10 powermode 0
     /usr/bin/pmset -c displaysleep 3 sleep 1 disksleep 10 powermode 2
+  '';
+
+  system.activationScripts.postActivation.text = lib.mkAfter ''
+    /usr/bin/python3 ${checkProfiles} || true
   '';
 }

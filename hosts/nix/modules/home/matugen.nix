@@ -35,10 +35,11 @@ let
 
   themeApply = pkgs.writeShellApplication {
     name = "theme-apply";
-    runtimeInputs = [ pkgs.matugen pkgs.coreutils ];
+    runtimeInputs = [ pkgs.matugen pkgs.coreutils pkgs.hyprland pkgs.jq ];
     text = ''
       wallpaper="''${1:?usage: theme-apply <image>}"
       record=${wallpaperRecord}
+      cfg=${lib.escapeShellArg config.xdg.configHome}
 
       matugen image "$wallpaper" \
         --type scheme-content \
@@ -69,8 +70,11 @@ let
           out+="$sequence"
         done < "$colours"
 
-        mkdir -p "$(dirname "$colours")"
-        printf '%s' "$out" > "$(dirname "$colours")/sequences.txt"
+        dir=$(dirname "$colours")
+        mkdir -p "$dir"
+        seq_tmp=$(mktemp "$dir/.sequences.XXXXXX")
+        printf '%s' "$out" > "$seq_tmp"
+        mv -f "$seq_tmp" "$dir/sequences.txt"
 
         for pt in /dev/pts/[0-9]*; do
           [ -w "$pt" ] || continue
@@ -78,8 +82,51 @@ let
         done
       fi
 
-      mkdir -p "$(dirname "$record")"
-      printf '%s\n' "$wallpaper" > "$record"
+      hypr_scheme="$cfg/hypr/scheme/current.lua"
+      if [ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -r "$hypr_scheme" ]; then
+        declare -A hc=()
+        while IFS= read -r line; do
+          if [[ "$line" =~ ^[[:space:]]*([a-zA-Z]+)[[:space:]]*=[[:space:]]*\"([[:xdigit:]]{6})\" ]]; then
+            hc["''${BASH_REMATCH[1]}"]="''${BASH_REMATCH[2]}"
+          fi
+        done < "$hypr_scheme"
+        if [[ -n "''${hc[primary]:-}" && -n "''${hc[onSurfaceVariant]:-}" && -n "''${hc[outline]:-}" && -n "''${hc[onPrimary]:-}" && -n "''${hc[secondary]:-}" && -n "''${hc[surfaceContainer]:-}" ]]; then
+          batch="keyword general:col.active_border rgba(''${hc[primary]}e6)"
+          batch+=";keyword general:col.inactive_border rgba(''${hc[onSurfaceVariant]}11)"
+          batch+=";keyword group:col.border_active rgba(''${hc[primary]}e6)"
+          batch+=";keyword group:col.border_inactive rgba(''${hc[onSurfaceVariant]}11)"
+          batch+=";keyword group:col.border_locked_active rgba(''${hc[primary]}e6)"
+          batch+=";keyword group:col.border_locked_inactive rgba(''${hc[onSurfaceVariant]}11)"
+          batch+=";keyword group:groupbar:text_color rgb(''${hc[onPrimary]})"
+          batch+=";keyword group:groupbar:col.active rgba(''${hc[primary]}d4)"
+          batch+=";keyword group:groupbar:col.inactive rgba(''${hc[outline]}d4)"
+          batch+=";keyword group:groupbar:col.locked_active rgba(''${hc[primary]}d4)"
+          batch+=";keyword group:groupbar:col.locked_inactive rgba(''${hc[secondary]}d4)"
+          batch+=";keyword misc:background_color rgb(''${hc[surfaceContainer]})"
+          hyprctl --batch "$batch" >/dev/null 2>&1 || true
+        fi
+      fi
+
+      obsidian_css="$cfg/obsidian/matugen.css"
+      obsidian_cfg="$cfg/obsidian/obsidian.json"
+      if [ -r "$obsidian_css" ] && [ -r "$obsidian_cfg" ]; then
+        while IFS= read -r vault; do
+          [ -n "$vault" ] || continue
+          snippet="$vault/.obsidian/snippets/matugen.css"
+          if [ -f "$snippet" ] && [ ! -L "$snippet" ]; then
+            sdir=$(dirname "$snippet")
+            stmp=$(mktemp "$sdir/.matugen.XXXXXX")
+            cp "$obsidian_css" "$stmp"
+            mv -f "$stmp" "$snippet"
+          fi
+        done < <(jq -r '.vaults // {} | .[].path // empty' "$obsidian_cfg" 2>/dev/null || true)
+      fi
+
+      rec_dir=$(dirname "$record")
+      mkdir -p "$rec_dir"
+      rec_tmp=$(mktemp "$rec_dir/.current.XXXXXX")
+      printf '%s\n' "$wallpaper" > "$rec_tmp"
+      mv -f "$rec_tmp" "$record"
     '';
   };
 
@@ -272,8 +319,11 @@ in
 
         wallpaper-frame "$chosen" "$frame"
 
-        mkdir -p "$(dirname "$record")"
-        printf '%s\n' "$chosen" > "$record"
+        rec_dir=$(dirname "$record")
+        mkdir -p "$rec_dir"
+        rec_tmp=$(mktemp "$rec_dir/.animated.XXXXXX")
+        printf '%s\n' "$chosen" > "$rec_tmp"
+        mv -f "$rec_tmp" "$record"
         systemctl --user restart animated-wallpaper.service
 
         awww img --resize crop --transition-type none "$frame"
@@ -330,6 +380,7 @@ in
       PartOf = [ "graphical-session.target" ];
       Requires = [ "awww.service" ];
       After = [ "graphical-session.target" "awww.service" ];
+      X-Restart-Triggers = [ "${matugenConfig}" "${themeApply}" ];
     };
     Service = {
       Type = "oneshot";
@@ -378,6 +429,11 @@ in
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
+
+  systemd.user.tmpfiles.rules = [
+    "e ${config.xdg.cacheHome}/wallpaper/thumbs - - - 30d -"
+    "e ${config.xdg.cacheHome}/animated-wallpaper/thumbs - - - 30d -"
+  ];
 
   xdg.configFile = {
     "matugen/config.toml".source = matugenConfig;

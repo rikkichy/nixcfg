@@ -53,7 +53,7 @@
   boot.loader.timeout = 5;
 
   programs.fish.enable = true;
-  environment.systemPackages = with pkgs; [ vim pam_u2f ghostty.terminfo ];
+  environment.systemPackages = with pkgs; [ vim pam_u2f ghostty.terminfo foot.terminfo ];
   users.users.ri = {
     isNormalUser = true;
     shell = pkgs.fish;

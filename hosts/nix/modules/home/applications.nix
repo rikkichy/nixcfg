@@ -170,6 +170,7 @@ in
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       ConditionPathExists = "${filenConfigDir}/.nixcfg-sync-enabled";
+      OnFailure = [ "notify-failure@%n" ];
     };
     Service = {
       ExecStart = "${lib.getExe filen} --no-input --quiet sync ${filenSyncPairs}";
@@ -182,6 +183,95 @@ in
     };
     Install.WantedBy = [ "graphical-session.target" ];
   };
+
+  systemd.user.services."notify-failure@" = {
+    Unit.Description = "Desktop notification for failed user unit %i";
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "notify-failure" ''
+        set -eu
+        unit="''${1:-unknown}"
+        ${pkgs.libnotify}/bin/notify-send -u critical -a System -i dialog-error-symbolic \
+          "Service failed: $unit" "Inspect with: journalctl --user -u $unit -n 30" || true
+      '') + " %i";
+      Slice = "session.slice";
+    };
+  };
+
+  systemd.user.services.trash-empty = {
+    Unit.Description = "Prune trash older than 30 days";
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.trash-cli}/bin/trash-empty 30";
+      Slice = "session.slice";
+    };
+  };
+  systemd.user.timers.trash-empty = {
+    Unit.Description = "Weekly trash cleanup";
+    Timer = {
+      OnCalendar = "weekly";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  systemd.user.services.session-health-check = {
+    Unit = {
+      Description = "Check critical system unit health at login";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "session-health-check" ''
+        set -eu
+        failed=$(${pkgs.systemd}/bin/systemctl list-units --failed --no-legend --plain 2>/dev/null || true)
+        if printf '%s\n' "$failed" | ${pkgs.gnugrep}/bin/grep -qE '^xfs_scrub'; then
+          ${pkgs.libnotify}/bin/notify-send -u critical -a Storage -i drive-harddisk-symbolic \
+            "XFS scrub failure" "Inspect failed units: systemctl --failed" || true
+        fi
+        if ${pkgs.systemd}/bin/systemctl is-failed --quiet waydroid-container.service; then
+          ${pkgs.libnotify}/bin/notify-send -u normal -a Waydroid -i dialog-warning-symbolic \
+            "Waydroid container failed" "If NVIDIA updated, run Waydroid NVIDIA setup from Tools" || true
+        fi
+      '');
+      Slice = "session.slice";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  systemd.user.services.fwupd-check = {
+    Unit.Description = "Notify when passive firmware updates are available";
+    Service = {
+      Type = "oneshot";
+      ExecStart = toString (pkgs.writeShellScript "fwupd-check" ''
+        set -u
+        out=$(${pkgs.fwupd}/bin/fwupdmgr get-updates --no-unify 2>/dev/null)
+        rc=$?
+        if [ "$rc" -eq 0 ] && [ -n "$out" ]; then
+          ${pkgs.libnotify}/bin/notify-send -u low -a Firmware -i software-update-available-symbolic \
+            "Firmware updates available" "Review manually with: fwupdmgr get-updates" || true
+        fi
+      '');
+      Slice = "session.slice";
+    };
+  };
+  systemd.user.timers.fwupd-check = {
+    Unit.Description = "Weekly passive firmware update check";
+    Timer = {
+      OnCalendar = "weekly";
+      RandomizedDelaySec = "30min";
+      Persistent = true;
+    };
+    Install.WantedBy = [ "timers.target" ];
+  };
+
+  systemd.user.tmpfiles.rules = [
+    "d ${config.home.homeDirectory}/Pictures/Screenshots 0755 - - -"
+    "d ${config.home.homeDirectory}/Pictures/Wallpapers 0755 - - -"
+    ''d "${config.home.homeDirectory}/Videos/Animated Wallpapers" 0755 - - -''
+    "d ${config.home.homeDirectory}/GamesExternal 0755 - - -"
+  ];
 
   xdg.configFile = {
     "filen-cli/nixcfg-sync-pairs.json".source = filenSyncPairs;

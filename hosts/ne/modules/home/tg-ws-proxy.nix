@@ -29,6 +29,10 @@ in
       ProgramArguments = [ "${startProxy}" ];
       RunAtLoad = true;
       KeepAlive = true;
+      ProcessType = "Background";
+      ThrottleInterval = 30;
+      StandardOutPath = "${config.home.homeDirectory}/Library/Logs/tg-ws-proxy.log";
+      StandardErrorPath = "${config.home.homeDirectory}/Library/Logs/tg-ws-proxy.log";
     };
   };
 }

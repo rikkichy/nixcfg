@@ -1,9 +1,36 @@
 {
   lib,
   pkgs,
+  osConfig,
+  nixcfgPath,
   ...
 }:
 let
+  isServer = osConfig.networking.hostName == "nixos-server";
+  isDesktop = osConfig.networking.hostName == "nix";
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  nhAbbrs =
+    if isDarwin then
+      {
+        ns = "nh darwin switch";
+        nb = "nh darwin build";
+        nu = "nh darwin switch --update";
+        nc = "nh clean all --keep 5 --keep-since 14d --ask";
+      }
+    else if isDesktop then
+      {
+        ns = "nh os switch --no-rom";
+        nb = "nh os boot --no-rom";
+        nu = "nh os boot --no-rom --update";
+        nc = "nh clean all --keep 5 --keep-since 14d --ask";
+      }
+    else
+      {
+        ns = "nh os switch";
+        nb = "nh os boot";
+        nu = "nh os switch --update";
+        nc = "nh clean all --keep 5 --keep-since 14d --ask";
+      };
   starshipSettings = builtins.fromTOML (builtins.readFile ../dotfiles/starship.toml);
   sovietPrompt = (pkgs.formats.toml { }).generate "starship-soviet.toml" (
     lib.recursiveUpdate starshipSettings {
@@ -176,11 +203,12 @@ in
     fastfetch
     file
     unzip
-    matugen
-    nerd-fonts.departure-mono
+  ] ++ lib.optionals (!isServer) [
+    pkgs.matugen
+    pkgs.nerd-fonts.departure-mono
   ];
 
-  fonts.fontconfig.enable = pkgs.stdenv.hostPlatform.isLinux;
+  fonts.fontconfig.enable = pkgs.stdenv.hostPlatform.isLinux && !isServer;
 
   programs.direnv = {
     enable = true;
@@ -223,7 +251,7 @@ in
       ll = "ls -l";
       la = "ls -a";
       lla = "ls -la";
-    };
+    } // nhAbbrs;
     shellAliases = {
       ls = "eza --icons --group-directories-first -1";
       har = "agy --dangerously-skip-permissions";
@@ -235,70 +263,85 @@ in
       end
     '';
 
-    functions.larp = {
-      description = "Switch shell appearance, or restore with larp";
-      body = ''
-        if test (count $argv) -gt 1
-          printf 'Usage: larp [soviet|deep-space]\n' >&2
-          return 2
-        end
-
-        set -l variables STARSHIP_CONFIG ${lib.concatStringsSep " " (
-          builtins.attrNames (sovietColors // deepSpaceColors)
-        )}
-        switch "$argv[1]"
-          case soviet deep-space
-            if not set -q __larp_active
-              set -g __larp_exported (set --names --global --export)
-              for name in $variables
-                if set -q --global $name
-                  set -g -- __larp_saved_$name $$name
-                end
-              end
-              set -g __larp_active 1
-            end
-            switch "$argv[1]"
-              case soviet
-                set -gx STARSHIP_CONFIG ${sovietPrompt}
-                ${lib.concatStringsSep "\n" (
-                  lib.mapAttrsToList (name: value: "set -g -- ${name} ${value}") sovietColors
-                )}
-              case deep-space
-                set -gx STARSHIP_CONFIG ${deepSpacePrompt}
-                ${lib.concatStringsSep "\n" (
-                  lib.mapAttrsToList (name: value: "set -g -- ${name} ${value}") deepSpaceColors
-                )}
-            end
-          case '''
-            if set -q __larp_active
-              for name in $variables
-                set -l saved __larp_saved_$name
-                set -e --global $name
-                if set -q --global $saved
-                  if contains -- $name $__larp_exported
-                    set -gx -- $name $$saved
-                  else
-                    set -gu -- $name $$saved
-                  end
-                  set -e --global $saved
-                end
-              end
-              set -e __larp_active
-              set -e __larp_exported
-            end
-          case -h --help
-            printf 'Usage: larp [soviet|deep-space]\n\nsoviet      Soyuz workstation prompt and colors\ndeep-space  Quiet Discovery prompt with red accents\n(no argument)  Restore this shell’s original appearance\n'
-          case '*'
-            printf 'larp: unknown theme "%s"; use larp soviet, larp deep-space, or larp.\n' "$argv[1]" >&2
+    functions = {
+      larp = {
+        description = "Switch shell appearance, or restore with larp";
+        body = ''
+          if test (count $argv) -gt 1
+            printf 'Usage: larp [soviet|deep-space]\n' >&2
             return 2
-        end
-        return 0
-      '';
-    };
+          end
 
-    functions.fish_greeting = ''
-      fastfetch --key-padding-left 5
-    '';
+          set -l variables STARSHIP_CONFIG ${lib.concatStringsSep " " (
+            builtins.attrNames (sovietColors // deepSpaceColors)
+          )}
+          switch "$argv[1]"
+            case soviet deep-space
+              if not set -q __larp_active
+                set -g __larp_exported (set --names --global --export)
+                for name in $variables
+                  if set -q --global $name
+                    set -g -- __larp_saved_$name $$name
+                  end
+                end
+                set -g __larp_active 1
+              end
+              switch "$argv[1]"
+                case soviet
+                  set -gx STARSHIP_CONFIG ${sovietPrompt}
+                  ${lib.concatStringsSep "\n" (
+                    lib.mapAttrsToList (name: value: "set -g -- ${name} ${value}") sovietColors
+                  )}
+                case deep-space
+                  set -gx STARSHIP_CONFIG ${deepSpacePrompt}
+                  ${lib.concatStringsSep "\n" (
+                    lib.mapAttrsToList (name: value: "set -g -- ${name} ${value}") deepSpaceColors
+                  )}
+              end
+            case '''
+              if set -q __larp_active
+                for name in $variables
+                  set -l saved __larp_saved_$name
+                  set -e --global $name
+                  if set -q --global $saved
+                    if contains -- $name $__larp_exported
+                      set -gx -- $name $$saved
+                    else
+                      set -gu -- $name $$saved
+                    end
+                    set -e --global $saved
+                  end
+                end
+                set -e __larp_active
+                set -e __larp_exported
+              end
+            case -h --help
+              printf 'Usage: larp [soviet|deep-space]\n\nsoviet      Soyuz workstation prompt and colors\ndeep-space  Quiet Discovery prompt with red accents\n(no argument)  Restore this shell’s original appearance\n'
+            case '*'
+              printf 'larp: unknown theme "%s"; use larp soviet, larp deep-space, or larp.\n' "$argv[1]" >&2
+              return 2
+          end
+          return 0
+        '';
+      };
+
+      fish_greeting = ''
+        fastfetch --key-padding-left 5
+      '';
+    } // lib.optionalAttrs (!isServer) {
+      deploy-server = {
+        description = "Pull and switch nixos-server if its checkout is clean";
+        body = ''
+          set -l dirty (ssh nixos-server -- git -C ${nixcfgPath} status --porcelain | string collect)
+          or return $status
+          if test -n "$dirty"
+            printf 'Refusing deploy: %s on nixos-server has uncommitted changes:\n%s\n' ${nixcfgPath} "$dirty" >&2
+            return 1
+          end
+          ssh -t nixos-server -- "git -C ${nixcfgPath} pull --ff-only && nh os switch"
+        '';
+      };
+    };
   };
 
   programs.micro = {

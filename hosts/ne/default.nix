@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ pkgs, lib, nixcfgPath, ... }:
 
 {
   imports = [
@@ -19,7 +19,10 @@
       "spotify"
     ];
 
-  environment.variables.HOMEBREW_NO_ANALYTICS = "1";
+  environment.variables = {
+    HOMEBREW_NO_ANALYTICS = "1";
+    NH_DARWIN_FLAKE = "${nixcfgPath}#ne";
+  };
 
   programs.fish.enable = true;
   security.pam.services.sudo_local = {

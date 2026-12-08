@@ -9,7 +9,10 @@ in
 
   systemd.user.services.flatpak-bootstrap = {
     description = "Install the Flatpak apps this config expects";
-    unitConfig.OnSuccess = [ "opendeck-autostart.service" ];
+    unitConfig = {
+      OnSuccess = [ "opendeck-autostart.service" ];
+      OnFailure = [ "notify-failure@%n" ];
+    };
     serviceConfig = {
       Type = "oneshot";
       TimeoutStartSec = "10min";
@@ -81,6 +84,7 @@ in
   systemd.user.services.flatpak-update = {
     description = "Update Flatpak apps";
     after = [ "flatpak-bootstrap.service" ];
+    unitConfig.OnFailure = [ "notify-failure@%n" ];
     serviceConfig = {
       Type = "oneshot";
       TimeoutStartSec = "10min";

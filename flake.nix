@@ -133,7 +133,12 @@
           { nixpkgs.overlays = [ overlay inputs.nix-cachyos-kernel.overlays.pinned ]; }
 
           home-manager.nixosModules.home-manager
-          { home-manager = homeManager // { users.ri = import ./hosts/nix/home.nix; }; }
+          {
+            home-manager = homeManager // {
+              backupFileExtension = "before-home-manager";
+              users.ri = import ./hosts/nix/home.nix;
+            };
+          }
         ];
       };
     };

@@ -3,8 +3,6 @@ local fn   = require("hyprland.functions")
 
 hl.on("hyprland.start", function()
 
-    hl.exec_cmd("trash-empty 30")
-
     hl.exec_cmd("hyprctl setcursor " .. vars.cursorTheme .. " " .. vars.cursorSize)
 
 end)
