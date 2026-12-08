@@ -170,7 +170,7 @@ in
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       ConditionPathExists = "${filenConfigDir}/.nixcfg-sync-enabled";
-      OnFailure = [ "notify-failure@%n" ];
+      OnFailure = [ "notify-failure@%n.service" ];
     };
     Service = {
       ExecStart = "${lib.getExe filen} --no-input --quiet sync ${filenSyncPairs}";

@@ -20,14 +20,14 @@
         User = "root";
         IdentityFile = "~/.ssh/r1";
         IdentitiesOnly = true;
-        SetEnv = "TERM=xterm-256color";
+        SetEnv = { TERM = "xterm-256color"; };
       };
       "r2" = {
         HostName = "r2.local";
         User = "root";
         IdentityFile = "~/.ssh/r2";
         IdentitiesOnly = true;
-        SetEnv = "TERM=xterm-256color";
+        SetEnv = { TERM = "xterm-256color"; };
       };
       "nixos-server" = {
         HostName = "nixos-server.local";

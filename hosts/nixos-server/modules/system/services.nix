@@ -44,7 +44,7 @@ in
       description = "Pre-stage latest nixos-server closure in the Nix store";
       wants = [ "network-online.target" ];
       after = [ "network-online.target" "mihomo.service" ];
-      onFailure = [ "notify-failure@%n" ];
+      onFailure = [ "notify-failure@%n.service" ];
       serviceConfig = {
         Type = "oneshot";
         Nice = 15;

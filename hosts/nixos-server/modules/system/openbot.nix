@@ -54,7 +54,7 @@ in
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" "mihomo.service" ];
-    onFailure = [ "notify-failure@%n" ];
+    onFailure = [ "notify-failure@%n.service" ];
     unitConfig.ConditionPathIsDirectory = vaultReady;
     environment.HOME = owner.home;
     serviceConfig = {
@@ -131,7 +131,7 @@ in
   systemd.services.docker-openbot-server = {
     bindsTo = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" ];
     after = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" "mihomo.service" ];
-    onFailure = [ "notify-failure@%n" ];
+    onFailure = [ "notify-failure@%n.service" ];
     unitConfig.ConditionPathIsDirectory = [ vaultReady nixcfgReady ];
   };
 }
