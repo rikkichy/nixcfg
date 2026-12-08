@@ -16,7 +16,9 @@ external-controller-cors:
 tun:
   enable: true
   device: mihomo
-  stack: gvisor
+  stack: mixed
+  gso: true
+  gso-max-size: 65536
   auto-route: true
   auto-detect-interface: true
   dns-hijack:

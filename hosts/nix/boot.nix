@@ -15,6 +15,7 @@
 
   boot.initrd.luks.devices."cryptroot" = {
     allowDiscards = true;
+    bypassWorkqueues = true;
   };
   boot.initrd.systemd.contents."/etc/systemd/journald.conf.d/console.conf".text = ''
     [Journal]
@@ -84,4 +85,11 @@
   };
 
   zramSwap.enable = true;
+
+  systemd.oomd = {
+    enable = true;
+    enableRootSlice = true;
+    enableSystemSlice = true;
+    enableUserSlices = true;
+  };
 }

@@ -15,7 +15,23 @@
           "device.profile" = "output:analog-surround-21+input:analog-surround-71";
         };
       }
+      {
+        matches = [
+          { "node.name" = "~alsa_(output|input)\\.usb-Solid_State_Logic_SSL_2__Mk_II-00\\..*"; }
+        ];
+        actions.update-props = {
+          "session.suspend-timeout-seconds" = 0;
+        };
+      }
     ];
+
+    extraConfig.pipewire."90-low-latency"."context.properties" = {
+      "default.clock.rate" = 48000;
+      "default.clock.allowed-rates" = [ 44100 48000 96000 ];
+      "default.clock.quantum" = 256;
+      "default.clock.min-quantum" = 64;
+      "default.clock.max-quantum" = 2048;
+    };
 
     extraConfig.pipewire."91-ssl-mic"."context.modules" = [
       {
