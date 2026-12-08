@@ -87,6 +87,13 @@ in
     NSGlobalDomain = {
       AppleShowAllExtensions = true;
       AppleInterfaceStyle = "Dark";
+      KeyRepeat = 2;
+      InitialKeyRepeat = 15;
+      NSAutomaticCapitalizationEnabled = false;
+      NSAutomaticDashSubstitutionEnabled = false;
+      NSAutomaticPeriodSubstitutionEnabled = false;
+      NSAutomaticQuoteSubstitutionEnabled = false;
+      NSAutomaticSpellingCorrectionEnabled = false;
       NSAutomaticWindowAnimationsEnabled = false;
       NSWindowResizeTime = 0.001;
       NSScrollAnimationEnabled = false;
@@ -146,6 +153,8 @@ in
       NSGlobalDomain.AppleMiniaturizeOnDoubleClick = false;
       "com.apple.loginwindow".TALLogoutSavesState = false;
       "com.apple.assistant.support"."Assistant Enabled" = false;
+      "com.apple.lookup.shared".LookupSuggestionsDisabled = true;
+      "com.apple.CrashReporter".DialogType = "none";
       "org.yanex.marta"."core.launchedBefore" = true;
       "com.google.Chrome" = {
         AutofillAddressEnabled = false;
@@ -265,8 +274,8 @@ in
     };
 
   system.activationScripts.power.text = lib.mkAfter ''
-    /usr/bin/pmset -b displaysleep 3 sleep 1 disksleep 10 powermode 0
-    /usr/bin/pmset -c displaysleep 3 sleep 1 disksleep 10 powermode 2
+    /usr/bin/pmset -b displaysleep 3 sleep 5 disksleep 10 powernap 0 powermode 0
+    /usr/bin/pmset -c displaysleep 3 sleep 10 disksleep 10 powermode 2
   '';
 
   system.activationScripts.postActivation.text = lib.mkAfter ''
