@@ -40,6 +40,7 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 ## Discord
 
 - Linux (`hosts/nix/modules/system/applications.nix`) and macOS (`hosts/ne/modules/home/discord.nix`) install vanilla Nixpkgs Discord with `disableUpdater: true`.
+- Linux (`hosts/nix/pkgs/discord-phoenix.nix`) also installs Discord Phoenix (`0.1.0.2498`) alongside stock Discord inside a `buildFHSEnv` wrapper preloading Sunbird's `libphoenix.so` (`v0.7.2`, supports `--gate-only`/`--no-runtime`); profile/plugins stay app-owned under `~/.local/share/discord-phoenix`.
 - macOS additionally sets `standaloneModules: true`, moves `share/discord/modules` to `Resources/standalone_modules`, and links `bin/Discord` so Finder and terminal launches use the same pinned modules without runtime staging (avoids `Cannot find module 'discord_desktop_core'`). Profile stays app-owned.
 
 ## Spotify and Spicetify (`common/modules/spotify.nix`)

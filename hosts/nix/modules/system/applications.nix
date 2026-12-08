@@ -36,6 +36,7 @@ in
     openbot
 
     discord
+    discord-phoenix
     telegram-desktop
 
     pavucontrol

@@ -8,6 +8,7 @@ final: prev: {
   waydroid-pinch = final.callPackage ./waydroid-pinch { };
   strata = final.callPackage ./strata.nix { };
   openbot = final.callPackage ./openbot.nix { };
+  discord-phoenix = final.callPackage ./discord-phoenix.nix { };
 
   discord = prev.discord.override {
     unwrappedDiscord = prev.discord.unwrappedDiscord.overrideAttrs (old: {
