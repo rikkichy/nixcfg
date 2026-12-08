@@ -9,7 +9,7 @@ Firewall allows LAN application ports (including VBridger iFacialMocap UDP `4998
 ## VPN (Mihomo)
 
 - Shared module `common/modules/nixos-mihomo.nix` + egress guard `common/modules/nixos-mihomo-killswitch.nix`; public routing template `common/dotfiles/mihomo.yaml`.
-- Split routing by TLS/QUIC SNI sniffing on port 443; unmatched traffic goes `MATCH,DIRECT`. Mihomo DNS is disabled (uses system DNS / LAN router ControlD DoQ). Traffic with encrypted SNI or literal IPs (e.g. Supercell TCP 9339) bypasses SNI domain rules.
+- Split routing by TUN DNS hijacking (`any:53`, `tcp://any:53`) with Mihomo `redir-host` DNS (backed by `system` / LAN router ControlD DoQ) plus TLS/QUIC SNI sniffing on port 443; unmatched traffic goes `MATCH,DIRECT`. Traffic using literal IPs or bypassing port 53 (e.g. DoH with encrypted SNI) bypasses domain rules.
 - Every scoped proxy rule is paired with a `REJECT` rule so failed proxies or unsupported UDP flows cannot fall through to `MATCH,DIRECT`.
 - Egress guard (`inet mihomo_guard`) blocks non-TUN public IPv4 and non-loopback IPv6 (except the `mihomo` service UID) and deliberately survives `systemctl stop mihomo` and live rollbacks. Recover from a broken routing config by booting a known-good generation, not flushing nftables.
 - Because the gVisor TUN accepts TCP connections locally, `common/modules/nixos-mihomo.nix` sets `nix.settings.stalled-download-timeout = lib.mkDefault 20` across `nix` and `nixos-server` so stalled substituters fail fast instead of waiting 300 s.

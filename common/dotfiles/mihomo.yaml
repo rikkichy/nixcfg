@@ -19,10 +19,16 @@ tun:
   stack: gvisor
   auto-route: true
   auto-detect-interface: true
-  dns-hijack: []
+  dns-hijack:
+    - any:53
+    - tcp://any:53
 
 dns:
-  enable: false
+  enable: true
+  ipv6: false
+  enhanced-mode: redir-host
+  nameserver:
+    - system
 
 sniffer:
   enable: true
