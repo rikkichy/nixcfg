@@ -95,7 +95,7 @@ hl.window_rule({
 hl.window_rule({ match = { class = "btop" }, workspace = "special:sysmon" })
 hl.window_rule({ match = { class = "Spotify" }, workspace = "special:music" })
 hl.window_rule({ match = { initial_title = "Spotify( \\(Free\\))?" }, workspace = "special:music" })
-hl.window_rule({ match = { class = "discord|org\\.telegram\\.desktop" }, workspace = "special:communication" })
+hl.window_rule({ match = { class = "com\\.discord\\.libdiscord|org\\.telegram\\.desktop" }, workspace = "special:communication" })
 hl.window_rule({ match = { class = "org\\.telegram\\.desktop" }, focus_on_activate = false })
 
 hl.window_rule({ match = { class = "^chrome-discord\\.com.*$" }, workspace = "special:communication" })
@@ -108,10 +108,10 @@ hl.workspace_rule({
 
 hl.on("window.open", function(opened)
     if not opened.workspace or opened.workspace.name ~= "special:communication" then return end
-    if opened.class ~= "discord" and opened.class ~= "org.telegram.desktop" then return end
+    if opened.class ~= "com.discord.libdiscord" and opened.class ~= "org.telegram.desktop" then return end
 
     for _, w in ipairs(hl.get_windows()) do
-        if w.class == "discord" and w.workspace and w.workspace.name == "special:communication"
+        if w.class == "com.discord.libdiscord" and w.workspace and w.workspace.name == "special:communication"
             and w.layout and w.layout.name == "master" then
             local active = hl.get_active_window()
             hl.dispatch(hl.dsp.focus({ window = w }))
@@ -133,7 +133,7 @@ local function update_special_opacity()
         local class = w.class:lower()
         local transparent = not not (ws and ws.special and base and base.name
             and base.name:match("^%d+$") and base.fullscreen_mode == 2
-            and class ~= "spotify" and class ~= "discord" and not class:match("^chrome%-discord%.com"))
+            and class ~= "spotify" and class ~= "com.discord.libdiscord" and not class:match("^chrome%-discord%.com"))
         local tagged = false
         for _, tag in ipairs(w.tags) do
             if tag == "special_over_fullscreen" then tagged = true; break end

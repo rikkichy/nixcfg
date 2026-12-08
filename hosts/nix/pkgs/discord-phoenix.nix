@@ -63,8 +63,10 @@ buildFHSEnv (
       ];
     runScript = "${launcher}";
     extraInstallCommands = ''
-      install -Dm444 ${contents}/share/applications/com.discord.libdiscord.desktop \
+      install -Dm644 ${contents}/share/applications/com.discord.libdiscord.desktop \
         "$out/share/applications/com.discord.libdiscord.desktop"
+      printf 'MimeType=x-scheme-handler/discord;\n' >> "$out/share/applications/com.discord.libdiscord.desktop"
+      chmod 444 "$out/share/applications/com.discord.libdiscord.desktop"
       cp -r ${contents}/share/icons "$out/share/icons"
       install -Dm444 ${contents}/share/doc/discord-phoenix/ThirdPartyNotices.html \
         "$out/share/licenses/discord-phoenix/ThirdPartyNotices.html"

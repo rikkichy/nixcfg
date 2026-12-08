@@ -35,7 +35,6 @@ in
     strata
     openbot
 
-    discord
     discord-phoenix
     telegram-desktop
 
