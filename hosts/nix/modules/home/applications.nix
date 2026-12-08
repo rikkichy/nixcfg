@@ -33,6 +33,67 @@ let
     trackedit.deleteBehavior = 1;
     ui."application\\startup\\showSplashScreen" = false;
   });
+
+  discordPhoenixSeed = pkgs.writeText "discord-phoenix-device_prefs.json" (builtins.toJSON {
+    "libdiscord.device_prefs.version" = "1";
+    "libdiscord.voice.input_profile" = builtins.toJSON "studio";
+    "libdiscord.voice.input_mode" = builtins.toJSON {
+      push_to_talk = false;
+      vad_threshold_db = -62;
+      vad_auto_threshold = false;
+      vad_use_krisp = true;
+      ptt_release_delay_ms = 20;
+    };
+    "libdiscord.voice.preferences" = builtins.toJSON {
+      input_profile = "studio";
+      input_mode = {
+        push_to_talk = false;
+        vad_threshold_db = -62;
+        vad_auto_threshold = false;
+        vad_use_krisp = true;
+        ptt_release_delay_ms = 20;
+      };
+      processing = {
+        echo_cancellation = false;
+        noise_suppression = false;
+        noise_cancellation = false;
+        automatic_gain_control = false;
+      };
+      input_device = "default";
+      output_device = null;
+      camera = null;
+      input_volume = 100.0;
+      output_volume = 100.0;
+      attenuation = {
+        percent = 0;
+        when_self_speaks = false;
+        when_others_speak = true;
+      };
+      qos = false;
+    };
+    "desktop.voice" = builtins.toJSON {
+      push_to_talk = false;
+      ptt_keys = [ ];
+      noise_cancellation = false;
+      noise_suppression = false;
+      input_profile = "studio";
+      echo_cancellation = false;
+      automatic_gain_control = false;
+      disabled_sounds = [ ];
+      output_volume = 100.0;
+      pause_self_stream_preview_when_unfocused = true;
+      bypass_system_input_processing = true;
+      audio_subsystem = "experimental";
+      audio_device_suggestions = false;
+      open_h264 = true;
+      experimental_soundshare = null;
+      remember_last_view = false;
+      last_view_grid = false;
+      stream_info_overlay = false;
+      video_guard_banner_dismissed = false;
+      voice_participants_hidden = [ ];
+    };
+  });
 in
 
 {
@@ -51,6 +112,13 @@ in
     audacityini="${config.xdg.configHome}/Audacity/Audacity4.ini"
     if [ ! -e "$audacityini" ]; then
       run install -Dm644 ${audacitySeed} "$audacityini"
+    fi
+  '';
+
+  home.activation.discordPhoenixSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    phoenixprefs="${config.xdg.dataHome}/discord-phoenix/device_prefs.json"
+    if [ ! -e "$phoenixprefs" ]; then
+      run install -Dm600 ${discordPhoenixSeed} "$phoenixprefs"
     fi
   '';
 

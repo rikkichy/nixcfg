@@ -61,6 +61,13 @@ buildFHSEnv (
         p.libnotify
         p.wl-clipboard
       ];
+    extraBwrapArgs =
+      (appimageTools.defaultFhsEnvArgs.extraBwrapArgs or [ ])
+      ++ [
+        "--symlink"
+        "/.host-etc/pipewire"
+        "/etc/pipewire"
+      ];
     runScript = "${launcher}";
     extraInstallCommands = ''
       install -Dm644 ${contents}/share/applications/com.discord.libdiscord.desktop \

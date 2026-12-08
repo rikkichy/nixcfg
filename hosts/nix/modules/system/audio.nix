@@ -41,5 +41,18 @@
         };
       }
     ];
+
+    extraConfig.client."99-discord-phoenix"."stream.rules" = [
+      {
+        matches = [
+          { "node.name" = "discord-playback"; }
+          { "node.name" = "discord-capture"; }
+        ];
+        actions.update-props = {
+          "node.async" = false;
+          "node.latency" = "1024/48000";
+        };
+      }
+    ];
   };
 }
