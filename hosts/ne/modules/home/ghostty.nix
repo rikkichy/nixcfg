@@ -9,8 +9,8 @@
       theme = "Matugen";
       command = "/run/current-system/sw/bin/fish";
       keybind = [ "global:ctrl+cmd+enter=toggle_quick_terminal" ];
-      background-opacity = 0.4;
-      background-blur = 20;
+      background-opacity = 1.0;
+      background-blur = 0;
       font-family = "DepartureMono Nerd Font";
       font-size = 18;
       cursor-style = "block";
