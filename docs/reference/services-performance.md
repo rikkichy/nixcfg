@@ -10,8 +10,10 @@ Sources: `hosts/nix/{boot,hardware-policy,lighting,storage}.nix`, `hosts/nix/mod
 
 ## Storage durability and watchdogs (`nix.nix`, `storage.nix`, `boot.nix`)
 
-- `/persist` is XFS (metadata journaling only; unflushed store files can zero on power loss). Preserve paired settings in `nix.nix`: `fsync-store-paths = true` and `auto-optimise-store = false` (avoid hardlink pooling in `/nix/store/.links`). `storage.nix` enables XFS metadata scrub timers (not a backup).
-- `boot.nix` enables 30 s journald sync, 30 s runtime watchdog, 3 min reboot watchdog, `split_lock_detect=off` (prevents Steam split-lock stalls), `fs.suid_dumpable = 0`, `dev.tty.ldisc_autoload = 0`, `vsyscall=none`, `slab_nomerge`, `page_alloc.shuffle=1` (`init_on_free` omitted for gaming cost).
+- `/persist` is XFS mounted with `noatime` (metadata journaling only; unflushed store files can zero on power loss). Preserve paired settings in `nix.nix`: `fsync-store-paths = true` and `auto-optimise-store = false` (avoid hardlink pooling in `/nix/store/.links`). `storage.nix` enables XFS metadata scrub timers (not a backup).
+- `impermanence.nix` mounts a separate `tmpfs` `/tmp` (`size=50%`) outside the 4 GiB `/` tmpfs so large Nix builds and RTX 3090 VRAM suspend dumps (`hardware.nvidia.powerManagement`) cannot exhaust `/`.
+- `boot.nix` enables 30 s journald sync with `500M` cap, 30 s runtime watchdog, 3 min reboot watchdog, `split_lock_detect=off` (prevents Steam split-lock stalls), byte-capped dirty writeback (`64 MiB`/`256 MiB`), zram watermark tuning, BBR + CAKE + TCP MTU probing/TFO, `fs.suid_dumpable = 0`, `dev.tty.ldisc_autoload = 0`, `vsyscall=none`, `slab_nomerge`, `page_alloc.shuffle=1` (`init_on_free` omitted for gaming cost).
+- `hardware-policy.nix` and `session.nix` enable `nvidia-vaapi-driver` (`LIBVA_DRIVER_NAME=nvidia`, `NVD_BACKEND=direct`) and a 10 GiB NVIDIA shader disk cache (`__GL_SHADER_DISK_CACHE_SIZE`).
 
 ## 9950X3D scheduling, kernel, and allocator
 

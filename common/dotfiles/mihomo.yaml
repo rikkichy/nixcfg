@@ -4,7 +4,7 @@ allow-lan: false
 mode: rule
 find-process-mode: off
 tcp-concurrent: true
-log-level: info
+log-level: warning
 ipv6: false
 external-controller: 127.0.0.1:9090
 secret: ${token}

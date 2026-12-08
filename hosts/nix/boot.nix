@@ -10,6 +10,7 @@
   environment.systemPackages = [ pkgs.sbctl ];
 
   boot.consoleLogLevel = 3;
+  boot.kernelModules = [ "tcp_bbr" "sch_cake" ];
   boot.initrd.kernelModules = [ "nvidia" "nvidia_modeset" "nvidia_drm" ];
 
   boot.initrd.luks.devices."cryptroot" = {
@@ -39,12 +40,25 @@
     RebootWatchdogSec = "3min";
   };
 
-  services.journald.settings.Journal.SyncIntervalSec = "30s";
+  services.journald.settings.Journal = {
+    SyncIntervalSec = "30s";
+    SystemMaxUse = "500M";
+  };
 
   boot.kernel.sysctl = {
     "vm.max_map_count" = 2147483642;
     "vm.swappiness" = 180;
     "vm.page-cluster" = 0;
+    "vm.dirty_background_bytes" = 67108864;
+    "vm.dirty_bytes" = 268435456;
+    "vm.watermark_boost_factor" = 0;
+    "vm.watermark_scale_factor" = 125;
+
+    "net.core.default_qdisc" = "cake";
+    "net.ipv4.tcp_congestion_control" = "bbr";
+    "net.ipv4.tcp_mtu_probing" = 1;
+    "net.ipv4.tcp_slow_start_after_idle" = 0;
+    "net.ipv4.tcp_fastopen" = 3;
 
     "kernel.dmesg_restrict" = 1;
     "kernel.kptr_restrict" = 2;

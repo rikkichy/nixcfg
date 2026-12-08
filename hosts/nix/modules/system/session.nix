@@ -57,6 +57,9 @@
     PI_CACHE_RETENTION = "long";
 
     GBM_BACKENDS_PATH = "/run/opengl-driver/lib/gbm:/run/opengl-driver-32/lib/gbm";
+    LIBVA_DRIVER_NAME = "nvidia";
+    NVD_BACKEND = "direct";
+    __GL_SHADER_DISK_CACHE_SIZE = "10737418240";
   };
 
   fonts.packages = with pkgs; [
