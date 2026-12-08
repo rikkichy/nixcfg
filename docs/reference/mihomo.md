@@ -19,7 +19,7 @@ Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`, `common/dotfiles/mihom
   1. `tun.device` in `common/dotfiles/mihomo.yaml`
   2. `networking.networkmanager.unmanaged` and `networking.firewall.trustedInterfaces` in `common/modules/nixos-mihomo.nix`
   3. OUTPUT/FORWARD rules in `common/modules/nixos-mihomo-killswitch.nix`
-- Controller binds `127.0.0.1:9090` (localhost CORS only, web dashboard disabled); mixed proxy has `allow-lan: false`; TUN DNS hijacking (`any:53`, `tcp://any:53`) feeds Mihomo's internal `redir-host` DNS (`ipv6: false`, `nameserver: [system]`, no host `listen` port); process lookup disabled (`ProtectProc` kept).
+- Controller binds `127.0.0.1:9090` (localhost CORS only, web dashboard disabled); mixed proxy has `allow-lan: false`; TUN DNS hijacking (`any:53`, `tcp://any:53`) feeds Mihomo's internal `fake-ip` DNS (`198.18.0.1/16`, `ipv6: false`, `nameserver: [system]`, no host `listen` port, `profile.store-fake-ip: true`); process lookup disabled (`ProtectProc` kept).
 - `rule` mode with TLS/QUIC SNI sniffing on port 443, paired scoped proxy + `REJECT` rules, and `MATCH,DIRECT`. Keep `empty-fallback: REJECT` on provider selectors and keep every scoped rule paired with `REJECT` so failed/unsupported flows cannot leak to `MATCH,DIRECT`.
 - Keep `x-hwid` and `proxy: DIRECT` on **both** providers: missing/rejected `x-hwid` returns HTTP 200 YAML with a single `0.0.0.0:1` dummy node; without `proxy: DIRECT`, a broken tunnel cannot fetch its own subscription update.
 - `profile.store-selected` persists selections in `/var/lib/private/mihomo/cache.db`. Health checks require HTTP 204 (lazy; do not test UDP).

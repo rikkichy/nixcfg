@@ -26,7 +26,26 @@ tun:
 dns:
   enable: true
   ipv6: false
-  enhanced-mode: redir-host
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "+.localdomain"
+    - "*.home.arpa"
+    - "+.pool.ntp.org"
+    - "time.*.com"
+    - "time.*.gov"
+    - "time.*.apple.com"
+    - "ntp.*.com"
+    - "+.stun.*.*"
+    - "+.stun.*.*.*"
+    - "+.stun.*.*.*.*"
+    - "+.stun.*.*.*.*.*"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+    - "connectivitycheck.gstatic.com"
+    - "nmcheck.gnome.org"
   nameserver:
     - system
 
@@ -150,6 +169,7 @@ proxy-groups:
 
 profile:
   store-selected: true
+  store-fake-ip: true
 
 rules:
   - DOMAIN-SUFFIX,anthropic.com,PROXY
