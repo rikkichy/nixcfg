@@ -11,8 +11,8 @@ ns1.google.com myip.opendns.com o-o.myaddr.l.google.com whoami.akamai.net whoami
 `.trim().split(/\s+/));
 
 const ipReason = "You're strictly forbidden to discover, retrieve, infer, or disclose this machine's public IP address. Do not use curl, wget, DNS queries, external APIs, websites, or any other method to determine it, directly or indirectly.";
-const vpnReason = "You're strictly forbidden to change VPN state at runtime. Use `vpn status` or `vpn list` for read-only inspection. If a change is needed, ask the operator to make it. Do not bypass this restriction with another tool.";
-const vpnReadOnly = new Set(["", "status", "list", "nodes", "subscription", "subscriptions"]);
+const vpnReason = "You're strictly forbidden to change VPN state at runtime. Use `vpn status`, `vpn list`, `vpn groups`, or `vpn doctor` for read-only inspection. If a change is needed, ask the operator to make it. Do not bypass this restriction with another tool.";
+const vpnReadOnly = new Set(["", "status", "list", "nodes", "groups", "doctor", "subscription", "subscriptions", "-h", "--help"]);
 const httpTools = new Set(["curl", "wget"]);
 const dnsTools = new Set(["dig", "drill", "host", "nslookup"]);
 const wrapperWithArg: Record<string, Set<string>> = {
@@ -28,6 +28,7 @@ export function checkPublicIpOrVpn(command: string): string | null {
   let skipNext = false;
   let needDuration = false;
   let vpnAction: string | undefined;
+  let vpnSkipGroup = false;
   for (const [raw] of command.matchAll(/(?:[^\s;&|()'"\\]+|'[^']*'|"(?:\\.|[^"\\])*"|\\[\s\S])+|[;&|()\n]/g)) {
     if (/^[;&|()\n]$/.test(raw)) {
       executable = undefined;
@@ -35,6 +36,7 @@ export function checkPublicIpOrVpn(command: string): string | null {
       skipNext = false;
       needDuration = false;
       vpnAction = undefined;
+      vpnSkipGroup = false;
       continue;
     }
     const word = raw.replace(/\\\n/g, "").replace(/\\(.)|['"]/gs, (_, escaped) => escaped ?? "");
@@ -73,6 +75,15 @@ export function checkPublicIpOrVpn(command: string): string | null {
       executable = base;
     } else if (executable === "vpn") {
       if (vpnAction === undefined) {
+        if (vpnSkipGroup) {
+          vpnSkipGroup = false;
+          continue;
+        }
+        if (word === "-g" || word === "--group") {
+          vpnSkipGroup = true;
+          continue;
+        }
+        if (word.startsWith("--group=") || word === "--") continue;
         vpnAction = word;
         if (word === "ip") return ipReason;
         if (!vpnReadOnly.has(word)) return vpnReason;

@@ -1,5 +1,12 @@
 { config, pkgs, ... }:
-
+let
+  yubikeyTool = pkgs.callPackage ../pkgs/yubikey-tool.nix {
+    luksDevice = config.boot.initrd.luks.devices.cryptroot.device;
+    hostName = config.networking.hostName;
+    userName = config.users.users.ri.name;
+    u2fFile = if (config.preservation.enable or false) then "/persist/etc/u2f-mappings" else "/etc/u2f-mappings";
+  };
+in
 {
   services.udev.packages = [
     (pkgs.writeTextDir "lib/udev/rules.d/69-yubikey.rules" ''
@@ -10,6 +17,27 @@
 
       LABEL="yubico_end"
     '')
+  ];
+
+  services.pcscd.enable = true;
+  security.polkit = {
+    enable = true;
+    extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (subject.user == "ri" && (
+              action.id == "org.debian.pcsc-lite.access_pcsc" ||
+              action.id == "org.debian.pcsc-lite.access_card")) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+  };
+
+  environment.systemPackages = with pkgs; [
+    pam_u2f
+    yubikey-manager
+    age-plugin-yubikey
+    yubikeyTool
   ];
 
   boot.initrd.systemd.fido2.enable = true;

@@ -40,6 +40,7 @@ Item {
         entries = [
             UtilityData.entry("Switch subscription", "network-vpn", "page", "subscriptions"),
             UtilityData.entry("Choose server", "network-server", "page", "nodes"),
+            UtilityData.entry("Refresh servers", "view-refresh", "refresh", ""),
             UtilityData.entry("Edit config", "document-edit", "edit", "")
         ];
     }
@@ -117,6 +118,8 @@ Item {
             request(["hyprctl", "hyprsunset"].concat(entry.value), () => open(""), true, true);
         } else if (["subscription", "select"].includes(entry.action)) {
             request(["vpn", entry.action, entry.value], () => open(""), false, true);
+        } else if (entry.action === "refresh") {
+            request(["vpn", "refresh"], () => open(""), false, true);
         } else if (entry.action === "edit") {
             const path = Quickshell.env("QS_VPN_CONFIG");
             if (!path || !path.startsWith("/")) {
@@ -124,7 +127,7 @@ Item {
                 report("QS_VPN_CONFIG is not configured with an absolute path.");
                 return;
             }
-            request(["foot", "-e", "nvim", path], () => host.close(), false, true);
+            request(["foot", "-e", "vpn-edit-config", path], () => host.close(), false, true);
         } else if (entry.action === "emoji") {
             request(["wl-copy", "--", entry.value], () => host.close(), false, true);
         }

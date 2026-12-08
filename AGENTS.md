@@ -73,7 +73,7 @@ Public repo `rikkichy/nixcfg`.
 - `hosts/<host>/{pkgs,dotfiles}/` — host packages and assets
 - `hosts/nix/{hardware,boot,hardware-policy,lighting,storage}.nix` — machine-specific desktop hardware/boot/storage/RGB
 - `common/{modules,pkgs,dotfiles}/` — shared policy, packages, assets
-- `install.nix`, `secureboot-setup.nix`, `scripts/` — guided Linux installer and desktop Secure Boot helper
+- `install.nix`, `recover-mount.nix`, `secureboot-setup.nix`, `scripts/` — guided Linux installer, non-erasing recovery mounter, and desktop Secure Boot helper
 
 ## Docs
 

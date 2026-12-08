@@ -1,5 +1,5 @@
 { writeShellApplication, rustPlatform, sbctl, efitools, e2fsprogs, nh, nix
-, openssl, pesign, tpm2-tools, coreutils
+, openssl, pesign, sbsigntool, tpm2-tools, coreutils, cachyosEacSigningKey ? null
 }:
 let
   helper = rustPlatform.buildRustPackage {
@@ -11,8 +11,12 @@ let
 in
 writeShellApplication {
   name = "nixcfg-secureboot-setup";
-  runtimeInputs = [ sbctl efitools e2fsprogs nh nix openssl pesign tpm2-tools coreutils ];
+  runtimeInputs = [ sbctl efitools e2fsprogs nh nix openssl pesign sbsigntool tpm2-tools coreutils ];
   text = ''
+    ${if cachyosEacSigningKey != null then ''
+    export NIXCFG_EAC_CA_CRT=${cachyosEacSigningKey}/cachyos-eac-ca.crt
+    export NIXCFG_EAC_CA_DER=${cachyosEacSigningKey}/cachyos-eac-ca.der
+    '' else ""}
     case "''${1:-}" in
       -h|--help) ;;
       *)

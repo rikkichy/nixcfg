@@ -18,9 +18,6 @@ in
 
 
     yubioath-flutter
-    age-plugin-yubikey
-    yubikey-manager
-    pam_u2f
 
 
     lm_sensors

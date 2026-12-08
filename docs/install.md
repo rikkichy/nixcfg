@@ -13,6 +13,7 @@ sudo nix --extra-experimental-features 'nix-command flakes' run path:.#install
 Read-only surfaces: `--help`, `--list-disks`, `--plan` (do not prove installation, PAM, or cold boot).
 
 What the installer enforces:
+- Runs fast checks first (USB-visible FIDO2 selection/approval, desktop `/var/lib/sbctl` backup path with tab-completion retry, unused disk selection) before snapshotting the repo and running `nix build --dry-run`.
 - Refuses mounted disks, active device-mapper/RAID holders, swap, live-media backing devices, mounted Btrfs members, and unresolved usage; locks the target disk and rechecks identity/diskseq after `ERASE` confirmation.
 - Creates GPT + 4 GiB FAT32 ESP + LUKS2/XFS (`cryptroot`).
   - `nix`: tmpfs `/`, encrypted XFS at `/persist`, `/boot` mounted `fmask=0077,dmask=0077`, bind mounts for `/nix`, `/home`, and every directory in `preservation.preserveAt."/persist".directories`.
@@ -20,12 +21,18 @@ What the installer enforces:
 - Builds an independent `ri`-owned Git checkout in `/mnt/etc/nixos` tracking `origin/main` (fetches objects rather than copying `.git`, preserving local tracked/nonignored edits and marking new files intent-to-add).
 - Generates `hosts/<host>/hardware.nix` **before** any bind mounts on `nix` (so Preservation mounts are never duplicated) after `udevadm trigger --action=change --settle`, and validates evaluated `cryptroot` + filesystem UUIDs against live `cryptsetup luksUUID` / `blkid`.
 - Desktop `nix` requires a protected backup of `/var/lib/sbctl` outside the checkout (validated for ownership, permissions, GUID, non-expired matching PK/KEK/db pairs, staged in `/run/nixcfg-install.*/sbctl`, restored to `/mnt/persist/var/lib/sbctl`). After `nixos-install`, verifies `/mnt/boot/EFI/systemd/systemd-bootx64.efi` and `/mnt/boot/EFI/BOOT/BOOTX64.EFI` with `sbverify` against the evaluated `cachyos-eac-signing-key` CA certificate.
-- Runs evaluated `systemd.services.userborn.serviceConfig` commands via `nixos-enter` on `nix` (`nixos-install` does not run Userborn), sets nonempty `root` and `ri` passwords, verifies the LUKS passphrase independently of tokens, and performs mandatory FIDO2 boot + sudo enrollment (`O_EXCL` on `/persist/etc/u2f-mappings` for `nix`, `/etc/u2f-mappings` for `nixos-server`).
-- Never auto-reboots; never rerun after a post-erase failure (keep `/mnt` and recovery shell).
+- Runs evaluated `systemd.services.userborn.serviceConfig` commands via `nixos-enter` on `nix` (`nixos-install` does not run Userborn), sets nonempty `root` and `ri` passwords, verifies the LUKS passphrase independently of tokens, performs mandatory FIDO2 boot + sudo enrollment (`O_EXCL` on `/persist/etc/u2f-mappings` for `nix`, `/etc/u2f-mappings` for `nixos-server`), and offers optional `[y/N]` prompts for a backup YubiKey and hidden-stdin Mihomo URL provisioning.
+- Removes its private `/run/nixcfg-install.*` workspace on clean exit-0 success and retains it on failure; never auto-reboots; never rerun after a post-erase failure (keep `/mnt` and recovery shell).
 
-## Offline desktop recovery (`nix`)
+## Offline recovery (`recover-mount.nix`, `scripts/recover-mount.sh`)
 
-Target hardware from `hosts/nix/hardware.nix`: LUKS backing `/dev/disk/by-uuid/7f0ee47d-3794-4ec0-a006-f8eea8fc471a`, ESP `/dev/disk/by-uuid/612D-84DE`.
+Run the non-erasing recovery mounter from an x86_64 UEFI NixOS live ISO (`nix` or `nixos-server`, defaulting to device UUIDs from `hosts/<host>/hardware.nix` with optional `--host`, `--luks`, `--esp` overrides):
+
+```sh
+sudo nix --extra-experimental-features 'nix-command flakes' run path:.#recover-mount
+```
+
+Manual `nix` recovery equivalent (LUKS backing `/dev/disk/by-uuid/7f0ee47d-3794-4ec0-a006-f8eea8fc471a`, ESP `/dev/disk/by-uuid/612D-84DE`):
 
 ```bash
 cryptsetup open /dev/disk/by-uuid/7f0ee47d-3794-4ec0-a006-f8eea8fc471a cryptroot

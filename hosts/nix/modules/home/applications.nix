@@ -234,6 +234,10 @@ in
           ${pkgs.libnotify}/bin/notify-send -u normal -a Waydroid -i dialog-warning-symbolic \
             "Waydroid container failed" "If NVIDIA updated, run Waydroid NVIDIA setup from Tools" || true
         fi
+        if ${pkgs.systemd}/bin/systemctl is-failed --quiet sbctl-cert-expiry-check.service; then
+          ${pkgs.libnotify}/bin/notify-send -u critical -a Security -i dialog-warning-symbolic \
+            "Secure Boot certificate expiring soon" "Inspect with: sudo nixcfg-secureboot-setup --status" || true
+        fi
       '');
       Slice = "session.slice";
     };

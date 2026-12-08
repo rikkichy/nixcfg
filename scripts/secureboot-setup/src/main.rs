@@ -1,7 +1,8 @@
 use serde::Deserialize;
 use std::collections::HashSet;
-use std::ffi::OsString;
-use std::ffi::CString;
+use std::env;
+use std::ffi::{CString, OsString};
+use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Read, Write};
 use std::os::fd::AsRawFd;
@@ -19,7 +20,9 @@ const EFI: &str = "/sys/firmware/efi/efivars";
 const STATE: &str = "/var/lib/sbctl";
 const BACKUP: &str = "/var/lib/sbctl/before-enrollment";
 const IMAGE: &str = "/boot/EFI/systemd/systemd-bootx64.efi";
+const FALLBACK_IMAGE: &str = "/boot/EFI/BOOT/BOOTX64.EFI";
 const CONFIG: &str = "/boot/loader/loader.conf";
+const CERT_WARN_SECS: &str = "7776000";
 const X509: [u8; 16] = [0xa1, 0x59, 0xc0, 0xa5, 0xe4, 0x94, 0xa7, 0x4a, 0x87, 0xb5, 0xab, 0x15, 0x5c, 0x2b, 0xf0, 0x72];
 const SHA256: [u8; 16] = [0x26, 0x16, 0xc4, 0xc1, 0x4c, 0x50, 0x92, 0x40, 0xac, 0xa9, 0x41, 0xf9, 0x36, 0x93, 0x43, 0x28];
 type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
@@ -30,6 +33,12 @@ impl std::fmt::Display for Stopped {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { f.write_str("Stopped") }
 }
 impl std::error::Error for Stopped {}
+
+enum Mode {
+    Setup(PathBuf),
+    Status,
+    VerifyBackup(PathBuf),
+}
 
 struct Session { signal: Arc<AtomicUsize> }
 impl Session {
@@ -183,26 +192,84 @@ fn root_owned(path: &Path, private: bool) -> Result<()> {
     Ok(())
 }
 
-fn certificate(session: &Session, name: &str) -> Result<Vec<u8>> {
-    session.run(Command::new("openssl").args(["x509", "-in"]).arg(Path::new(STATE).join("keys").join(name).join(format!("{name}.pem"))).args(["-outform", "DER"]), true)
+fn certificate_at(session: &Session, state_dir: &Path, name: &str) -> Result<Vec<u8>> {
+    session.run(
+        Command::new("openssl")
+            .args(["x509", "-in"])
+            .arg(state_dir.join("keys").join(name).join(format!("{name}.pem")))
+            .args(["-outform", "DER"]),
+        true,
+    )
 }
+
+fn certificate(session: &Session, name: &str) -> Result<Vec<u8>> {
+    certificate_at(session, Path::new(STATE), name)
+}
+
+fn cert_present_in_firmware(name: &str, cert_der: &[u8]) -> Result<bool> {
+    Ok(entries(&firmware(name)?)?.iter().any(|entry| entry.kind == X509 && entry.data == cert_der))
+}
+
 fn local_key_present(session: &Session, name: &str) -> Result<bool> {
     let cert = certificate(session, name)?;
-    Ok(entries(&firmware(name)?)?.iter().any(|entry| entry.kind == X509 && entry.data == cert))
+    cert_present_in_firmware(name, &cert)
 }
-fn check_keys(session: &Session) -> Result<()> {
+
+fn cert_enddate(session: &Session, path: &Path) -> Result<String> {
+    let output = session.run(
+        Command::new("openssl").args(["x509", "-in"]).arg(path).args(["-noout", "-enddate"]),
+        true,
+    )?;
+    let text = std::str::from_utf8(&output)?.trim();
+    Ok(text.strip_prefix("notAfter=").unwrap_or(text).to_owned())
+}
+
+fn cert_valid_for(session: &Session, path: &Path, seconds: &str) -> bool {
+    session
+        .run(
+            Command::new("openssl")
+                .args(["x509", "-in"])
+                .arg(path)
+                .args(["-checkend", seconds, "-noout"])
+                .stderr(Stdio::null()),
+            true,
+        )
+        .is_ok()
+}
+
+fn check_keys_in(session: &Session, state_dir: &Path, require_root_ancestors: bool) -> Result<()> {
     for name in ["PK", "KEK", "db"] {
-        let key = Path::new(STATE).join("keys").join(name).join(format!("{name}.key"));
+        let key = state_dir.join("keys").join(name).join(format!("{name}.key"));
         let cert = key.with_extension("pem");
-        if !key.is_file() || !cert.is_file() { return Err("Incomplete key set: restore existing keys; do not regenerate them".into()); }
-        root_owned(&key, true)?;
-        root_owned(&cert, false)?;
-        let public = session.run(Command::new("openssl").args(["pkey", "-in"]).arg(&key).arg("-pubout"), true)?;
+        if !key.is_file() || !cert.is_file() {
+            return Err("Incomplete key set: restore existing keys; do not regenerate them".into());
+        }
+        if require_root_ancestors {
+            root_owned(&key, true)?;
+            root_owned(&cert, false)?;
+        } else {
+            let key_info = fs::symlink_metadata(&key)?;
+            let cert_info = fs::symlink_metadata(&cert)?;
+            if key_info.file_type().is_symlink() || cert_info.file_type().is_symlink() {
+                return Err(format!("Symlink inside key set: {name}").into());
+            }
+            if key_info.mode() & 0o077 != 0 {
+                return Err(format!("Private key is accessible to other users: {}", key.display()).into());
+            }
+            if cert_info.mode() & 0o022 != 0 {
+                return Err(format!("Certificate is group/world-writable: {}", cert.display()).into());
+            }
+        }
+        let public = session.run(Command::new("openssl").args(["pkey", "-in"]).arg(&key).args(["-passin", "pass:", "-pubout"]), true)?;
         if public != session.run(Command::new("openssl").args(["x509", "-in"]).arg(&cert).args(["-pubkey", "-noout"]), true)? {
             return Err(format!("{name}: private key and certificate do not match").into());
         }
     }
     Ok(())
+}
+
+fn check_keys(session: &Session) -> Result<()> {
+    check_keys_in(session, Path::new(STATE), true)
 }
 
 fn write_backup(path: &Path, data: &[u8]) -> Result<()> {
@@ -227,6 +294,22 @@ fn publish_backup(source: &Path, destination: &Path) -> Result<()> {
     Ok(())
 }
 
+fn validate_snapshot_dir(backup: &Path) -> Result<()> {
+    for name in ["KEK", "db"] {
+        let data = value(name, backup)?;
+        if data.is_empty() {
+            return Err(format!("Missing or empty {name} snapshot in {}", backup.display()).into());
+        }
+        entries(&data)?;
+    }
+    let has_systemd_boot = backup.join("systemd-bootx64.efi").is_file() && backup.join("loader.conf").is_file();
+    let has_limine = backup.join("BOOTX64.EFI").is_file() && backup.join("limine.conf").is_file();
+    if !has_systemd_boot && !has_limine {
+        return Err("Incomplete existing backup; inspect it instead of replacing it".into());
+    }
+    Ok(())
+}
+
 fn backup(session: &Session) -> Result<()> {
     let backup = Path::new(BACKUP);
     root_owned(backup, false)?;
@@ -235,9 +318,7 @@ fn backup(session: &Session) -> Result<()> {
         if variable(name, directory)?.is_none() { return Err("Missing original KEK/db snapshot; review vendor trust before setup".into()); }
     }
     if backup.exists() {
-        let has_systemd_boot = backup.join("systemd-bootx64.efi").is_file() && backup.join("loader.conf").is_file();
-        let has_limine = backup.join("BOOTX64.EFI").is_file() && backup.join("limine.conf").is_file();
-        if !has_systemd_boot && !has_limine { return Err("Incomplete existing backup; inspect it instead of replacing it".into()); }
+        validate_snapshot_dir(backup)?;
         println!("Preserving existing backup: {BACKUP}");
         return Ok(());
     }
@@ -313,6 +394,316 @@ fn check_eventlog(yaml: &[u8], revoked: &HashSet<&[u8]>) -> Result<()> {
         }
     }
     if checked == 0 { return Err("No measured EFI image hashes available; review dbx manually".into()); }
+    Ok(())
+}
+
+fn hex_lower(bytes: &[u8]) -> String {
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(encoded, "{byte:02x}");
+    }
+    encoded
+}
+
+fn check_pcr7_eac_authority(yaml_text: &str, eac_der: Option<&[u8]>) -> usize {
+    let eac_hex = eac_der.map(hex_lower);
+    let cn_hex = hex_lower(b"CachyOS EAC CA");
+    let mut matches = 0usize;
+    for block in yaml_text.split("\n- EventNum:") {
+        if !block.contains("PCRIndex: 7") || !block.contains("EV_EFI_VARIABLE_AUTHORITY") {
+            continue;
+        }
+        let lower = block.to_ascii_lowercase();
+        let matched = eac_hex.as_ref().is_some_and(|hex| lower.contains(hex))
+            || lower.contains("cachyos eac ca")
+            || lower.contains(&cn_hex);
+        if matched {
+            matches += 1;
+        }
+    }
+    matches
+}
+
+fn verify_systemd_boot_images(session: &Session, ca_crt: &Path) -> Result<()> {
+    for image in [IMAGE, FALLBACK_IMAGE] {
+        session.run(
+            Command::new("sbverify")
+                .args(["--cert"])
+                .arg(ca_crt)
+                .arg(image)
+                .stderr(Stdio::null()),
+            true,
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_tree_permissions(root: &Path, expected_uid: u32) -> Result<()> {
+    let info = fs::symlink_metadata(root)?;
+    if info.file_type().is_symlink() || !info.is_dir() {
+        return Err(format!("Backup path must be a real directory: {}", root.display()).into());
+    }
+    if info.uid() != expected_uid || info.mode() & 0o022 != 0 {
+        return Err(format!("Unsafe directory ownership or permissions: {}", root.display()).into());
+    }
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(&dir)? {
+            let path = entry?.path();
+            let meta = fs::symlink_metadata(&path)?;
+            if meta.file_type().is_symlink() || (!meta.is_file() && !meta.is_dir()) {
+                return Err(format!("Unsupported file type in backup: {}", path.display()).into());
+            }
+            if meta.uid() != expected_uid || meta.mode() & 0o022 != 0 {
+                return Err(format!("Unsafe ownership or permissions in backup: {}", path.display()).into());
+            }
+            if meta.is_dir() {
+                stack.push(path);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn run_verify_backup(session: &Session, backup_dir: &Path) -> Result<()> {
+    let euid = unsafe { libc::geteuid() };
+    validate_tree_permissions(backup_dir, euid)?;
+    let guid_path = backup_dir.join("GUID");
+    let guid = fs::read_to_string(&guid_path)?;
+    if !valid_guid(guid.trim()) {
+        return Err("Backup GUID is invalid".into());
+    }
+    println!("[OK]   GUID valid ({})", guid.trim());
+
+    check_keys_in(session, backup_dir, false)?;
+    println!("[OK]   PK/KEK/db keypairs match and permissions are private");
+
+    let mut failures = 0usize;
+    for name in ["PK", "KEK", "db"] {
+        let cert_path = backup_dir.join("keys").join(name).join(format!("{name}.pem"));
+        let enddate = cert_enddate(session, &cert_path).unwrap_or_else(|_| "unknown".to_owned());
+        if !cert_valid_for(session, &cert_path, "0") {
+            println!("[FAIL] {name} certificate expired ({enddate})");
+            failures += 1;
+        } else if !cert_valid_for(session, &cert_path, CERT_WARN_SECS) {
+            println!("[WARN] {name} certificate expires within 90 days ({enddate})");
+        } else {
+            println!("[OK]   {name} certificate valid until {enddate}");
+        }
+    }
+
+    let snapshot = backup_dir.join("before-enrollment");
+    if snapshot.exists() {
+        match validate_snapshot_dir(&snapshot) {
+            Ok(()) => println!("[OK]   before-enrollment snapshot valid"),
+            Err(error) => {
+                println!("[FAIL] before-enrollment snapshot invalid: {error}");
+                failures += 1;
+            }
+        }
+    } else {
+        println!("[INFO] No before-enrollment snapshot inside backup directory");
+    }
+
+    if Path::new(EFI).is_dir() {
+        if let Ok(pk) = firmware("PK") {
+            if !pk.is_empty() {
+                let mut matched_all = true;
+                for name in ["PK", "KEK", "db"] {
+                    let cert = certificate_at(session, backup_dir, name)?;
+                    if !cert_present_in_firmware(name, &cert).unwrap_or(false) {
+                        println!("[FAIL] Backup {name} does not match enrolled firmware {name}");
+                        matched_all = false;
+                        failures += 1;
+                    }
+                }
+                if matched_all {
+                    println!("[OK]   Backup PK/KEK/db match enrolled firmware keys");
+                }
+            }
+        }
+    }
+
+    if failures > 0 {
+        return Err(format!("Backup verification failed ({failures} check(s))").into());
+    }
+    Ok(())
+}
+
+fn run_status(session: &Session) -> Result<()> {
+    let mut failures = 0usize;
+    let mut record = |ok: bool, label: &str, detail: &str| {
+        if ok {
+            println!("[OK]   {label}: {detail}");
+        } else {
+            println!("[FAIL] {label}: {detail}");
+            failures += 1;
+        }
+    };
+
+    let sb_enabled = firmware("SecureBoot").map(|v| v == [1]).unwrap_or(false);
+    let setup_disabled = firmware("SetupMode").map(|v| v == [0]).unwrap_or(false);
+    record(
+        sb_enabled && setup_disabled,
+        "firmware mode",
+        &format!(
+            "SecureBoot={}, SetupMode={}",
+            if sb_enabled { "enabled" } else { "disabled" },
+            if setup_disabled { "disabled" } else { "enabled" }
+        ),
+    );
+
+    let keys_ok = check_keys(session).is_ok()
+        && local_key_present(session, "PK").unwrap_or(false)
+        && local_key_present(session, "KEK").unwrap_or(false)
+        && local_key_present(session, "db").unwrap_or(false);
+    record(
+        keys_ok,
+        "local keys",
+        if keys_ok { "PK/KEK/db valid and enrolled" } else { "missing, mismatched, or not enrolled in firmware" },
+    );
+
+    let dbx_count = firmware("dbx")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .and_then(|v| entries(&v).ok().map(|e| e.len()));
+    match dbx_count {
+        Some(count) => record(true, "firmware dbx", &format!("{count} revocation entries")),
+        None => record(false, "firmware dbx", "empty or unparseable"),
+    }
+
+    let eac_der_path = env::var_os("NIXCFG_EAC_CA_DER").map(PathBuf::from);
+    let eac_der = eac_der_path.as_deref().and_then(|p| fs::read(p).ok());
+    match &eac_der {
+        Some(der) => {
+            let enrolled = cert_present_in_firmware("db", der).unwrap_or(false);
+            record(
+                enrolled,
+                "CachyOS EAC CA",
+                if enrolled { "enrolled in firmware db" } else { "NOT enrolled in firmware db" },
+            );
+        }
+        None => record(false, "CachyOS EAC CA", "NIXCFG_EAC_CA_DER unavailable"),
+    }
+
+    let mut cert_issues = Vec::new();
+    for name in ["PK", "KEK", "db"] {
+        let cert_path = Path::new(STATE).join("keys").join(name).join(format!("{name}.pem"));
+        if !cert_path.is_file() {
+            cert_issues.push(format!("{name} missing"));
+        } else if !cert_valid_for(session, &cert_path, CERT_WARN_SECS) {
+            let enddate = cert_enddate(session, &cert_path).unwrap_or_else(|_| "unknown".to_owned());
+            cert_issues.push(format!("{name} expires {enddate}"));
+        }
+    }
+    let eac_crt_path = env::var_os("NIXCFG_EAC_CA_CRT").map(PathBuf::from);
+    if let Some(ca_crt) = &eac_crt_path {
+        if !cert_valid_for(session, ca_crt, CERT_WARN_SECS) {
+            let enddate = cert_enddate(session, ca_crt).unwrap_or_else(|_| "unknown".to_owned());
+            cert_issues.push(format!("CachyOS EAC CA expires {enddate}"));
+        }
+    }
+    record(
+        cert_issues.is_empty(),
+        "cert expiry (>90d)",
+        if cert_issues.is_empty() { "all certificates valid >90 days" } else { &cert_issues.join("; ") },
+    );
+
+    match &eac_crt_path {
+        Some(ca_crt) => match verify_systemd_boot_images(session, ca_crt) {
+            Ok(()) => record(true, "systemd-boot sbverify", "systemd-bootx64.efi and BOOTX64.EFI verified"),
+            Err(error) => record(false, "systemd-boot sbverify", &error.to_string()),
+        },
+        None => record(false, "systemd-boot sbverify", "NIXCFG_EAC_CA_CRT unavailable"),
+    }
+
+    let backup_path = Path::new(BACKUP);
+    let backup_result = root_owned(backup_path, false).and_then(|()| validate_snapshot_dir(backup_path));
+    match backup_result {
+        Ok(()) => record(true, "pre-enrollment backup", BACKUP),
+        Err(error) => record(false, "pre-enrollment backup", &error.to_string()),
+    }
+
+    let osrelease = fs::read_to_string("/proc/sys/kernel/osrelease")
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_default();
+    record(osrelease.contains("-cachyos-eac"), "kernel release", &osrelease);
+
+    let lockdown = fs::read_to_string("/sys/kernel/security/lockdown")
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_default();
+    record(
+        lockdown.contains("[integrity]") || lockdown.contains("[confidentiality]"),
+        "kernel lockdown",
+        &lockdown,
+    );
+
+    let lsm = fs::read_to_string("/sys/kernel/security/lsm")
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_default();
+    let lsm_items: Vec<&str> = lsm.split(',').collect();
+    record(
+        lsm_items.contains(&"lockdown") && lsm_items.contains(&"bpf"),
+        "kernel LSM",
+        &lsm,
+    );
+
+    let kexec = fs::read_to_string("/proc/sys/kernel/kexec_load_disabled")
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_default();
+    record(kexec == "1", "kexec_load_disabled", &kexec);
+
+    let mut iommu_total = 0usize;
+    let mut iommu_bad = Vec::new();
+    if let Ok(groups) = fs::read_dir("/sys/kernel/iommu_groups") {
+        for group in groups.flatten() {
+            let type_path = group.path().join("type");
+            if let Ok(kind) = fs::read_to_string(&type_path) {
+                let kind = kind.trim().to_owned();
+                iommu_total += 1;
+                if kind != "DMA" && kind != "DMA-FQ" {
+                    iommu_bad.push(format!("{}={}", group.file_name().to_string_lossy(), kind));
+                }
+            }
+        }
+    }
+    record(
+        iommu_total > 0 && iommu_bad.is_empty(),
+        "IOMMU isolation",
+        &if iommu_total == 0 {
+            "no IOMMU groups found".to_owned()
+        } else if iommu_bad.is_empty() {
+            format!("{iommu_total} groups (all DMA/DMA-FQ)")
+        } else {
+            format!("non-isolated groups: {}", iommu_bad.join(", "))
+        },
+    );
+
+    match session.run(
+        Command::new("tpm2_eventlog")
+            .arg("/sys/kernel/security/tpm0/binary_bios_measurements")
+            .stderr(Stdio::null()),
+        true,
+    ) {
+        Ok(bytes) => {
+            let text = String::from_utf8_lossy(&bytes);
+            let count = check_pcr7_eac_authority(&text, eac_der.as_deref());
+            record(
+                count > 0,
+                "TPM PCR 7 authority",
+                &if count > 0 {
+                    format!("CachyOS EAC CA recorded ({count} authority event(s))")
+                } else {
+                    "CachyOS EAC CA not found in PCR 7 EV_EFI_VARIABLE_AUTHORITY".to_owned()
+                },
+            );
+        }
+        Err(error) => record(false, "TPM PCR 7 authority", &format!("event log unavailable: {error}")),
+    }
+
+    if failures > 0 {
+        return Err(format!("Secure Boot / EAC status reported {failures} failed check(s)").into());
+    }
     Ok(())
 }
 
@@ -428,12 +819,18 @@ fn firmware_step(enrolled: bool) {
     println!("No reboot was performed. Rerun this command after the BIOS step. Recovery: disable enforcement without deleting keys.");
 }
 
-fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
+fn workflow(session: &Session, mode: &Mode) -> Result<()> {
+    if let Mode::VerifyBackup(backup_dir) = mode {
+        return run_verify_backup(session, backup_dir);
+    }
     if unsafe { libc::geteuid() } != 0 || !Path::new("/etc/NIXOS").exists() || !Path::new(EFI).is_dir() {
         return Err("Run on the installed NixOS desktop in UEFI mode with sudo".into());
     }
     session.run(&mut Command::new("sbctl").arg("status"), false)?;
-    if status { return Ok(()); }
+    if matches!(mode, Mode::Status) {
+        return run_status(session);
+    }
+    let Mode::Setup(repository) = mode else { unreachable!() };
     let mut hostname = [0u8; 256];
     if unsafe { libc::gethostname(hostname.as_mut_ptr().cast(), hostname.len()) } != 0 { return Err(io::Error::last_os_error().into()); }
     if hostname.split(|byte| *byte == 0).next() != Some(b"nix".as_slice()) {
@@ -476,8 +873,11 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
             return Err("Local PK is enrolled but trust/revocations are incomplete; inspect before further writes".into());
         }
         activate(session, &repository)?;
+        if let Some(ca_crt) = env::var_os("NIXCFG_EAC_CA_CRT").map(PathBuf::from) {
+            verify_systemd_boot_images(session, &ca_crt)?;
+        }
         if firmware("SecureBoot")? == [1] {
-            println!("Secure Boot is enabled; local keys are enrolled. Installed systemd-boot was not verified. Still confirm MSI Maximum Security / Deny Execute in BIOS.");
+            println!("Secure Boot is enabled; local keys are enrolled and systemd-boot signatures verified. Still confirm MSI Maximum Security / Deny Execute in BIOS.");
         } else { firmware_step(true); }
         return Ok(());
     }
@@ -490,21 +890,53 @@ fn workflow(session: &Session, repository: &Path, status: bool) -> Result<()> {
     Ok(())
 }
 
-const HELP: &str = "usage: nixcfg-secureboot-setup [-h] [--status] [repository]\n\nGuided setup for this repository's installed NixOS desktop.\n\npositional arguments:\n  repository  reviewed checkout (default: /etc/nixos)\n\noptions:\n  -h, --help  show this help message and exit\n  --status    read-only Secure Boot status\n\nUses native sbctl. No key rotation, automatic PK deletion, firmware enforcement\ntoggle or reboot. Rerun after each BIOS step.";
-fn arguments() -> Result<Option<(PathBuf, bool)>> {
+const HELP: &str = "usage: nixcfg-secureboot-setup [-h] [--status | --verify-backup DIR] [repository]\n\nGuided setup for this repository's installed NixOS desktop.\n\npositional arguments:\n  repository           reviewed checkout (default: /etc/nixos)\n\noptions:\n  -h, --help           show this help message and exit\n  --status             read-only Secure Boot and EAC acceptance check\n  --verify-backup DIR  read-only verification of an offline /var/lib/sbctl backup\n\nUses native sbctl. No key rotation, automatic PK deletion, firmware enforcement\ntoggle or reboot. Rerun after each BIOS step.";
+fn arguments() -> Result<Option<Mode>> {
     let mut repository = None;
     let mut status = false;
+    let mut verify_backup: Option<PathBuf> = None;
     let mut positional = false;
-    for argument in std::env::args_os().skip(1) {
+    let mut iter = std::env::args_os().skip(1);
+    while let Some(argument) = iter.next() {
         if !positional {
             if argument == "--help" || argument == "-h" { println!("{HELP}"); return Ok(None); }
             if argument == "--status" { status = true; continue; }
+            if argument == "--verify-backup" {
+                let dir = iter.next().ok_or("--verify-backup requires a directory path")?;
+                if verify_backup.replace(PathBuf::from(dir)).is_some() {
+                    return Err("only one --verify-backup directory is accepted".into());
+                }
+                continue;
+            }
+            if let Some(rest) = argument.to_str().and_then(|s| s.strip_prefix("--verify-backup=")) {
+                if rest.is_empty() { return Err("--verify-backup requires a directory path".into()); }
+                if verify_backup.replace(PathBuf::from(rest)).is_some() {
+                    return Err("only one --verify-backup directory is accepted".into());
+                }
+                continue;
+            }
             if argument == "--" { positional = true; continue; }
-            if argument.as_bytes().starts_with(b"-") && argument != "-" { return Err(format!("unrecognized argument: {}", argument.to_string_lossy()).into()); }
+            if argument.as_bytes().starts_with(b"-") && argument != "-" {
+                return Err(format!("unrecognized argument: {}", argument.to_string_lossy()).into());
+            }
         }
-        if repository.replace(PathBuf::from(argument)).is_some() { return Err("only one repository argument is accepted".into()); }
+        if repository.replace(PathBuf::from(argument)).is_some() {
+            return Err("only one repository argument is accepted".into());
+        }
     }
-    Ok(Some((repository.unwrap_or_else(|| PathBuf::from("/etc/nixos")), status)))
+    if status && verify_backup.is_some() {
+        return Err("--status and --verify-backup cannot be combined".into());
+    }
+    if (status || verify_backup.is_some()) && repository.is_some() {
+        return Err("repository argument is only used in setup mode".into());
+    }
+    if status {
+        return Ok(Some(Mode::Status));
+    }
+    if let Some(dir) = verify_backup {
+        return Ok(Some(Mode::VerifyBackup(dir)));
+    }
+    Ok(Some(Mode::Setup(repository.unwrap_or_else(|| PathBuf::from("/etc/nixos")))))
 }
 fn lock_session() -> Result<File> {
     let path = Path::new("/run/nixcfg-secureboot.lock");
@@ -516,8 +948,8 @@ fn lock_session() -> Result<File> {
     Ok(file)
 }
 fn main() {
-    let (repository, status) = match arguments() {
-        Ok(Some(arguments)) => arguments,
+    let mode = match arguments() {
+        Ok(Some(mode)) => mode,
         Ok(None) => return,
         Err(error) => { eprintln!("nixcfg-secureboot-setup: {error}\n{HELP}"); std::process::exit(2); }
     };
@@ -527,12 +959,16 @@ fn main() {
         for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP] {
             signal_hook::flag::register_usize(signal, Arc::clone(&session.signal), signal as usize)?;
         }
-        let _lock = if status { None } else { Some(lock_session()?) };
-        workflow(&session, &repository, status)
+        let _lock = if matches!(mode, Mode::Setup(_)) { Some(lock_session()?) } else { None };
+        workflow(&session, &mode)
     })();
     if let Err(error) = result {
         if error.downcast_ref::<Stopped>().is_some() { return; }
-        eprintln!("ERROR: {error}\nStopped. Inspect any completed writes before retrying; keys were not reset or rotated.");
+        if matches!(mode, Mode::Setup(_)) {
+            eprintln!("ERROR: {error}\nStopped. Inspect any completed writes before retrying; keys were not reset or rotated.");
+        } else {
+            eprintln!("ERROR: {error}");
+        }
         let signal = session.signal.load(Ordering::SeqCst);
         std::process::exit(if signal == 0 || signal == libc::SIGINT as usize { 1 } else { 128 + signal as i32 });
     }

@@ -43,7 +43,7 @@ proxy-providers:
     proxy: DIRECT
     header:
       User-Agent:
-        - "clash.meta/v1.19.29"
+        - "clash.meta/v@mihomoVersion@"
       x-hwid:
         - ${hwid}
       x-device-os:
@@ -66,7 +66,7 @@ proxy-providers:
     proxy: DIRECT
     header:
       User-Agent:
-        - "clash.meta/v1.19.29"
+        - "clash.meta/v@mihomoVersion@"
       x-hwid:
         - ${hwid}
       x-device-os:

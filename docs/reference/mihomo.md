@@ -1,14 +1,17 @@
 # Mihomo Networking Reference
 
-Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`, `common/dotfiles/mihomo.yaml`, `common/pkgs/{mihomo-config,vpn.nix}`. Private inputs: [nix-security.md#mihomo-private-inputs](../nix-security.md#mihomo-private-inputs).
+Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`, `common/dotfiles/mihomo.yaml`, `common/pkgs/{mihomo-config,mihomo-template.nix,vpn.nix}`. Private inputs: [nix-security.md#mihomo-private-inputs](../nix-security.md#mihomo-private-inputs).
 
-## Runtime rendering (`common/pkgs/mihomo-config`)
+## Runtime rendering and validation (`common/pkgs/mihomo-config`, `mihomo-template.nix`)
 
-- Compiled Rust `mihomo-config` runs as root before each Mihomo start (no `RemainAfterExit`, also a Mihomo restart trigger). Takes 7 args: hostname (`x-device-model`), template path, Primary URL path, Quattro URL path, output path, header path, username.
+- `common/pkgs/mihomo-template.nix` substitutes `pkgs.mihomo.version` for `@mihomoVersion@` in `common/dotfiles/mihomo.yaml` and validates the rendered template at build time using `mihomo-config --check` (synthetic fields only) and `mihomo -t` with empty stub providers.
+- Compiled Rust `mihomo-config` runs as root before each Mihomo start (no `RemainAfterExit`, also a Mihomo restart trigger). Takes 7 args: hostname (`x-device-model`), template path, Primary URL path, Quattro URL path, output path, header path, username. Also supports `--check <template> <output>` (synthetic validation) and `--dry-run <hostname> <template> <primary> <quattro> <output>` (runtime scratch validation without touching live files). Emits safe static error categories only (never prints URLs, tokens, or HWIDs).
 - Reads UTF-8 inputs from `/etc/mihomo/{subscription,quattro}.url` (strips Unicode whitespace and U+001C–U+001F; empty fails) and `/sys/class/dmi/id/product_uuid` (standard 8-4-4-4-12 hex, case-preserved; rejects all-zero/all-f; no HWID file or machine-id fallback).
 - Replaces unquoted `${name}` placeholders in `common/dotfiles/mihomo.yaml` with JSON-serialized scalars (`$$` for literal `$`); missing or unknown placeholders abort before publishing either output.
 - Generates a random controller bearer token per start, publishes `/run/mihomo-api.header` (`ri`, `0400`, directly under root-owned `/run`) before `/run/mihomo/config.yaml` (`root:root`, `0600`, under `0700` `/run/mihomo`), both via exclusive temp files (`UMask=0077`) + atomic rename. Mihomo reads config via `LoadCredential`.
-- Callers must authenticate via `--header @/run/mihomo-api.header` per request (token rotates on restart; never pass in argv). Validate template syntax with `mihomo -t` using synthetic fields only.
+- `mihomo-reload.path` watches `/etc/mihomo/{subscription,quattro}.url`; `mihomo-reload.service` validates inputs with `mihomo-config --dry-run` and `mihomo -t` inside root-only `/run/mihomo-check` before running `systemctl try-restart mihomo.service`.
+- NetworkManager's `basic` dispatcher script triggers `mihomo-refresh.service` on physical interface `up` events (ignoring `mihomo`, `lo`, and virtual interfaces), flushing stale connections (`DELETE /connections`), refreshing `primary`/`quattro` providers, and running provider healthchecks via `--header @/run/mihomo-api.header`.
+- Callers must authenticate via `--header @/run/mihomo-api.header` per request (token rotates on restart; never pass in argv).
 
 ## Tunnel and routing invariants
 
@@ -30,6 +33,7 @@ Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`, `common/dotfiles/mihom
 
 ## `vpn` CLI (`common/pkgs/vpn.nix`)
 
-- Installed in `environment.systemPackages` (shared by fish, Quickshell, OpenDeck). Controls `PROXY` (`PRIMARY` / `QUATTRO`), not individual service selectors.
-- `vpn nodes` / `vpn list` merges `/proxies/{PRIMARY,QUATTRO}` (live membership) with `/providers/proxies/{primary,quattro}` (`extra[testUrl]` delays, because `PROXY` holds only group names, not provider nodes).
+- Installed in `environment.systemPackages` (shared by fish, Quickshell, OpenDeck). Controls `PROXY` (`PRIMARY` / `QUATTRO`) by default, or any selector group via leading `-g`/`--group <GROUP>` (`status`, `list`, `nodes`, `use`, `select`).
+- `vpn nodes` / `vpn list` merges `/proxies/<GROUP>` (live membership) with `/providers/proxies/{primary,quattro}` (`extra[testUrl]` delays, because `PROXY` holds only group names, not provider nodes).
+- `vpn groups` lists all live selector groups and their current nodes; `vpn refresh` refreshes both providers and triggers healthchecks; `vpn doctor` runs read-only diagnostics (service + kill-switch state, API header, `mihomo` TUN IPv4, controller version, active selection, provider counts/alive status, and `0.0.0.0` dummy-node detection).
 - `vpn use PATTERN` matches case-insensitive regex (one-time manual switch); `vpn select NAME` validates exact live node name (used by pickers).

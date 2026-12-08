@@ -76,19 +76,34 @@
     {
       packages.${system} = {
         install = pkgs.callPackage ./install.nix { };
+        recover-mount = pkgs.callPackage ./recover-mount.nix {
+          nixLuks = self.nixosConfigurations.nix.config.boot.initrd.luks.devices.cryptroot.device;
+          nixEsp = self.nixosConfigurations.nix.config.fileSystems."/boot".device;
+          serverLuks = self.nixosConfigurations.nixos-server.config.boot.initrd.luks.devices.cryptroot.device;
+          serverEsp = self.nixosConfigurations.nixos-server.config.fileSystems."/boot".device;
+        };
         filen = pkgs.callPackage ./common/pkgs/filen.nix { };
-        secureboot-setup = pkgs.callPackage ./secureboot-setup.nix { };
+        secureboot-setup = pkgs.callPackage ./secureboot-setup.nix {
+          cachyosEacSigningKey = self.nixosConfigurations.nix.pkgs.cachyosKernels.cachyos-eac-signing-key;
+        };
       };
       packages.aarch64-darwin = {
         filen = darwinPkgs.callPackage ./common/pkgs/filen.nix { };
       };
 
-      checks.${system} = {
+      checks.${system} = let
+        mihomoConfig = pkgs.callPackage ./common/pkgs/mihomo-config { };
+      in {
         install = self.packages.${system}.install;
+        recover-mount = self.packages.${system}.recover-mount;
         secureboot-setup = self.packages.${system}.secureboot-setup;
         filen = self.packages.${system}.filen;
-        mihomo-config = pkgs.callPackage ./common/pkgs/mihomo-config { };
+        mihomo-config = mihomoConfig;
+        mihomo-template = pkgs.callPackage ./common/pkgs/mihomo-template.nix {
+          mihomo-config = mihomoConfig;
+        };
         vpn = pkgs.callPackage ./common/pkgs/vpn.nix { };
+        yubikey-tool = pkgs.callPackage ./common/pkgs/yubikey-tool.nix { };
         tg-ws-proxy = self.nixosConfigurations.nix.pkgs.tg-ws-proxy;
         waydroid-pinch = self.nixosConfigurations.nix.pkgs.waydroid-pinch;
         strata = self.nixosConfigurations.nix.pkgs.strata;

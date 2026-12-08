@@ -15,13 +15,14 @@ approve() {
   done
 }
 
-valid_hostname() { [[ ${#1} -le 253 && $1 =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]]; }
-
-create() ( umask 077; set -o noclobber; cat > "$1" )
+create() {
+  [[ ! -e $1 && ! -L $1 ]] || fail "Refusing to overwrite existing path: $1"
+  ( umask 077; set -o noclobber; cat > "$1" )
+}
 
 setup_traps() {
   umask 077
   trap 'report_exit "$?"' EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  trap 'printf "\nInterrupted. Leaving disks, mappings, mounts and recovery files untouched.\n" >&2; exit 130' INT
+  trap 'printf "\nInterrupted. Leaving disks, mappings, mounts and recovery files untouched.\n" >&2; exit 143' TERM
 }

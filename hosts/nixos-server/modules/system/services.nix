@@ -66,25 +66,6 @@ in
     };
   };
 
-  environment.systemPackages = with pkgs; [
-    yubikey-manager
-    age-plugin-yubikey
-  ];
-
-  services.pcscd.enable = true;
-  security.polkit = {
-    enable = true;
-    extraConfig = ''
-      polkit.addRule(function (action, subject) {
-        if (subject.user == "ri" && (
-              action.id == "org.debian.pcsc-lite.access_pcsc" ||
-              action.id == "org.debian.pcsc-lite.access_card")) {
-          return polkit.Result.YES;
-        }
-      });
-    '';
-  };
-
   virtualisation.docker = {
     enable = true;
     autoPrune = {

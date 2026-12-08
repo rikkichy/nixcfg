@@ -5,7 +5,7 @@ Sources: `hosts/nix/{boot,hardware-policy,lighting,storage}.nix`, `hosts/nix/mod
 ## Polkit under UWSM (`security.nix`, `session.nix`)
 
 - Hyprland and its children run under `systemd --user`, outside greetd's logind session scope, so `allow_active` polkit rules do not apply (login1 falls back to `auth_admin_keep` and session polkit agents cannot answer).
-- `security.nix` grants `ri` only the enumerated `org.freedesktop.login1.{power-off,reboot,suspend}*` and `org.debian.pcsc-lite.access_{pcsc,card}` actions (PC/SC uses polkit-enabled `pcsclite`; rejected clients look like a missing daemon — check `journalctl -u pcscd`).
+- `security.nix` grants `ri` only the enumerated `org.freedesktop.login1.{power-off,reboot,suspend}*` actions, and `common/modules/nixos-yubikey.nix` grants `org.debian.pcsc-lite.access_{pcsc,card}` (PC/SC uses polkit-enabled `pcsclite`; rejected clients look like a missing daemon — check `journalctl -u pcscd`).
 - Diagnose caller scope with `pkcheck --action-id org.freedesktop.login1.power-off --process PID` and `busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanPowerOff`.
 
 ## Storage durability and watchdogs (`nix.nix`, `storage.nix`, `boot.nix`)

@@ -11,7 +11,7 @@ All three hosts import `common/modules/shell.nix`; `nix` and `ne` also import `n
 - `common/modules/spotify.nix` — build-time Spicetify color-only patch + writable `~/.config/spicetify/colors.css`.
 - `common/modules/chrome-profile.nix` — absent-only Chrome `Default` profile seed ([browser reference](../docs/reference/browser.md)).
 - `common/dotfiles/matugen/` — shared Linux/Darwin palette templates ([matugen guidance](dotfiles/matugen/AGENTS.md)).
-- `common/modules/nixos-*.nix` — Linux-only shared modules (Limine for server, YubiKey FIDO2/sudo/udev, NetworkManager/Avahi, Mihomo + nftables kill switch).
+- `common/modules/nixos-*.nix` — Linux-only shared modules (Limine for server, YubiKey FIDO2/sudo/udev/pcscd/polkit/`yubikey-tool`, NetworkManager/Avahi, Mihomo + nftables kill switch).
 
 ## Constraints
 

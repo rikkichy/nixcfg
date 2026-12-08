@@ -4,10 +4,18 @@ set -euo pipefail
 
 report_exit() {
   local status=$1
-  if (( status != 0 )); then
+  if (( status == 0 )); then
+    if [[ -n ${work:-} && -d $work ]]; then
+      rm -rf -- "$work"
+    fi
+  else
     printf '\nStopped (status %s). Nothing is automatically unmounted, closed, erased again, or unenrolled.\nKeep this root/recovery shell; inspect /mnt and cryptroot before recovery.\n' "$status" >&2
+    if [[ -n ${work:-} && -d $work ]]; then
+      printf 'Installer workspace retained at %s; remove it after recovery.\n' "$work" >&2
+    fi
   fi
 }
+
 usage() {
   cat <<'HELP'
 Usage: nixcfg-install [--help | --list-disks | --plan] [REPOSITORY]
@@ -35,11 +43,13 @@ path: flakes include ignored files even before this program starts.
 Desktop installation requires a protected backup of the existing /var/lib/sbctl.
 Its path is requested and its keys are checked/copied into root-only /run BEFORE
 erase, then restored to the target. No signing keys or firmware trust are created.
-The private staging directory is retained on failure; remove it after recovery.
+The private staging directory is removed on success and retained on failure.
 
 Numbered menus select the host, disk and YubiKey. USB/removable targets are
 hidden until "Show external disks"; --list-disks includes all exclusion reasons.
 Boot and sudo FIDO2 enrollments are REQUIRED; declining either cancels BEFORE erase.
+Optional post-install prompts can enroll a backup YubiKey and provision Mihomo
+subscription URLs silently from stdin.
 Passwords are entered directly into cryptsetup/passwd, never command arguments.
 No reboot, forced unmount, enrollment removal, or automatic recovery cleanup.
 HELP
@@ -47,15 +57,15 @@ HELP
 
 plan() {
   cat <<'PLAN'
-Plan: select host -> snapshot and evaluate build plan
+Plan: select host -> select required YubiKey and approve mandatory sudo/boot enrollment
 -> desktop: validate and stage existing sbctl backup -> select unused disk
--> select required YubiKey -> approve mandatory sudo/boot enrollment
+-> snapshot repository and evaluate build plan
 -> ERASE confirmation -> recheck disk -> GPT/EFI/LUKS2/XFS
 -> mount target root and ESP -> generate hosts/HOST/hardware.nix
 -> desktop: bind persistent state -> copy repository -> restore signing keys
 -> nixos-install -> desktop: initialize Userborn -> set root and ri passwords
--> approved FIDO2 enrollments
--> retain mounted system and recovery shell; NEVER auto-reboot.
+-> approved FIDO2 enrollments -> optional backup YubiKey & Mihomo URL provisioning
+-> clean installer workspace on success, retain mounted system and recovery shell; NEVER auto-reboot.
 
 nix is the repository's AMD 9950X3D/NVIDIA desktop, NOT a generic desktop.
 nixos-server is the generic headless/KVM host. Both use user ri.
@@ -245,41 +255,80 @@ check_mount_target() {
 
 validate_signing_state() {
   local directory=$1 invalid key public_key public_certificate guid
-  [[ -d $directory && ! -L $directory ]] || fail 'Signing backup must be a real directory.'
+  if [[ ! -d $directory || -L $directory ]]; then
+    printf 'ERROR: Signing backup must be a real directory.\n' >&2
+    return 1
+  fi
   invalid=$(find "$directory" \( ! -type d ! -type f -o ! -uid "$EUID" -o -perm /022 \) -print -quit)
-  [[ -z $invalid ]] || fail 'Signing backup must contain only owned, non-group/world-writable regular files and directories.'
-  [[ -s $directory/GUID ]] || fail 'Signing backup GUID missing.'
+  if [[ -n $invalid ]]; then
+    printf 'ERROR: Signing backup must contain only owned, non-group/world-writable regular files and directories.\n' >&2
+    return 1
+  fi
+  if [[ ! -s $directory/GUID ]]; then
+    printf 'ERROR: Signing backup GUID missing.\n' >&2
+    return 1
+  fi
   guid=$(<"$directory/GUID")
-  [[ $guid =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] ||
-    fail 'Signing backup GUID is invalid.'
+  if [[ ! $guid =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+    printf 'ERROR: Signing backup GUID is invalid.\n' >&2
+    return 1
+  fi
   for key in PK KEK db; do
-    [[ -s $directory/keys/$key/$key.key && -s $directory/keys/$key/$key.pem ]] ||
-      fail "Signing backup is missing the $key key/certificate."
-    [[ -z $(find "$directory/keys/$key/$key.key" -perm /077 -print) ]] ||
-      fail 'Private signing keys must not be accessible to group/others.'
-    public_key=$(openssl pkey -in "$directory/keys/$key/$key.key" -passin pass: -pubout 2>/dev/null) ||
-      fail "Cannot read the $key signing key."
-    public_certificate=$(openssl x509 -in "$directory/keys/$key/$key.pem" -pubkey -noout 2>/dev/null) ||
-      fail "Cannot read the $key signing certificate."
-    [[ $public_key == "$public_certificate" ]] || fail "The $key key and certificate do not match."
-    openssl x509 -in "$directory/keys/$key/$key.pem" -checkend 0 -noout >/dev/null ||
-      fail "The $key signing certificate has expired."
+    if [[ ! -s $directory/keys/$key/$key.key || ! -s $directory/keys/$key/$key.pem ]]; then
+      printf 'ERROR: Signing backup is missing the %s key/certificate.\n' "$key" >&2
+      return 1
+    fi
+    if [[ -n $(find "$directory/keys/$key/$key.key" -perm /077 -print) ]]; then
+      printf 'ERROR: Private signing keys must not be accessible to group/others.\n' >&2
+      return 1
+    fi
+    if ! public_key=$(openssl pkey -in "$directory/keys/$key/$key.key" -passin pass: -pubout 2>/dev/null); then
+      printf 'ERROR: Cannot read the %s signing key.\n' "$key" >&2
+      return 1
+    fi
+    if ! public_certificate=$(openssl x509 -in "$directory/keys/$key/$key.pem" -pubkey -noout 2>/dev/null); then
+      printf 'ERROR: Cannot read the %s signing certificate.\n' "$key" >&2
+      return 1
+    fi
+    if [[ $public_key != "$public_certificate" ]]; then
+      printf 'ERROR: The %s key and certificate do not match.\n' "$key" >&2
+      return 1
+    fi
+    if ! openssl x509 -in "$directory/keys/$key/$key.pem" -checkend 0 -noout >/dev/null; then
+      printf 'ERROR: The %s signing certificate has expired.\n' "$key" >&2
+      return 1
+    fi
   done
 }
 
 prepare_signing_state() {
   local backup
-  printf '\nRestore existing Secure Boot identity; firmware enrollment is NOT changed.\nAbsolute path to protected sbctl backup directory (outside the checkout): '
-  IFS= read -r backup || fail 'Input closed; cancelled before erase.'
-  [[ $backup == /* ]] || fail 'An absolute backup directory is required.'
-  backup=$(realpath -e -- "$backup") || fail 'Signing backup does not exist.'
-  [[ $backup != "$source" && $backup != "$source/"* && $backup != "$work" && $backup != "$work/"* ]] ||
-    fail 'Signing backup must be outside the source checkout and installer workspace.'
-  validate_signing_state "$backup"
+  printf '\nRestore existing Secure Boot identity; firmware enrollment is NOT changed.\n'
+  while :; do
+    printf 'Absolute path to protected sbctl backup directory (outside the checkout, Ctrl+C cancels): '
+    IFS= read -e -r backup || fail 'Input closed; cancelled before erase.'
+    if [[ $backup != /* ]]; then
+      printf 'ERROR: An absolute backup directory is required.\n' >&2
+      continue
+    fi
+    if ! backup=$(realpath -e -- "$backup" 2>/dev/null); then
+      printf 'ERROR: Signing backup does not exist.\n' >&2
+      continue
+    fi
+    if [[ $backup == "$source" || $backup == "$source/"* || $backup == "$work" || $backup == "$work/"* ]]; then
+      printf 'ERROR: Signing backup must be outside the source checkout and installer workspace.\n' >&2
+      continue
+    fi
+    if ! validate_signing_state "$backup"; then
+      printf 'Fix the backup path or permissions and retry, or Ctrl+C to cancel.\n' >&2
+      continue
+    fi
+    break
+  done
   mkdir -m 0700 "$work/sbctl"
   cp -a -- "$backup/." "$work/sbctl/"
   chmod 0700 "$work/sbctl"
-  validate_signing_state "$work/sbctl"
+  validate_signing_state "$work/sbctl" || fail 'Staged signing backup failed validation.'
   printf 'Signing backup staged privately before erase. Firmware trust and cold boot remain untested.\n'
 }
 
@@ -316,11 +365,89 @@ enroll_sudo() {
   registration=$(<"$work/u2f-mapping")
   [[ $registration == ri:?* && $registration != *$'\n'* ]] || fail 'Unexpected U2F registration output.'
   chmod 0600 "$work/u2f-mapping"
-  (set -o noclobber; cat "$work/u2f-mapping" >"$mapping")
+  create "$mapping" <"$work/u2f-mapping"
   chown root:root "$mapping"
   chmod 0600 "$mapping"
   rm -- "$work/u2f-mapping"
   printf 'Sudo registration installed root:root 0600; PAM authentication remains UNTESTED.\n'
+}
+
+enroll_backup_yubikey() {
+  approve 'Enroll an additional backup YubiKey for boot and sudo now?' || return 0
+  local mapping=/mnt/etc/u2f-mappings before_ids after new_token existing extra handle tmp
+  if [[ $host == nix ]]; then mapping=/mnt/persist/etc/u2f-mappings; fi
+  [[ -f $mapping && ! -L $mapping ]] || fail "Expected existing U2F mapping file at $mapping."
+  printf '\nConnect ONLY the backup YubiKey, then press Enter (Ctrl+C cancels)... '
+  IFS= read -r _ || fail 'Input closed.'
+  select_fido
+  before_ids=$(cryptsetup luksDump --dump-json-metadata "$rootpart" |
+    jq -c '[(.tokens // {}) | to_entries[] | select(.value.type == "systemd-fido2") | .key]')
+  printf '\nEnrolling backup boot FIDO2; retaining existing slots and tokens.\n'
+  systemd-cryptenroll "$rootpart" --fido2-device="$fido" \
+    --fido2-with-client-pin=no --fido2-with-user-presence=yes --fido2-with-user-verification=no
+  after=$(cryptsetup luksDump --dump-json-metadata "$rootpart")
+  new_token=$(jq -er --argjson old "$before_ids" '
+    [(.tokens // {}) | to_entries[]
+      | select(.value.type == "systemd-fido2")
+      | select(.key as $k | $old | index($k) | not)
+      | select(.value["fido2-clientPin-required"] == false
+          and .value["fido2-up-required"] == true
+          and .value["fido2-uv-required"] == false)
+      | .key]
+    | if length == 1 then .[0] else error("unexpected backup FIDO2 token policy/count") end' <<<"$after")
+  printf '\nTest backup token-only unlock now; touch the backup YubiKey.\n'
+  LD_LIBRARY_PATH="${NIXCFG_CRYPTSETUP_PLUGINS:?Run the packaged installer}" \
+    cryptsetup open --test-passphrase --token-only --token-id "$new_token" "$rootpart"
+  printf '\nBackup sudo enrollment: keep only the backup YubiKey connected; touch it when requested.\n'
+  pamu2fcfg -n --origin="pam://$host" --appid="pam://$host" >"$work/u2f-backup"
+  extra=$(<"$work/u2f-backup")
+  extra=${extra%$'\n'}
+  rm -- "$work/u2f-backup"
+  [[ $extra == :*,* && $extra != *$'\n'* ]] || fail 'Unexpected backup pamu2fcfg -n output.'
+  existing=$(<"$mapping")
+  existing=${existing%$'\n'}
+  [[ $existing == ri:?* && $existing != *$'\n'* ]] || fail 'Unexpected existing U2F mapping content.'
+  handle=${extra#:}
+  handle=${handle%%,*}
+  if [[ $existing == *":$handle,"* ]]; then
+    fail 'Backup key credential is already present in u2f-mappings.'
+  fi
+  tmp=$(mktemp "$(dirname "$mapping")/.u2f-mappings.XXXXXX")
+  printf '%s%s\n' "$existing" "$extra" >"$tmp"
+  chown root:root "$tmp"
+  chmod 0600 "$tmp"
+  sync "$tmp"
+  mv -f -- "$tmp" "$mapping"
+  printf 'Backup YubiKey enrolled for boot (token %s) and sudo.\n' "$new_token"
+}
+
+provision_mihomo_urls() {
+  approve 'Provision Mihomo subscription URLs into target /etc/mihomo now (hidden stdin)?' || return 0
+  local mihomo_dir=/mnt/etc/mihomo file label dest url
+  if [[ $host == nix ]]; then mihomo_dir=/mnt/persist/etc/mihomo; fi
+  install -d -m 0700 -o root -g root "$mihomo_dir"
+  for file in subscription.url quattro.url; do
+    if [[ $file == subscription.url ]]; then
+      label='Primary subscription URL'
+    else
+      label='Quattro subscription URL'
+    fi
+    dest="$mihomo_dir/$file"
+    [[ ! -e $dest && ! -L $dest ]] || fail "Refusing to overwrite existing $dest."
+    while :; do
+      printf '%s (hidden, Ctrl+C cancels): ' "$label"
+      IFS= read -r -s url || fail 'Input closed.'
+      printf '\n'
+      url=$(tr -d '[:space:]' <<<"$url")
+      if [[ -n $url ]]; then break; fi
+      printf 'URL cannot be empty.\n' >&2
+    done
+    create "$dest" <<<"$url"
+    url=''
+    chown root:root "$dest"
+    chmod 0600 "$dest"
+  done
+  printf 'Provisioned root:root 0600 Mihomo URL files in target /etc/mihomo.\n'
 }
 
 prepare_checkout() {
@@ -406,26 +533,24 @@ main() {
   findmnt --mountpoint /iso --noheadings >/dev/null || fail '/iso is not mounted; cannot establish live-media safety.'
   [[ -f $source/flake.nix && -f $source/flake.lock && -d $source/.git ]] || fail 'Provide the mutable repository root with .git, flake.nix and flake.lock.'
   check_mount_target
-  umask 077
   unset PASSWORD NEWPASSWORD PIN
   export SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat
-  trap 'report_exit "$?"' EXIT
-  trap 'printf "\nInterrupted. Leaving disks, mappings, mounts and recovery files untouched.\n" >&2; exit 130' INT TERM
+  setup_traps
   choose 'Host' 'nix (AMD/NVIDIA desktop)' 'nixos-server'
   case "$choice" in 1) host=nix ;; 2) host=nixos-server ;; esac
   [[ -f $source/hosts/$host/hardware.nix ]] || fail 'Selected host hardware source is missing.'
   printf '\nSource: %s — public configuration/encrypted ciphertext only; no private identities.\n' "$source"
   work=$(mktemp -d /run/nixcfg-install.XXXXXX)
-  prepare_checkout
-  printf '\nEvaluating the selected build plan BEFORE erase (not a full build):\n'
-  "${nixcmd[@]}" build --dry-run --no-link --no-update-lock-file "path:$work/repo#nixosConfigurations.$host.config.system.build.toplevel"
+  plan_enrollment
   if [[ $host == nix ]]; then prepare_signing_state; fi
   disks=$(scan_disks) || fail 'Cannot establish device usage; refusing erase.'
   select_disk
   [[ -b $disk ]] || fail 'Selected disk is not a block device.'
   identity=$(jq -c '[.name, .["maj:min"], .size, .model, .serial]' <<<"$row")
   seq=$(cat "/sys/class/block/${disk##*/}/diskseq")
-  plan_enrollment
+  prepare_checkout
+  printf '\nEvaluating the selected build plan BEFORE erase (not a full build):\n'
+  "${nixcmd[@]}" build --dry-run --no-link --no-update-lock-file "path:$work/repo#nixosConfigurations.$host.config.system.build.toplevel"
   confirm_erase
   exec {disk_lock}<"$disk"
   flock --nonblock "$disk_lock" || fail 'Another process has locked the disk.'
@@ -481,7 +606,7 @@ main() {
   if [[ $host == nix ]]; then
     cp -a -- "$work/sbctl/." /mnt/persist/var/lib/sbctl/
     chmod 0700 /mnt/persist/var/lib/sbctl
-    validate_signing_state /mnt/persist/var/lib/sbctl
+    validate_signing_state /mnt/persist/var/lib/sbctl || fail 'Restored signing backup failed validation.'
     nixos-install --root /mnt --flake path:/mnt/etc/nixos#nix --no-update-lock-file --no-root-passwd
     eac_ca=$("${nixcmd[@]}" eval --raw --no-update-lock-file \
       path:/mnt/etc/nixos#nixosConfigurations.nix.pkgs.cachyosKernels.cachyos-eac-signing-key)/cachyos-eac-ca.crt
@@ -517,6 +642,8 @@ main() {
   cryptsetup open --test-passphrase --disable-external-tokens "$rootpart"
   enroll_boot
   enroll_sudo
+  enroll_backup_yubikey
+  provision_mihomo_urls
   sync
   cat <<'DONE'
 
@@ -537,10 +664,10 @@ and rejection of invalid credentials. Boot autologin follows either successful
 disk-unlock method; disk enrollment does not enroll the separate PAM credential.
 Unlock root at the local console with the server-side FIDO2 token or LUKS
 passphrase. Ordinary SSH is available only after boot.
-PIV identities, private service data and VPN subscription provisioning are separate.
+PIV identities, private service data and unprovisioned VPN inputs are separate.
 Only the explicitly supplied sbctl backup is restored; other private state is not copied.
 The VPN kill switch blocks direct Internet egress if Mihomo cannot start.
-Provision the private inputs in the installed root using the host VPN runbook.
+If Mihomo inputs were not provisioned above, follow the host VPN runbook before reboot.
 DONE
 }
 
