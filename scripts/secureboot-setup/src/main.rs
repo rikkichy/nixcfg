@@ -603,11 +603,12 @@ fn run_status(session: &Session) -> Result<()> {
             cert_issues.push(format!("CachyOS EAC CA expires {enddate}"));
         }
     }
-    record(
-        cert_issues.is_empty(),
-        "cert expiry (>90d)",
-        if cert_issues.is_empty() { "all certificates valid >90 days" } else { &cert_issues.join("; ") },
-    );
+    let cert_detail = if cert_issues.is_empty() {
+        "all certificates valid >90 days".to_owned()
+    } else {
+        cert_issues.join("; ")
+    };
+    record(cert_issues.is_empty(), "cert expiry (>90d)", &cert_detail);
 
     match &eac_crt_path {
         Some(ca_crt) => match verify_systemd_boot_images(session, ca_crt) {
