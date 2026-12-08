@@ -8,7 +8,7 @@ Activate: `nh darwin switch` (`NH_DARWIN_FLAKE=/etc/nixos#ne` pins the flake att
 - `default.nix` — identity, `allowUnfreePredicate`, Fish login shell, Touch ID sudo, state version (`6`).
 - `home.nix` — Home Manager imports, Darwin CLI packages, Nix GUI apps (`copyApps`).
 - `modules/system/{nix,homebrew,preferences}.nix` — Nix/CA derivations, Brew/MAS inventory, macOS defaults + `pmset` + `.mobileconfig` profiles.
-- `modules/home/{shell,ghostty,matugen,marta,keyboard,discord,spotify,tg-ws-proxy,filen}.nix` — host integrations; `dotfiles/` holds Marta template + BetterGlobeKey config.
+- `modules/home/{shell,ghostty,matugen,marta,keyboard,ollama,discord,spotify,tg-ws-proxy,filen}.nix` — host integrations; `dotfiles/` holds Marta template + BetterGlobeKey config.
 
 ## Constraints
 

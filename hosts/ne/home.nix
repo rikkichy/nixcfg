@@ -14,13 +14,13 @@
     ./modules/home/marta.nix
     ./modules/home/matugen.nix
     ./modules/home/keyboard.nix
+    ./modules/home/ollama.nix
     ./modules/home/tg-ws-proxy.nix
     ./modules/home/filen.nix
   ];
 
   home.stateVersion = "26.05";
   home.packages = with pkgs; [
-    audacity
     ast-grep
     cabextract
     cmake

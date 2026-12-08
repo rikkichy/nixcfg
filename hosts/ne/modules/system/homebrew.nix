@@ -12,10 +12,7 @@
         name = "betterglobekey";
         restart_service = "changed";
       }
-      {
-        name = "ollama";
-        restart_service = "changed";
-      }
+      "ollama"
     ];
     casks = [
       "fluidvoice"
