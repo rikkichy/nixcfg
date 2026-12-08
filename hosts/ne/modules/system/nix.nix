@@ -4,7 +4,11 @@
     extra-substituters = [ "https://mirror.yandex.ru/nixos?priority=39" ];
     max-jobs = "auto";
     cores = 0;
+    connect-timeout = 5;
+    stalled-download-timeout = 20;
     download-buffer-size = 268435456;
+    min-free = 10 * 1024 * 1024 * 1024;
+    max-free = 20 * 1024 * 1024 * 1024;
     auto-optimise-store = false;
   };
   nix.daemonIOLowPriority = true;

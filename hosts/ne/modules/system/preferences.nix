@@ -273,6 +273,17 @@ in
       ];
     };
 
+  launchd.daemons.limit-maxfiles.serviceConfig = {
+    ProgramArguments = [
+      "/bin/launchctl"
+      "limit"
+      "maxfiles"
+      "65536"
+      "unlimited"
+    ];
+    RunAtLoad = true;
+  };
+
   system.activationScripts.power.text = lib.mkAfter ''
     /usr/bin/pmset -b displaysleep 3 sleep 5 disksleep 10 powernap 0 powermode 0
     /usr/bin/pmset -c displaysleep 3 sleep 10 disksleep 10 powermode 2
