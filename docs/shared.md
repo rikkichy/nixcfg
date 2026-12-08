@@ -17,7 +17,13 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 - `common/modules/neovim.nix` + `lazyvim.nix` (`nix` and `ne` only): default `nvim` runs LazyVim (plugins/parsers pinned in Nix; Mason and `.lazy.lua` disabled; plugin dir basename must match `pname`; keep `plenary.job` while `todo-comments.nvim` uses it); `NVIM_APPNAME=nvim nvim` selects the plugin-free profile.
 - `common/modules/language-servers.nix`: shared LSPs scoped to languages in this repo (`nixd` evaluates `nixcfgPath` system + host Home Manager options; `qmlls` on `nix` only; Darwin uses `rust-analyzer-unwrapped` with mutable Nix-managed `rustup`).
 - `common/pkgs/filen.nix`: hash-pinned official Rust Filen CLI (`x86_64-unknown-linux-musl`, `aarch64-apple-darwin`, `--skip-update`). Sync services run with `--no-input` and `nixcfg-sync-pairs.json`, fail on missing roots, write `.filenignore`, and move local deletes to `.filen-sync-trash`.
-- `common/pkgs/tg-ws-proxy.nix`: headless `Flowseal/tg-ws-proxy` (`httpx`, `h2`, MIT license via PEP 639, tray deps stripped).
+- `common/pkgs/tg-ws-proxy.nix`: headless `Flowseal/tg-ws-proxy` (`httpx`, `h2`, MIT license via PEP 639, tray deps stripped, version parsed from `proxy/__init__.py`).
+
+## CI and automated updates (`.github/`, `renovate.json`)
+
+- `.github/workflows/ci.yml` (read-only permissions, pinned Action SHAs) evaluates all 3 host `toplevel.drvPath`s (`nix`, `nixos-server`, `ne`) and builds `checks.x86_64-linux.*` (`install`, `secureboot-setup`, `filen`, `mihomo-config`, `vpn`, `tg-ws-proxy`, `waydroid-pinch`, `strata`, `openbot-asar`) on pushes to `main` and PRs.
+- `renovate.json` runs daily (`* 0-5 * * *`, `automerge = false`) for `nix` (`flake.lock`, including `google-sans-rounded` and `mignon-icon-theme`), grouped `cargo` crates (`mihomo-config`, `secureboot-setup`, 7-day cooldown), and grouped `github-actions` (pinned SHAs, 7-day cooldown).
+- `.github/workflows/update-pkgs.yml` + `.github/scripts/update-pkgs.py` run daily to open/update one PR (`chore/update-packages`, manual merge) for `filen`, `strata`, and coupled `openbot` (verifying `openbot-asar` builds with `disable-analytics.mjs` while keeping `seccomp.json` manual and posting any upstream diff in the PR body).
 
 ## Antigravity CLI and global plugins (`common/modules/antigravity.nix`)
 

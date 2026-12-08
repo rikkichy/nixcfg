@@ -4,10 +4,23 @@
   python3Packages,
 }:
 
+let
+  versionMatches = lib.concatMap (
+    line:
+    let
+      match = builtins.match ''__version__[[:space:]]*=[[:space:]]*["']([^"']+)["'][[:space:]]*'' line;
+    in
+    lib.optionals (match != null) match
+  ) (lib.splitString "\n" (builtins.readFile "${src}/proxy/__init__.py"));
+  version =
+    if builtins.length versionMatches == 1 then
+      builtins.head versionMatches
+    else
+      throw "tg-ws-proxy: could not parse __version__ from proxy/__init__.py";
+in
 python3Packages.buildPythonApplication {
   pname = "tg-ws-proxy";
-  version = "1.12.0";
-  inherit src;
+  inherit version src;
 
   pyproject = true;
 

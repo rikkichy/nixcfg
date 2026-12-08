@@ -1,6 +1,6 @@
 # OpenDeck (Stream Deck MK.2) Reference
 
-Sources: `hosts/nix/modules/system/flatpak.nix`, `hosts/nix/modules/home/applications.nix`, `flake.nix` (`vts-opendeck`).
+Sources: `hosts/nix/modules/system/flatpak.nix`, `hosts/nix/modules/home/applications.nix`.
 
 ## Flatpak sandbox and Discord IPC relay
 
@@ -13,4 +13,3 @@ Sources: `hosts/nix/modules/system/flatpak.nix`, `hosts/nix/modules/home/applica
 
 - **Profile JSON (`profiles/<serial>/Default.json`) is GUI-owned**: hand-written entries are silently reset to 15-null on startup because upstream omits the on-disk `DiskActionInstance` schema. Two unlisted built-in actions exist: `opendeck.multiaction` and `opendeck.toggleaction`.
 - Flatpak mounts its own ~38-entry `/nix/store`, NOT the host store: native plugins running inside the sandbox must be static or self-contained, and sandbox shells cannot resolve host `vpn` store paths (Run Command executes on the host via `flatpak-spawn --host`, which is a host action).
-- Native VTube Studio plugin lives upstream in `rikkichy/vts-opendeck`; this repo only pins and exposes `packages.x86_64-linux.vts-opendeck`.

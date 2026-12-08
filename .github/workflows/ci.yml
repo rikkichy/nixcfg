@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  nix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
+      - name: Evaluate host configurations
+        run: |
+          set -euo pipefail
+          for attr in \
+            nixosConfigurations.nix.config.system.build.toplevel.drvPath \
+            nixosConfigurations.nixos-server.config.system.build.toplevel.drvPath \
+            darwinConfigurations.ne.config.system.build.toplevel.drvPath; do
+            nix eval --raw --no-update-lock-file ".#${attr}"
+            printf '\n'
+          done
+      - name: Build custom derivations
+        run: |
+          set -euo pipefail
+          nix build --no-link --no-update-lock-file \
+            .#checks.x86_64-linux.install \
+            .#checks.x86_64-linux.secureboot-setup \
+            .#checks.x86_64-linux.filen \
+            .#checks.x86_64-linux.mihomo-config \
+            .#checks.x86_64-linux.vpn \
+            .#checks.x86_64-linux.tg-ws-proxy \
+            .#checks.x86_64-linux.waydroid-pinch \
+            .#checks.x86_64-linux.strata \
+            .#checks.x86_64-linux.openbot-asar

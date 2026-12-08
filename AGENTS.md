@@ -74,7 +74,6 @@ Public repo `rikkichy/nixcfg`.
 - `hosts/nix/{hardware,boot,hardware-policy,lighting,storage}.nix` — machine-specific desktop hardware/boot/storage/RGB
 - `common/{modules,pkgs,dotfiles}/` — shared policy, packages, assets
 - `install.nix`, `secureboot-setup.nix`, `scripts/` — guided Linux installer and desktop Secure Boot helper
-- External plugin repo `rikkichy/vts-opendeck` owns its own source/toolchain; this checkout only pins and exposes its package.
 
 ## Docs
 

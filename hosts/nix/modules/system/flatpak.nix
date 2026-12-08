@@ -20,7 +20,9 @@ in
       $flatpak remote-add --user --if-not-exists flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo
       for app in org.vinegarhq.Sober me.amankhanna.opendeck; do
-        $flatpak install --user -y --noninteractive flathub "$app"
+        if ! $flatpak info --user "$app" >/dev/null 2>&1; then
+          $flatpak install --user -y --noninteractive flathub "$app"
+        fi
       done
       $flatpak override --user --filesystem=xdg-run/discord-ipc-0 ${relayGrant} org.vinegarhq.Sober
     '';
@@ -78,8 +80,17 @@ in
 
   systemd.user.services.flatpak-update = {
     description = "Update Flatpak apps";
-    serviceConfig.Type = "oneshot";
-    script = "${pkgs.flatpak}/bin/flatpak update --user -y --noninteractive";
+    after = [ "flatpak-bootstrap.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      TimeoutStartSec = "10min";
+    };
+    script = ''
+      set -eu
+      flatpak=${pkgs.flatpak}/bin/flatpak
+      $flatpak update --user -y --noninteractive
+      $flatpak uninstall --user --unused -y --noninteractive
+    '';
   };
   systemd.user.timers.flatpak-update = {
     wantedBy = [ "timers.target" ];

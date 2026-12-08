@@ -12,7 +12,7 @@ Host `nixos-server` (`x86_64-linux`, user `ri`, persistent encrypted XFS `/`, UE
 
 ## Services and VPN
 
-- `hosts/nixos-server/modules/system/services.nix`: `yubikey-manager`, `age-plugin-yubikey`, `pcscd` (polkit scoped to `ri`), Docker (weekly prune, no volume prune), Moscow timezone.
+- `hosts/nixos-server/modules/system/services.nix`: disables Nix channels, adds Yandex mirror (`priority=39`), preserves XFS durability (`fsync-store-paths = true`, `auto-optimise-store = false`), runs weekly Nix GC (`--delete-older-than 30d`), enables `cryptroot.allowDiscards`, `fstrim`, `xfs_scrub_all` (journald failure drop-ins), `fwupd` (metadata only), `smartd`, `zramSwap`, `yubikey-manager`, `age-plugin-yubikey`, `pcscd` (polkit scoped to `ri`), Docker (weekly `autoPrune` with `--all --filter=until=168h`, no `--volumes`; `json-file` logs capped at `25m` × 3), and Moscow timezone.
 - Shared Mihomo + fail-closed egress guard (`common/modules/nixos-mihomo.nix`): same routing and [private subscription inputs](nix-security.md#mihomo-private-inputs) / [Mihomo contract](reference/mihomo.md) as `nix`, without desktop picker.
 - Antigravity CLI (`agy`) and global plugins come from `common/modules/antigravity.nix`; `hosts/nixos-server/default.nix` allows unfree `antigravity-cli` and `obsidian-headless`.
 

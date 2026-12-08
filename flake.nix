@@ -22,13 +22,18 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    vts-opendeck = {
-      url = "github:rikkichy/vts-opendeck";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     tg-ws-proxy = {
       url = "github:Flowseal/tg-ws-proxy";
+      flake = false;
+    };
+
+    google-sans-rounded = {
+      url = "github:tiwa244/Google-Sans-Rounded";
+      flake = false;
+    };
+
+    mignon-icon-theme = {
+      url = "github:igorfmoraes/Mignon-icon-theme";
       flake = false;
     };
 
@@ -54,7 +59,7 @@
   };
 
   outputs =
-    { nixpkgs, home-manager, ... }@inputs:
+    { self, nixpkgs, home-manager, ... }@inputs:
     let
       nixcfgPath = "/etc/nixos";
       system = "x86_64-linux";
@@ -73,10 +78,21 @@
         install = pkgs.callPackage ./install.nix { };
         filen = pkgs.callPackage ./common/pkgs/filen.nix { };
         secureboot-setup = pkgs.callPackage ./secureboot-setup.nix { };
-        vts-opendeck = inputs.vts-opendeck.packages.${system}.default;
       };
       packages.aarch64-darwin = {
         filen = darwinPkgs.callPackage ./common/pkgs/filen.nix { };
+      };
+
+      checks.${system} = {
+        install = self.packages.${system}.install;
+        secureboot-setup = self.packages.${system}.secureboot-setup;
+        filen = self.packages.${system}.filen;
+        mihomo-config = pkgs.callPackage ./common/pkgs/mihomo-config { };
+        vpn = pkgs.callPackage ./common/pkgs/vpn.nix { };
+        tg-ws-proxy = self.nixosConfigurations.nix.pkgs.tg-ws-proxy;
+        waydroid-pinch = self.nixosConfigurations.nix.pkgs.waydroid-pinch;
+        strata = self.nixosConfigurations.nix.pkgs.strata;
+        openbot-asar = (pkgs.callPackage ./hosts/nixos-server/pkgs/openbot { }).asar;
       };
 
       nixosConfigurations.nixos-server = nixpkgs.lib.nixosSystem {

@@ -22,8 +22,10 @@ final: prev: {
     });
   };
 
-  google-sans-rounded =
-    final.callPackage ./ricing/google-sans-rounded.nix { };
-  mignon-icon-theme =
-    final.callPackage ./ricing/mignon-icon-theme.nix { };
+  google-sans-rounded = final.callPackage ./ricing/google-sans-rounded.nix {
+    src = inputs.google-sans-rounded;
+  };
+  mignon-icon-theme = final.callPackage ./ricing/mignon-icon-theme.nix {
+    src = inputs.mignon-icon-theme;
+  };
 }

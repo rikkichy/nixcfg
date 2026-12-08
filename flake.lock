@@ -34,6 +34,22 @@
         "type": "github"
       }
     },
+    "google-sans-rounded": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788157093,
+        "narHash": "sha256-8BgVW/Ja5OzuJwdF+sJmrc/3v92KkSVGJV4m8uQUVLg=",
+        "owner": "tiwa244",
+        "repo": "Google-Sans-Rounded",
+        "rev": "bd38bbc20b4144a04e30dfb33b6a389d6816732a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tiwa244",
+        "repo": "Google-Sans-Rounded",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -83,6 +99,22 @@
       "original": {
         "owner": "mattpocock",
         "repo": "skills",
+        "type": "github"
+      }
+    },
+    "mignon-icon-theme": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1787433110,
+        "narHash": "sha256-AKFRZngtjZ23/75j9TMIdPerp5J8JL7NQyDE/DwBMLM=",
+        "owner": "igorfmoraes",
+        "repo": "Mignon-icon-theme",
+        "rev": "7a7ea5768f2826ca7e54eedf2aefa72092ab6fba",
+        "type": "github"
+      },
+      "original": {
+        "owner": "igorfmoraes",
+        "repo": "Mignon-icon-theme",
         "type": "github"
       }
     },
@@ -209,9 +241,11 @@
     },
     "root": {
       "inputs": {
+        "google-sans-rounded": "google-sans-rounded",
         "home-manager": "home-manager",
         "impeccable": "impeccable",
         "mattpocock-skills": "mattpocock-skills",
+        "mignon-icon-theme": "mignon-icon-theme",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs_2",
@@ -219,7 +253,6 @@
         "preservation": "preservation",
         "spicetify-nix": "spicetify-nix",
         "tg-ws-proxy": "tg-ws-proxy",
-        "vts-opendeck": "vts-opendeck",
         "waydroid-nvidia": "waydroid-nvidia"
       }
     },
@@ -272,26 +305,6 @@
       "original": {
         "owner": "Flowseal",
         "repo": "tg-ws-proxy",
-        "type": "github"
-      }
-    },
-    "vts-opendeck": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1790880501,
-        "narHash": "sha256-gULYDLUiH4J5fHJXg07ZMGm6KH/VJunznUriWOiB3IQ=",
-        "owner": "rikkichy",
-        "repo": "vts-opendeck",
-        "rev": "c7aef7ec0757d1274d9b22f00525cb44df16c80a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "rikkichy",
-        "repo": "vts-opendeck",
         "type": "github"
       }
     },

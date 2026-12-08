@@ -1,20 +1,14 @@
 {
   lib,
   stdenvNoCC,
-  fetchFromGitHub,
   gtk3,
+  src,
 }:
 
 stdenvNoCC.mkDerivation {
   pname = "mignon-icon-theme";
-  version = "0-unstable-2026-08-22";
-
-  src = fetchFromGitHub {
-    owner = "igorfmoraes";
-    repo = "Mignon-icon-theme";
-    rev = "7a7ea5768f2826ca7e54eedf2aefa72092ab6fba";
-    hash = "sha256-AKFRZngtjZ23/75j9TMIdPerp5J8JL7NQyDE/DwBMLM=";
-  };
+  version = "0-unstable-${src.shortRev or "dirty"}";
+  inherit src;
 
   nativeBuildInputs = [ gtk3 ];
   dontConfigure = true;
