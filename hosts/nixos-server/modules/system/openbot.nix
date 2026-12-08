@@ -1,4 +1,4 @@
-{ config, lib, pkgs, nixcfgPath, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   openbot = pkgs.callPackage ../../pkgs/openbot { };
@@ -7,39 +7,23 @@ let
   vault = "${vaultParent}/Obsidian";
   vaultView = "/run/openbot-vault";
   vaultReady = "${vault}/.obsidian";
-  nixcfgView = "/run/openbot-nixcfg";
-  nixcfgReady = "${nixcfgPath}/.git";
-  agentViewService = { description, what, where, ready, options }:
-    let
-      opts = lib.concatStringsSep "," ([
-        "rw"
-        "nodev"
-        "nosuid"
-        "noexec"
-        "nosymfollow"
-        "force-user=1000"
-        "force-group=1000"
-        "create-for-user=${owner.name}"
-        "create-for-group=${owner.group}"
-        "chmod-deny"
-        "chown-deny"
-        "chgrp-deny"
-        "xattr-none"
-      ] ++ options);
-    in
-    {
-      inherit description;
-      after = [ "systemd-tmpfiles-setup.service" ];
-      partOf = [ "docker-openbot-server.service" ];
-      unitConfig.ConditionPathIsDirectory = ready;
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${lib.escapeShellArg where}";
-        ExecStart = "${pkgs.bindfs}/bin/bindfs -o ${lib.escapeShellArg opts} ${lib.escapeShellArg what} ${lib.escapeShellArg where}";
-        ExecStop = "${pkgs.util-linux}/bin/umount ${lib.escapeShellArg where}";
-      };
-    };
+  vaultOpts = lib.concatStringsSep "," [
+    "rw"
+    "nodev"
+    "nosuid"
+    "noexec"
+    "nosymfollow"
+    "force-user=1000"
+    "force-group=1000"
+    "create-for-user=${owner.name}"
+    "create-for-group=${owner.group}"
+    "chmod-deny"
+    "chown-deny"
+    "chgrp-deny"
+    "xattr-none"
+    "perms=0000:u+rwD"
+    "create-with-perms=0000:u+rwD"
+  ];
 in
 {
   environment.systemPackages = [ pkgs.obsidian-headless ];
@@ -67,26 +51,18 @@ in
     };
   };
 
-  systemd.services.openbot-vault-view = agentViewService {
+  systemd.services.openbot-vault-view = {
     description = "Writable Obsidian vault view for OpenBot";
-    what = vault;
-    where = vaultView;
-    ready = vaultReady;
-    options = [
-      "perms=0000:u+rwD"
-      "create-with-perms=0000:u+rwD"
-    ];
-  };
-
-  systemd.services.openbot-nixcfg-view = agentViewService {
-    description = "Writable configuration checkout view for OpenBot";
-    what = nixcfgPath;
-    where = nixcfgView;
-    ready = nixcfgReady;
-    options = [
-      "chmod-allow-x"
-      "create-with-perms=og-w"
-    ];
+    after = [ "systemd-tmpfiles-setup.service" ];
+    partOf = [ "docker-openbot-server.service" ];
+    unitConfig.ConditionPathIsDirectory = vaultReady;
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${lib.escapeShellArg vaultView}";
+      ExecStart = "${pkgs.bindfs}/bin/bindfs -o ${lib.escapeShellArg vaultOpts} ${lib.escapeShellArg vault} ${lib.escapeShellArg vaultView}";
+      ExecStop = "${pkgs.util-linux}/bin/umount ${lib.escapeShellArg vaultView}";
+    };
   };
 
   systemd.paths.obsidian-vault-ready = {
@@ -121,17 +97,15 @@ in
         "--stop-timeout=60"
         "--add-host=analytics.openbot.run:0.0.0.0"
         "--mount=type=bind,source=${vaultView},target=/vault,bind-recursive=disabled"
-        "--mount=type=bind,source=${nixcfgView},target=/nixcfg,bind-recursive=disabled"
-        "--mount=type=bind,source=${nixcfgView}/.git,target=/nixcfg/.git,readonly,bind-recursive=disabled"
         "--mount=type=bind,source=${openbot.asar},target=/opt/OpenBot/app/resources/app.asar,readonly"
       ];
     };
   };
 
   systemd.services.docker-openbot-server = {
-    bindsTo = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" ];
-    after = [ "openbot-vault-view.service" "openbot-nixcfg-view.service" "mihomo.service" ];
+    bindsTo = [ "openbot-vault-view.service" ];
+    after = [ "openbot-vault-view.service" "mihomo.service" ];
     onFailure = [ "notify-failure@%n.service" ];
-    unitConfig.ConditionPathIsDirectory = [ vaultReady nixcfgReady ];
+    unitConfig.ConditionPathIsDirectory = vaultReady;
   };
 }

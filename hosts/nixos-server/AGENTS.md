@@ -12,6 +12,6 @@
 
 - Keep desktop hardware, UI, and desktop PAM enrollment out of this host. Desktop `secureboot-setup` does not apply here.
 - Preserve key-only SSH (`PermitRootLogin = "no"`), `pam_rssh` on `sudo`/`sudo-i` with server-local U2F (`pam://nixos-server`) + Unix password fallback, and single `cryptroot` LUKS mapping with console passphrase fallback.
-- Preserve OpenBot's read-only `.git` / masked `.obsidian` `bindfs` views and analytics patch; treat agent checkout edits as untrusted until reviewed.
+- Preserve OpenBot's masked `.obsidian` `bindfs` vault view and analytics patch; never mount `/etc/nixos` into OpenBot.
 - For Mihomo changes, read [docs/reference/mihomo.md](../../docs/reference/mihomo.md) and [docs/nix-security.md#mihomo-private-inputs](../../docs/nix-security.md#mihomo-private-inputs).
 - Keep Docker pruning scoped (no volume pruning) and PC/SC polkit scoped to `ri`.
