@@ -37,6 +37,7 @@ in
 
     discord-phoenix
     telegram-desktop
+    nokochat
 
     pavucontrol
 

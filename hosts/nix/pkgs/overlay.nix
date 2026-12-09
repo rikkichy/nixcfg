@@ -9,6 +9,7 @@ final: prev: {
   strata = final.callPackage ./strata.nix { };
   openbot = final.callPackage ./openbot.nix { };
   discord-phoenix = final.callPackage ./discord-phoenix.nix { };
+  nokochat = final.callPackage ./nokochat.nix { };
 
   google-sans-rounded = final.callPackage ./ricing/google-sans-rounded.nix {
     src = inputs.google-sans-rounded;
