@@ -26,6 +26,18 @@ Item {
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property var outputs: Pipewire.nodes.values.filter(node => node.audio && node.isSink && !node.isStream)
     readonly property var inputs: Pipewire.nodes.values.filter(node => node.audio && !node.isSink && !node.isStream)
+    readonly property string settingsDescription: section === "network" ? "Open Network settings in nmtui"
+        : section === "bluetooth" ? "Discover, pair and manage Bluetooth devices in Blueman"
+        : "Manage applications, audio devices and profiles"
+
+    function openSettings() {
+        if (section === "network")
+            launch(["foot", "-e", "nmtui"]);
+        else if (section === "bluetooth")
+            launch(["blueman-manager"]);
+        else
+            launch(["pavucontrol"]);
+    }
 
     function launch(command) {
         shell.closePanel();
@@ -84,8 +96,12 @@ Item {
         else
             wifiJoinNetwork = null;
     }
-    onSectionChanged: if (section !== "network" && !wifiJoinRequest.running)
-        wifiJoinNetwork = null
+    onSectionChanged: {
+        if (section !== "network" && !wifiJoinRequest.running)
+            wifiJoinNetwork = null;
+        if (scroll.contentItem)
+            scroll.contentItem.contentY = 0;
+    }
 
     Timer {
         id: wifiJoinRequest
@@ -630,32 +646,6 @@ Item {
         anchors.fill: parent
         spacing: 14
 
-        RowLayout {
-            id: tabGroup
-            Layout.fillWidth: true
-            spacing: 2
-            Accessible.role: Accessible.Grouping
-            Accessible.name: "Control Center sections"
-            SegmentTab {
-                position: 0
-                tabId: "audio"
-                iconName: "boxicons-speaker-filled"
-                labelText: "Audio"
-            }
-            SegmentTab {
-                position: 1
-                tabId: "network"
-                iconName: "boxicons-wifi-filled"
-                labelText: "Internet"
-            }
-            SegmentTab {
-                position: 2
-                tabId: "bluetooth"
-                iconName: "boxicons-bluetooth-filled"
-                labelText: "Bluetooth"
-            }
-        }
-
         ScrollView {
             id: scroll
             Layout.fillWidth: true
@@ -823,13 +813,6 @@ Item {
                             }
                         }
                     }
-
-                    ExpressiveButton {
-                        Layout.fillWidth: true
-                        text: "Audio settings"
-                        description: "Manage applications, audio devices and profiles"
-                        onClicked: root.launch(["pavucontrol"])
-                    }
                 }
 
                 ColumnLayout {
@@ -982,12 +965,6 @@ Item {
                         visible: root.networkError.length > 0
                         text: root.networkError
                         color: Theme.error
-                    }
-                    ExpressiveButton {
-                        Layout.fillWidth: true
-                        text: "Network settings"
-                        description: "Open Network settings in nmtui"
-                        onClicked: root.launch(["foot", "-e", "nmtui"])
                     }
                 }
 
@@ -1175,14 +1152,33 @@ Item {
                         text: root.bluetoothError
                         color: Theme.error
                     }
-
-                    ExpressiveButton {
-                        Layout.fillWidth: true
-                        text: "Bluetooth settings & pairing"
-                        description: "Discover, pair and manage Bluetooth devices in Blueman"
-                        onClicked: root.launch(["blueman-manager"])
-                    }
                 }
+            }
+        }
+
+        RowLayout {
+            id: tabGroup
+            Layout.fillWidth: true
+            spacing: 2
+            Accessible.role: Accessible.Grouping
+            Accessible.name: "Control Center sections"
+            SegmentTab {
+                position: 0
+                tabId: "audio"
+                iconName: "boxicons-speaker-filled"
+                labelText: "Audio"
+            }
+            SegmentTab {
+                position: 1
+                tabId: "network"
+                iconName: "boxicons-wifi-filled"
+                labelText: "Internet"
+            }
+            SegmentTab {
+                position: 2
+                tabId: "bluetooth"
+                iconName: "boxicons-bluetooth-filled"
+                labelText: "Bluetooth"
             }
         }
     }

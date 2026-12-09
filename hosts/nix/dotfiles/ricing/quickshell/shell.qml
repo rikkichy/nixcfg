@@ -221,6 +221,26 @@ ShellRoot {
                         font.weight: Font.Bold
                     }
                     ExpressiveButton {
+                        id: controlSettingsButton
+                        visible: desktop.presentedPanel === "control"
+                        implicitWidth: 48
+                        description: controls.settingsDescription
+                        onClicked: controls.openSettings()
+                        background: Rectangle {
+                            radius: height / 2
+                            color: controlSettingsButton.hovered ? Theme.surfaceContainerHighest : "transparent"
+                            border.width: controlSettingsButton.visualFocus ? 2 : 0
+                            border.color: Theme.primary
+                        }
+                        contentItem: Item {
+                            BoxIcon {
+                                anchors.centerIn: parent
+                                name: "boxicons-slider-filled"
+                                tint: controlSettingsButton.hovered ? Theme.textOnSurface : Theme.textOnSurfaceVariant
+                            }
+                        }
+                    }
+                    ExpressiveButton {
                         id: dndButton
                         visible: desktop.presentedPanel === "notifications"
                         implicitWidth: 48
