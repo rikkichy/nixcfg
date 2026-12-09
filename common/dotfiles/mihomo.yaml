@@ -255,4 +255,6 @@ rules:
   - DOMAIN,payment-website-pci.ol.epicgames.com,REJECT
   - DOMAIN,orderprocessor-public-service-ecomprod01.ol.epicgames.com,PROXY
   - DOMAIN,orderprocessor-public-service-ecomprod01.ol.epicgames.com,REJECT
+  - DOMAIN-SUFFIX,blob.core.windows.net,PROXY
+  - DOMAIN-SUFFIX,blob.core.windows.net,REJECT
   - MATCH,DIRECT
