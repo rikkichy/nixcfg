@@ -6,11 +6,11 @@
 
 appimageTools.wrapType2 (finalAttrs: {
   pname = "nokochat";
-  version = "2.4.0";
+  version = "2.5.1";
 
   src = fetchurl {
     url = "https://dl.noko.chat/NokoChat-${finalAttrs.version}-x86_64.AppImage";
-    hash = "sha256-rAp6mJMEsDok22vWe5APrK1qn8HS8aA6c58AE9PWiLM=";
+    hash = "sha256-VmhSERJN+plZH5qqb6lkgVv55xDcmESvA29IoDIMoCo=";
   };
 
   extraInstallCommands = ''
