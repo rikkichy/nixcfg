@@ -10,6 +10,7 @@ hl.config({
 
         accel_profile      = "flat",
         force_no_accel     = true,
+        scroll_factor      = 2.0,
 
         touchpad           = {
             natural_scroll       = true,

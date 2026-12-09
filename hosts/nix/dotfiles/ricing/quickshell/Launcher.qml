@@ -102,7 +102,7 @@ PanelWindow {
         search.text = "";
         errorMessage = "";
         grid.currentIndex = results.length ? 0 : -1;
-        grid.positionViewAtBeginning();
+        grid.resetScroll();
         opened = true;
         if (wallpaperMode) {
             refresh.stop();
@@ -179,6 +179,7 @@ PanelWindow {
     function close() {
         if (opened)
             generation++;
+        grid.stopSmoothScroll();
         opened = false;
     }
 
@@ -218,7 +219,7 @@ PanelWindow {
 
     onQueryChanged: {
         grid.currentIndex = results.length ? 0 : -1;
-        grid.positionViewAtBeginning();
+        grid.resetScroll();
     }
     onResultsChanged: {
         grid.currentIndex = results.length ? Math.max(0, Math.min(grid.currentIndex, results.length - 1)) : -1;
@@ -237,7 +238,7 @@ PanelWindow {
         onResetSearch: {
             search.text = "";
             grid.currentIndex = 0;
-            grid.positionViewAtBeginning();
+            grid.resetScroll();
             search.forceActiveFocus(Qt.ShortcutFocusReason);
         }
     }
@@ -546,16 +547,79 @@ PanelWindow {
                 readonly property int previewStart: Math.max(0, Math.floor((contentY - originY) / cellHeight)) * columns
                 readonly property int visibleEnd: Math.min(count, Math.max(0, Math.ceil((contentY - originY + height) / cellHeight)) * columns)
                 readonly property int previewEnd: Math.min(count, visibleEnd + columns)
+                property real scrollTargetY: 0
+                function stopSmoothScroll() {
+                    wheelScroll.stop();
+                    scrollTargetY = contentY;
+                }
+                function resetScroll() {
+                    wheelScroll.stop();
+                    positionViewAtBeginning();
+                    scrollTargetY = contentY;
+                }
                 onVisibleEndChanged: Qt.callLater(launcher.loadPreviews)
                 onPreviewStartChanged: Qt.callLater(launcher.loadPreviews)
                 onPreviewEndChanged: Qt.callLater(launcher.loadPreviews)
+                onDraggingChanged: if (dragging)
+                    stopSmoothScroll()
+                onCurrentIndexChanged: if (wheelScroll.running && activeFocus)
+                    stopSmoothScroll()
+                onContentHeightChanged: {
+                    const maxY = originY + Math.max(0, contentHeight - height);
+                    if (scrollTargetY > maxY)
+                        stopSmoothScroll();
+                }
                 model: launcher.results
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 keyNavigationEnabled: true
                 activeFocusOnTab: true
                 highlightMoveDuration: 0
-                ScrollBar.vertical: ScrollBar { }
+                ScrollBar.vertical: ScrollBar {
+                    onPressedChanged: if (pressed)
+                        grid.stopSmoothScroll()
+                }
+                NumberAnimation {
+                    id: wheelScroll
+                    target: grid
+                    property: "contentY"
+                    duration: Theme.reducedMotion ? 0 : 180
+                    easing.type: Easing.OutCubic
+                }
+                WheelHandler {
+                    target: null
+                    blocking: true
+                    orientation: Qt.Vertical
+                    onWheel: event => {
+                        const minY = grid.originY;
+                        const maxY = minY + Math.max(0, grid.contentHeight - grid.height);
+                        if (maxY <= minY) {
+                            event.accepted = false;
+                            return;
+                        }
+                        const step = launcher.wallpaperMode ? Math.round(grid.cellHeight * 0.55) : 72;
+                        const delta = event.angleDelta.y !== 0 ? (event.angleDelta.y / 120) * step : event.pixelDelta.y;
+                        if (delta === 0) {
+                            event.accepted = false;
+                            return;
+                        }
+                        const baseY = wheelScroll.running ? grid.scrollTargetY : grid.contentY;
+                        const nextY = Math.max(minY, Math.min(maxY, baseY - delta));
+                        grid.scrollTargetY = nextY;
+                        if (Theme.reducedMotion) {
+                            wheelScroll.stop();
+                            grid.contentY = nextY;
+                        } else if (nextY === grid.contentY) {
+                            wheelScroll.stop();
+                        } else {
+                            wheelScroll.stop();
+                            wheelScroll.from = grid.contentY;
+                            wheelScroll.to = nextY;
+                            wheelScroll.start();
+                        }
+                        event.accepted = true;
+                    }
+                }
                 Keys.priority: Keys.AfterItem
                 Keys.forwardTo: [search]
                 Keys.onReturnPressed: launcher.launch(currentIndex)
