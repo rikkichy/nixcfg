@@ -1,9 +1,22 @@
-{ runCommand, writeText, mihomo, mihomo-config }:
+{ stdenv, runCommand, writeText, mihomo, mihomo-config }:
 let
+  isDarwin = stdenv.hostPlatform.isDarwin;
   rendered = writeText "mihomo.yaml" (
     builtins.replaceStrings
-      [ "@mihomoVersion@" ]
-      [ mihomo.version ]
+      [
+        "@mihomoVersion@"
+        "@tunDevice@"
+        "@tunGso@"
+        "@deviceOs@"
+        "@verOs@"
+      ]
+      [
+        mihomo.version
+        (if isDarwin then "utun198" else "mihomo")
+        (if isDarwin then "false" else "true")
+        (if isDarwin then "macOS" else "Linux")
+        (if isDarwin then "macOS" else "NixOS")
+      ]
       (builtins.readFile ../dotfiles/mihomo.yaml)
   );
 in

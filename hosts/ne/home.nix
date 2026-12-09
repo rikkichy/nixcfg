@@ -17,6 +17,7 @@
     ./modules/home/ollama.nix
     ./modules/home/tg-ws-proxy.nix
     ./modules/home/filen.nix
+    ./modules/home/vpn.nix
   ];
 
   home.stateVersion = "26.05";
