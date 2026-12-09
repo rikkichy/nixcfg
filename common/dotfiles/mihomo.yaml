@@ -257,4 +257,6 @@ rules:
   - DOMAIN,orderprocessor-public-service-ecomprod01.ol.epicgames.com,REJECT
   - DOMAIN-SUFFIX,blob.core.windows.net,PROXY
   - DOMAIN-SUFFIX,blob.core.windows.net,REJECT
+  - DOMAIN-SUFFIX,storage.bunnycdn.com,PROXY
+  - DOMAIN-SUFFIX,storage.bunnycdn.com,REJECT
   - MATCH,DIRECT
