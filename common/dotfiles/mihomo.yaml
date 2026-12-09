@@ -128,48 +128,6 @@ proxy-groups:
     use:
       - quattro
 
-  - name: INSTAGRAM
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
-  - name: PROTONMAIL
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
-  - name: CRUNCHYROLL
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
-  - name: OPENROUTER
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
-  - name: X-GROK
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
-  - name: SUPERCELL
-    type: select
-    empty-fallback: REJECT
-    use:
-      - primary
-      - quattro
-
 profile:
   store-selected: true
   store-fake-ip: true
@@ -217,77 +175,77 @@ rules:
   - DOMAIN-SUFFIX,aicode.googleapis.com,REJECT
   - DOMAIN-SUFFIX,cloudcode-pa.googleapis.com,PROXY
   - DOMAIN-SUFFIX,cloudcode-pa.googleapis.com,REJECT
-  - DOMAIN-SUFFIX,instagram.com,INSTAGRAM
+  - DOMAIN-SUFFIX,instagram.com,QUATTRO
   - DOMAIN-SUFFIX,instagram.com,REJECT
-  - DOMAIN-SUFFIX,cdninstagram.com,INSTAGRAM
+  - DOMAIN-SUFFIX,cdninstagram.com,QUATTRO
   - DOMAIN-SUFFIX,cdninstagram.com,REJECT
-  - DOMAIN-SUFFIX,ig.me,INSTAGRAM
+  - DOMAIN-SUFFIX,ig.me,QUATTRO
   - DOMAIN-SUFFIX,ig.me,REJECT
-  - DOMAIN-SUFFIX,instagr.am,INSTAGRAM
+  - DOMAIN-SUFFIX,instagr.am,QUATTRO
   - DOMAIN-SUFFIX,instagr.am,REJECT
-  - DOMAIN-SUFFIX,igsonar.com,INSTAGRAM
+  - DOMAIN-SUFFIX,igsonar.com,QUATTRO
   - DOMAIN-SUFFIX,igsonar.com,REJECT
-  - DOMAIN-SUFFIX,proton.me,PROTONMAIL
+  - DOMAIN-SUFFIX,proton.me,QUATTRO
   - DOMAIN-SUFFIX,proton.me,REJECT
-  - DOMAIN-SUFFIX,protonmail.com,PROTONMAIL
+  - DOMAIN-SUFFIX,protonmail.com,QUATTRO
   - DOMAIN-SUFFIX,protonmail.com,REJECT
-  - DOMAIN-SUFFIX,protonmail.ch,PROTONMAIL
+  - DOMAIN-SUFFIX,protonmail.ch,QUATTRO
   - DOMAIN-SUFFIX,protonmail.ch,REJECT
-  - DOMAIN-SUFFIX,pm.me,PROTONMAIL
+  - DOMAIN-SUFFIX,pm.me,QUATTRO
   - DOMAIN-SUFFIX,pm.me,REJECT
-  - DOMAIN-SUFFIX,simplelogin.io,PROTONMAIL
+  - DOMAIN-SUFFIX,simplelogin.io,QUATTRO
   - DOMAIN-SUFFIX,simplelogin.io,REJECT
-  - DOMAIN-SUFFIX,crunchyroll.com,CRUNCHYROLL
+  - DOMAIN-SUFFIX,crunchyroll.com,QUATTRO
   - DOMAIN-SUFFIX,crunchyroll.com,REJECT
-  - DOMAIN-SUFFIX,crunchyrollsvc.com,CRUNCHYROLL
+  - DOMAIN-SUFFIX,crunchyrollsvc.com,QUATTRO
   - DOMAIN-SUFFIX,crunchyrollsvc.com,REJECT
-  - DOMAIN-SUFFIX,crunchyrollcdn.com,CRUNCHYROLL
+  - DOMAIN-SUFFIX,crunchyrollcdn.com,QUATTRO
   - DOMAIN-SUFFIX,crunchyrollcdn.com,REJECT
-  - DOMAIN-SUFFIX,gccrunchyroll.com,CRUNCHYROLL
+  - DOMAIN-SUFFIX,gccrunchyroll.com,QUATTRO
   - DOMAIN-SUFFIX,gccrunchyroll.com,REJECT
-  - DOMAIN-SUFFIX,vrv.co,CRUNCHYROLL
+  - DOMAIN-SUFFIX,vrv.co,QUATTRO
   - DOMAIN-SUFFIX,vrv.co,REJECT
-  - DOMAIN-SUFFIX,openrouter.ai,OPENROUTER
+  - DOMAIN-SUFFIX,openrouter.ai,QUATTRO
   - DOMAIN-SUFFIX,openrouter.ai,REJECT
-  - DOMAIN-SUFFIX,x.com,X-GROK
+  - DOMAIN-SUFFIX,x.com,QUATTRO
   - DOMAIN-SUFFIX,x.com,REJECT
-  - DOMAIN-SUFFIX,twitter.com,X-GROK
+  - DOMAIN-SUFFIX,twitter.com,QUATTRO
   - DOMAIN-SUFFIX,twitter.com,REJECT
-  - DOMAIN-SUFFIX,twimg.com,X-GROK
+  - DOMAIN-SUFFIX,twimg.com,QUATTRO
   - DOMAIN-SUFFIX,twimg.com,REJECT
-  - DOMAIN-SUFFIX,t.co,X-GROK
+  - DOMAIN-SUFFIX,t.co,QUATTRO
   - DOMAIN-SUFFIX,t.co,REJECT
-  - DOMAIN-SUFFIX,pscp.tv,X-GROK
+  - DOMAIN-SUFFIX,pscp.tv,QUATTRO
   - DOMAIN-SUFFIX,pscp.tv,REJECT
-  - DOMAIN-SUFFIX,tweetdeck.com,X-GROK
+  - DOMAIN-SUFFIX,tweetdeck.com,QUATTRO
   - DOMAIN-SUFFIX,tweetdeck.com,REJECT
-  - DOMAIN-SUFFIX,grok.com,X-GROK
+  - DOMAIN-SUFFIX,grok.com,QUATTRO
   - DOMAIN-SUFFIX,grok.com,REJECT
-  - DOMAIN-SUFFIX,x.ai,X-GROK
+  - DOMAIN-SUFFIX,x.ai,QUATTRO
   - DOMAIN-SUFFIX,x.ai,REJECT
-  - DOMAIN-SUFFIX,supercell.com,SUPERCELL
+  - DOMAIN-SUFFIX,supercell.com,QUATTRO
   - DOMAIN-SUFFIX,supercell.com,REJECT
-  - DOMAIN-SUFFIX,supercell.net,SUPERCELL
+  - DOMAIN-SUFFIX,supercell.net,QUATTRO
   - DOMAIN-SUFFIX,supercell.net,REJECT
-  - DOMAIN-SUFFIX,supercellid.com,SUPERCELL
+  - DOMAIN-SUFFIX,supercellid.com,QUATTRO
   - DOMAIN-SUFFIX,supercellid.com,REJECT
-  - DOMAIN-SUFFIX,supercellstore.com,SUPERCELL
+  - DOMAIN-SUFFIX,supercellstore.com,QUATTRO
   - DOMAIN-SUFFIX,supercellstore.com,REJECT
-  - DOMAIN-SUFFIX,supercellgames.com,SUPERCELL
+  - DOMAIN-SUFFIX,supercellgames.com,QUATTRO
   - DOMAIN-SUFFIX,supercellgames.com,REJECT
-  - DOMAIN-SUFFIX,supercellcreators.com,SUPERCELL
+  - DOMAIN-SUFFIX,supercellcreators.com,QUATTRO
   - DOMAIN-SUFFIX,supercellcreators.com,REJECT
-  - DOMAIN-SUFFIX,seeurlpcl.com,SUPERCELL
+  - DOMAIN-SUFFIX,seeurlpcl.com,QUATTRO
   - DOMAIN-SUFFIX,seeurlpcl.com,REJECT
-  - DOMAIN-SUFFIX,supr.cl,SUPERCELL
+  - DOMAIN-SUFFIX,supr.cl,QUATTRO
   - DOMAIN-SUFFIX,supr.cl,REJECT
-  - DOMAIN-SUFFIX,brawlstars.com,SUPERCELL
+  - DOMAIN-SUFFIX,brawlstars.com,QUATTRO
   - DOMAIN-SUFFIX,brawlstars.com,REJECT
-  - DOMAIN-SUFFIX,brawlstarsgame.com,SUPERCELL
+  - DOMAIN-SUFFIX,brawlstarsgame.com,QUATTRO
   - DOMAIN-SUFFIX,brawlstarsgame.com,REJECT
-  - DOMAIN-SUFFIX,clashofclans.com,SUPERCELL
+  - DOMAIN-SUFFIX,clashofclans.com,QUATTRO
   - DOMAIN-SUFFIX,clashofclans.com,REJECT
-  - DOMAIN-SUFFIX,clash.com,SUPERCELL
+  - DOMAIN-SUFFIX,clash.com,QUATTRO
   - DOMAIN-SUFFIX,clash.com,REJECT
   - DOMAIN,payment-website-pci.ol.epicgames.com,PROXY
   - DOMAIN,payment-website-pci.ol.epicgames.com,REJECT
