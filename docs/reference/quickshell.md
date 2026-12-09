@@ -4,7 +4,7 @@ Sources: `hosts/nix/dotfiles/ricing/quickshell/`, `hosts/nix/modules/home/{quick
 
 ## Deployment, IPC, and API boundaries
 
-- `quickshell.nix` deploys QML + bundled licenses to the Nix store with the same store path in `Unit.X-Restart-Triggers`, runs config `expressive` at 120% Qt scale (shell-spawned commands strip Qt scale override), and puts `desktop-apps.py` + `foot.desktop` XDG terminal on PATH.
+- `quickshell.nix` deploys QML + bundled licenses to the Nix store with the same store path in `Unit.X-Restart-Triggers`, runs config `expressive` at 120% Qt scale (shell-spawned commands strip Qt scale override), and puts `/run/wrappers/bin` first on `PATH` (so launched tools like `sudo waydroid-nvidia-setup` and `nh` resolve setuid wrappers before `/run/current-system/sw/bin`) alongside `desktop-apps.py` + `foot.desktop` XDG terminal.
 - `GlobalShortcut` delivers launcher (bare Meta release), Settings (Meta+Alt release), Sound, VPN, and emoji shortcuts; `desktop` IPC exposes `toggle`, `wallpaper`, `close`, `dismissAll`, `dnd`, `hide`, `reveal`, `status` (never name an IPC method `show` — CLI reserves it). Always pass external args as argv arrays, never interpolated shell strings.
 - Inspect pinned `.qmltypes` rather than older upstream examples:
   - `workspace.activate()` works with Lua Hyprland; `Hyprland.dispatch()` requires `hl.dsp.*`.
