@@ -259,4 +259,6 @@ rules:
   - DOMAIN-SUFFIX,blob.core.windows.net,REJECT
   - DOMAIN-SUFFIX,storage.bunnycdn.com,PROXY
   - DOMAIN-SUFFIX,storage.bunnycdn.com,REJECT
+  - DOMAIN-SUFFIX,noko.chat,PROXY
+  - DOMAIN-SUFFIX,noko.chat,REJECT
   - MATCH,DIRECT
