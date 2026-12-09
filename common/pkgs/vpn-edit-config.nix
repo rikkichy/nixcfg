@@ -11,6 +11,7 @@ let
   isDarwin = stdenv.hostPlatform.isDarwin;
   tunDevice = if isDarwin then "utun198" else "mihomo";
   tunGso = if isDarwin then "false" else "true";
+  dnsNameserver = if isDarwin then "9.9.9.9" else "system";
   deviceOs = if isDarwin then "macOS" else "Linux";
   verOs = if isDarwin then "macOS" else "NixOS";
   deployHint = if isDarwin then "nh darwin switch" else "ns (or nh os switch --no-rom)";
@@ -47,6 +48,7 @@ writeShellApplication {
         -e 's|@mihomoVersion@|${mihomo.version}|g' \
         -e 's|@tunDevice@|${tunDevice}|g' \
         -e 's|@tunGso@|${tunGso}|g' \
+        -e 's|@dnsNameserver@|${dnsNameserver}|g' \
         -e 's|@deviceOs@|${deviceOs}|g' \
         -e 's|@verOs@|${verOs}|g' \
         "$path" > "$tmp/template.yaml"

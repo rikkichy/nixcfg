@@ -7,6 +7,7 @@ let
         "@mihomoVersion@"
         "@tunDevice@"
         "@tunGso@"
+        "@dnsNameserver@"
         "@deviceOs@"
         "@verOs@"
       ]
@@ -14,6 +15,7 @@ let
         mihomo.version
         (if isDarwin then "utun198" else "mihomo")
         (if isDarwin then "false" else "true")
+        (if isDarwin then "9.9.9.9" else "system")
         (if isDarwin then "macOS" else "Linux")
         (if isDarwin then "macOS" else "NixOS")
       ]

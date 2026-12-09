@@ -291,6 +291,13 @@ writeShellApplication {
         printf '[FAIL] tun utun198 IPv4: missing (interface down or no IPv4)\n'
         failed=1
       fi
+
+      if /usr/sbin/scutil --dns 2>/dev/null | grep -Fq 'nameserver[0] : 198.18.0.2'; then
+        printf '[OK]   macOS DNS hijack: 198.18.0.2 active\n'
+      else
+        printf '[FAIL] macOS DNS hijack: 198.18.0.2 not registered in scutil\n'
+        failed=1
+      fi
       '' else ''
       tun_v4=$(ip -4 -br addr show dev mihomo 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+' | head -n1 || true)
       if [ -n "$tun_v4" ]; then

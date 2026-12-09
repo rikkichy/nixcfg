@@ -50,7 +50,7 @@ dns:
     - "nmcheck.gnome.org"
     - "captive.apple.com"
   nameserver:
-    - system
+    - @dnsNameserver@
 
 sniffer:
   enable: true
