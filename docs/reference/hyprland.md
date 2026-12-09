@@ -16,10 +16,11 @@ Sources: `hosts/nix/dotfiles/ricing/hypr/`, `hosts/nix/modules/home/quickshell.n
   - Since 0.57, spring coefficient in `animations.lua` is `damping = 2 * dampingRatio * sqrt(stiffness * mass)`; Bézier speeds are in 100 ms units.
   - `rules.lua` quirks: `hyprland-share-picker` maps before floating (needs its own float/size/center rule); Waydroid windows are `Waydroid` or `waydroid.<package>`; Hyprland reverses slide direction on exit; close/move events precede final window state and move events expose only destination (coalesce and track previous workspace ID). Spotify and Discord (including web) are exempt from fullscreen special-workspace dimming.
 
-## Tearing and direct scanout
+## Tearing, direct scanout, and screencopy
 
 - `general.lua` disables `allow_tearing`; `misc.lua` sets `vrr = 0` and `render:direct_scanout = 0` (mode `2` caused 4 s `nvidia-drm` `Flip event timeout on head 0` freezes in osu!lazer).
 - In `hyprctl monitors`, `tearingBlockedBy: next frame is not torn` is normal per-frame state, not misconfiguration.
+- `xdph.conf` caps `screencopy.max_fps = 60` alongside `allow_token_by_default = true` so `xdg-desktop-portal-hyprland` does not exhaust PipeWire buffers (`Out of buffers` retry loops) when capturing the 280 Hz panel.
 
 ## `hyprsunset` (`session.nix`, `hyprsunset.conf`)
 
