@@ -10,18 +10,24 @@ let
     text = ''
       export PATH="/opt/homebrew/bin:/run/current-system/sw/bin:${config.home.profileDirectory}/bin:$PATH"
 
-      pick() {
+      if [ "''${1:-}" = "--delay" ]; then
+        sleep 0.15
+      fi
+
+      pick_index() {
         local title=$1 section=$2 placeholder=$3
-        vicinae dmenu --no-quick-look -n "$title" -s "$section" -p "$placeholder"
+        vicinae dmenu --no-quick-look -f index -n "$title" -s "$section" -p "$placeholder"
       }
 
       show_error() {
-        printf '%s\n' "$1" | pick "VPN error" "Press Enter or Esc to return" "Error" >/dev/null || true
+        printf '%s\n' "$1" | vicinae dmenu --no-quick-look -n "VPN error" -s "Press Enter or Esc to return" -p "Error" >/dev/null || true
       }
 
       while :; do
-        sub=$(vpn subscription 2>/dev/null || printf 'unavailable')
-        srv=$(vpn status 2>/dev/null || printf 'unavailable')
+        sub=$(vpn subscription 2>/dev/null || true)
+        [ -n "$sub" ] || sub=unavailable
+        srv=$(vpn status 2>/dev/null || true)
+        [ -n "$srv" ] || srv=unavailable
         status="Subscription: $sub · Server: $srv"
 
         choice=$(printf '%s\n' \
@@ -29,10 +35,10 @@ let
           "Choose server" \
           "Refresh servers" \
           "Edit config" \
-          | pick "VPN" "$status" "Search VPN actions…") || exit 0
+          | pick_index "VPN" "$status" "Search VPN actions…") || exit 0
 
         case "$choice" in
-          "Switch subscription")
+          0)
             if ! raw=$(vpn subscriptions 2>&1); then
               show_error "$raw"
               continue
@@ -48,17 +54,16 @@ let
               show_error "No subscriptions available"
               continue
             fi
-            picked=$(printf '%s\n' "''${labels[@]}" | pick "VPN subscriptions" "$status" "Choose subscription…") || continue
-            for i in "''${!labels[@]}"; do
-              if [ "''${labels[$i]}" = "$picked" ]; then
-                if ! err=$(vpn subscription "''${keys[$i]}" 2>&1); then
-                  show_error "$err"
-                fi
-                break
+            idx=$(printf '%s\n' "''${labels[@]}" | pick_index "VPN subscriptions" "$status" "Choose subscription…") || continue
+            if [[ "$idx" =~ ^[0-9]+$ ]] && [ "$idx" -lt "''${#keys[@]}" ]; then
+              if ! err=$(vpn subscription "''${keys[$idx]}" 2>&1); then
+                show_error "$err"
               fi
-            done
+            else
+              show_error "Unexpected subscription selection: $idx"
+            fi
             ;;
-          "Choose server")
+          1)
             if ! raw=$(vpn nodes 2>&1); then
               show_error "$raw"
               continue
@@ -78,22 +83,21 @@ let
               show_error "No servers available"
               continue
             fi
-            picked=$(printf '%s\n' "''${labels[@]}" | pick "VPN servers" "$status" "Choose server…") || continue
-            for i in "''${!labels[@]}"; do
-              if [ "''${labels[$i]}" = "$picked" ]; then
-                if ! err=$(vpn select "''${names[$i]}" 2>&1); then
-                  show_error "$err"
-                fi
-                break
+            idx=$(printf '%s\n' "''${labels[@]}" | pick_index "VPN servers" "$status" "Choose server…") || continue
+            if [[ "$idx" =~ ^[0-9]+$ ]] && [ "$idx" -lt "''${#names[@]}" ]; then
+              if ! err=$(vpn select "''${names[$idx]}" 2>&1); then
+                show_error "$err"
               fi
-            done
+            else
+              show_error "Unexpected server selection: $idx"
+            fi
             ;;
-          "Refresh servers")
+          2)
             if ! err=$(vpn refresh 2>&1); then
               show_error "$err"
             fi
             ;;
-          "Edit config")
+          3)
             /usr/bin/open -na "${config.home.homeDirectory}/Applications/Home Manager Apps/Ghostty.app" \
               --args -e ${lib.getExe vpnEditConfig} "${nixcfgPath}/common/dotfiles/mihomo.yaml"
             exit 0
@@ -110,8 +114,7 @@ let
     # @vicinae.schemaVersion 1
     # @vicinae.title VPN
     # @vicinae.mode silent
-    # @vicinae.exec ["/bin/sh"]
-    exec ${lib.getExe vpnMenu}
+    /usr/bin/nohup ${lib.getExe vpnMenu} --delay </dev/null >/dev/null 2>&1 &
   '';
   scriptsDir = "${config.xdg.dataHome}/vicinae/scripts";
 in
