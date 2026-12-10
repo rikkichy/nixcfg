@@ -314,4 +314,6 @@ rules:
   - DOMAIN-SUFFIX,noko.chat,REJECT
   - DOMAIN-SUFFIX,jetbrains.com,PROXY
   - DOMAIN-SUFFIX,jetbrains.com,REJECT
+  - DOMAIN-SUFFIX,techaro.lol,PROXY
+  - DOMAIN-SUFFIX,techaro.lol,REJECT
   - MATCH,DIRECT
