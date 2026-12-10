@@ -64,6 +64,7 @@ let
     SONARR_GROUP = ${builtins.toJSON config.services.sonarr.group}
 
     GROUPS = [
+        ("admins", "Admins"),
         ("jellyfin-admin", "Jellyfin Admins"),
         ("jellyfin-users", "Jellyfin Users"),
     ]
@@ -76,6 +77,8 @@ let
             "launchURL": "https://${hsHost}",
             "pkceEnabled": True,
             "skipConsent": True,
+            "isGroupRestricted": True,
+            "allowed_groups": ["admins"],
             "secret_file": ${builtins.toJSON headscaleSecret},
             "owner": ${builtins.toJSON config.services.headscale.user},
             "group": ${builtins.toJSON config.services.headscale.group},
@@ -90,6 +93,8 @@ let
             "launchURL": "https://${sonarrHost}",
             "pkceEnabled": True,
             "skipConsent": True,
+            "isGroupRestricted": True,
+            "allowed_groups": ["admins"],
             "secret_file": SONARR_SECRET,
             "owner": "root",
             "group": "root",
@@ -106,6 +111,8 @@ let
             "launchURL": "https://${jellyfinHost}",
             "pkceEnabled": True,
             "skipConsent": True,
+            "isGroupRestricted": True,
+            "allowed_groups": ["jellyfin-admin", "jellyfin-users"],
             "secret_file": ${builtins.toJSON jellyfinSecret},
             "owner": ${builtins.toJSON config.services.jellyfin.user},
             "group": ${builtins.toJSON config.services.jellyfin.group},
@@ -117,6 +124,8 @@ let
             "launchURL": "https://${qbtHost}",
             "pkceEnabled": True,
             "skipConsent": True,
+            "isGroupRestricted": True,
+            "allowed_groups": ["admins"],
             "secret_file": ${builtins.toJSON qbtSecret},
             "owner": "root",
             "group": "root",
@@ -184,29 +193,42 @@ let
         return groups
 
 
-    def ensure_clients(headers):
+    def ensure_clients(headers, groups):
+        skip = {"secret_file", "owner", "group", "allowed_groups"}
         for spec in CLIENTS:
             cid = spec["id"]
-            exists = True
+            client = None
             try:
-                request(f"/api/oidc/clients/{cid}", headers=headers)
+                _, client = request(
+                    f"/api/oidc/clients/{cid}", headers=headers
+                )
             except urllib.error.HTTPError as exc:
-                if exc.code == 404:
-                    exists = False
-                else:
+                if exc.code != 404:
                     raise
 
-            if not exists:
-                payload = {
-                    k: v
-                    for k, v in spec.items()
-                    if k not in ("secret_file", "owner", "group")
-                }
-                request(
+            if client is None:
+                payload = {k: v for k, v in spec.items() if k not in skip}
+                _, client = request(
                     "/api/oidc/clients",
                     method="POST",
                     headers=headers,
                     payload=payload,
+                )
+
+            allowed = [groups[g] for g in spec["allowed_groups"]]
+            if not client.get("isGroupRestricted"):
+                request(
+                    f"/api/oidc/clients/{cid}",
+                    method="PATCH",
+                    headers=headers,
+                    payload={"isGroupRestricted": True},
+                )
+            if not (client.get("allowedUserGroups") or []):
+                request(
+                    f"/api/oidc/clients/{cid}/allowed-user-groups",
+                    method="PUT",
+                    headers=headers,
+                    payload={"userGroupIds": allowed},
                 )
 
             secret_file = spec["secret_file"]
@@ -262,9 +284,15 @@ let
                 ]
             )
             current_ids = [g["id"] for g in (admin.get("userGroups") or [])]
+            changed = False
+            if groups["admins"] not in current_ids:
+                current_ids.append(groups["admins"])
+                changed = True
             jf_ids = {groups["jellyfin-admin"], groups["jellyfin-users"]}
             if not (set(current_ids) & jf_ids):
                 current_ids.append(groups["jellyfin-admin"])
+                changed = True
+            if changed:
                 request(
                     f"/api/users/{admin_id}/user-groups",
                     method="PUT",
@@ -283,7 +311,7 @@ let
             api_key = fh.read().strip()
         headers = {"X-API-KEY": api_key}
         groups = ensure_groups(headers)
-        ensure_clients(headers)
+        ensure_clients(headers, groups)
         sync_admin_bindings(headers, groups)
 
 
@@ -310,7 +338,10 @@ in
       80
       443
     ];
-    trustedInterfaces = [ config.services.tailscale.interfaceName ];
+    interfaces.${config.services.tailscale.interfaceName}.allowedTCPPorts = [
+      22
+      443
+    ];
   };
 
   environment.systemPackages = [ pkgs.headscale ];
@@ -354,22 +385,35 @@ in
     };
     dynamicConfigOptions = {
       http = {
-        middlewares.private-only.ipAllowList.sourceRange = [
-          "127.0.0.1/32"
-          "10.0.0.0/8"
-          "172.16.0.0/12"
-          "192.168.0.0/16"
-          "100.64.0.0/10"
-        ];
+        middlewares = {
+          private-only.ipAllowList.sourceRange = [
+            "127.0.0.1/32"
+            "10.0.0.0/8"
+            "172.16.0.0/12"
+            "192.168.0.0/16"
+            "100.64.0.0/10"
+          ];
+          public-ratelimit.rateLimit = {
+            average = 20;
+            burst = 40;
+            period = "1s";
+          };
+          public-inflight.inFlightReq.amount = 32;
+        };
         routers = {
           pocket-id = {
             rule = "Host(`${idHost}`)";
             entryPoints = [ "websecure" ];
+            middlewares = [
+              "public-ratelimit"
+              "public-inflight"
+            ];
             service = "pocket-id";
           };
           headscale = {
             rule = "Host(`${hsHost}`)";
             entryPoints = [ "websecure" ];
+            middlewares = [ "public-ratelimit" ];
             service = "headscale";
           };
           jellyfin = {
