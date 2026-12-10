@@ -214,12 +214,17 @@ let
     done
     exit "$failed"
   '';
+  waitForStore = script: [
+    "/bin/sh"
+    "-c"
+    "/bin/wait4path ${script} && exec ${script}"
+  ];
 in
 {
   environment.systemPackages = [ (pkgs.callPackage ../../../../common/pkgs/vpn.nix { }) ];
 
   launchd.daemons.mihomo.serviceConfig = {
-    ProgramArguments = [ "${startScript}" ];
+    ProgramArguments = waitForStore startScript;
     RunAtLoad = true;
     KeepAlive.PathState."/etc/mihomo/subscription.url" = true;
     ThrottleInterval = 5;
@@ -228,7 +233,7 @@ in
   };
 
   launchd.daemons.mihomo-reload.serviceConfig = {
-    ProgramArguments = [ "${reloadScript}" ];
+    ProgramArguments = waitForStore reloadScript;
     WatchPaths = [
       "/etc/mihomo/subscription.url"
       "/etc/mihomo/quattro.url"
@@ -239,7 +244,7 @@ in
   };
 
   launchd.daemons.mihomo-refresh.serviceConfig = {
-    ProgramArguments = [ "${refreshScript}" ];
+    ProgramArguments = waitForStore refreshScript;
     WatchPaths = [ "/var/run/resolv.conf" ];
     ThrottleInterval = 5;
     StandardOutPath = "/var/log/mihomo-refresh.log";
