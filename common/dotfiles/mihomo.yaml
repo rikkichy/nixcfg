@@ -316,4 +316,6 @@ rules:
   - DOMAIN-SUFFIX,jetbrains.com,REJECT
   - DOMAIN-SUFFIX,techaro.lol,PROXY
   - DOMAIN-SUFFIX,techaro.lol,REJECT
+  - DOMAIN-SUFFIX,obsidian.md,PROXY
+  - DOMAIN-SUFFIX,obsidian.md,REJECT
   - MATCH,DIRECT
