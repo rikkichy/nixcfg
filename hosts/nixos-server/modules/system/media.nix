@@ -284,6 +284,7 @@ let
   '';
 
   jfdlPkg = pkgs.writers.writePython3Bin "jfdl" { } ''
+    import json
     import sys
     import urllib.parse
     import urllib.request
@@ -357,7 +358,20 @@ let
         )
         with OPENER.open(req, timeout=15) as resp:
             reply = resp.read().decode("utf-8").strip()
-        if reply != "Ok.":
+        ok = reply == "Ok."
+        if not ok:
+            try:
+                data = json.loads(reply)
+                ok = (
+                    data.get("failure_count", 1) == 0
+                    and (
+                        data.get("success_count", 0) > 0
+                        or data.get("pending_count", 0) > 0
+                    )
+                )
+            except json.JSONDecodeError:
+                ok = False
+        if not ok:
             print(f"qBittorrent rejected torrent: {reply}", file=sys.stderr)
             sys.exit(1)
 
