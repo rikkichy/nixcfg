@@ -21,6 +21,8 @@ tun:
   gso-max-size: 65536
   auto-route: true
   auto-detect-interface: true
+  route-exclude-address:
+    - 100.64.0.0/10
   dns-hijack:
     - any:53
     - tcp://any:53
@@ -49,8 +51,15 @@ dns:
     - "connectivitycheck.gstatic.com"
     - "nmcheck.gnome.org"
     - "captive.apple.com"
+    - "*.kror.net"
+    - "*.ts.kror.net"
   nameserver:
     - @dnsNameserver@
+  nameserver-policy:
+    "+.kror.net":
+      - 8.8.8.8
+    "+.ts.kror.net":
+      - 100.100.100.100
 
 sniffer:
   enable: true
