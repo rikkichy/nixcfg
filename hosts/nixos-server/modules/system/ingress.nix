@@ -345,10 +345,10 @@ in
         storage = "${config.services.traefik.dataDir}/acme.json";
         dnsChallenge = {
           provider = "njalla";
-          resolvers = [
-            "1.1.1.1:53"
-            "9.9.9.9:53"
-          ];
+          propagation = {
+            disableChecks = true;
+            delayBeforeChecks = "30s";
+          };
         };
       };
     };
