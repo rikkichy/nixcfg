@@ -29,6 +29,7 @@ tun:
 
 dns:
   enable: true
+  use-hosts: true
   ipv6: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
@@ -55,15 +56,11 @@ dns:
     - "*.ts.kror.net"
   nameserver:
     - @dnsNameserver@
-  nameserver-policy:
-    "jellyfin.kror.net":
-      - 100.100.100.100
-    "sonarr.kror.net":
-      - 100.100.100.100
-    "qbt.kror.net":
-      - 100.100.100.100
-    "+.ts.kror.net":
-      - 100.100.100.100
+
+hosts:
+  "jellyfin.kror.net": 100.64.0.1
+  "sonarr.kror.net": 100.64.0.1
+  "qbt.kror.net": 100.64.0.1
 
 sniffer:
   enable: true
