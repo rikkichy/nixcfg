@@ -222,18 +222,34 @@ let
                 )
 
 
+    def setup_pending():
+        try:
+            status, _ = request("/api/signup/setup")
+            return 200 <= status < 300
+        except urllib.error.HTTPError:
+            return False
+
+
     def sync_admin_bindings(headers, groups):
         with open(SONARR_SECRET, "r", encoding="utf-8") as fh:
             sonarr_secret = fh.read().strip()
 
-        _, users_body = request(
-            "/api/users?pagination[limit]=50", headers=headers
-        )
-        users = (users_body or {}).get("data") or []
-        admin = next(
-            (u for u in users if u.get("isAdmin") and not u.get("disabled")),
-            None,
-        )
+        admin = None
+        if not setup_pending():
+            _, users_body = request(
+                "/api/users?pagination[limit]=50", headers=headers
+            )
+            users = (users_body or {}).get("data") or []
+            admin = next(
+                (
+                    u
+                    for u in users
+                    if u.get("isAdmin")
+                    and not u.get("disabled")
+                    and u.get("displayName") != "Static API User"
+                ),
+                None,
+            )
 
         lines = [f"SONARR__AUTH__OIDCCLIENTSECRET={sonarr_secret}"]
         if admin is not None:
@@ -245,10 +261,7 @@ let
                     f"SONARR__AUTH__OIDCUSERIDENTIFIER={admin_id}",
                 ]
             )
-            _, user_groups = request(
-                f"/api/users/{admin_id}/user-groups", headers=headers
-            )
-            current_ids = [g["id"] for g in (user_groups or [])]
+            current_ids = [g["id"] for g in (admin.get("userGroups") or [])]
             jf_ids = {groups["jellyfin-admin"], groups["jellyfin-users"]}
             if not (set(current_ids) & jf_ids):
                 current_ids.append(groups["jellyfin-admin"])
