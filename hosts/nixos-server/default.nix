@@ -10,6 +10,8 @@
     ../../common/modules/nixos-mihomo.nix
     ./modules/system/services.nix
     ./modules/system/openbot.nix
+    ./modules/system/ingress.nix
+    ./modules/system/media.nix
   ];
 
   networking.hostName = "nixos-server";

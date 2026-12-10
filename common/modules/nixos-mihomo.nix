@@ -40,7 +40,7 @@ let
       *) exit 0 ;;
     esac
     case "$iface" in
-      ""|mihomo|lo|docker*|br-*|veth*|waydroid*|virbr*|tun*|tap*) exit 0 ;;
+      ""|mihomo|lo|docker*|br-*|veth*|waydroid*|virbr*|tun*|tap*|tailscale*) exit 0 ;;
     esac
     if [ -r /run/mihomo-api.header ] && ${pkgs.systemd}/bin/systemctl is-active --quiet mihomo.service; then
       ${pkgs.systemd}/bin/systemctl start --no-block mihomo-refresh.service
@@ -62,7 +62,7 @@ in
   };
 
   networking.networkmanager = {
-    unmanaged = [ "interface-name:mihomo" ];
+    unmanaged = [ "interface-name:mihomo" ] ++ lib.optional config.services.tailscale.enable "interface-name:${config.services.tailscale.interfaceName}";
     dispatcherScripts = [
       {
         source = nmDispatch;
