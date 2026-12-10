@@ -67,16 +67,48 @@ let
     </PluginConfiguration>
   '';
 
+  jellyfinNetPatch = pkgs.writers.writePython3 "jellyfin-net-patch" { } ''
+    import os
+    import xml.etree.ElementTree as ET
+
+    NET_XML = ${builtins.toJSON "${config.services.jellyfin.configDir}/network.xml"}
+    XSI = "http://www.w3.org/2001/XMLSchema-instance"
+    XSD = "http://www.w3.org/2001/XMLSchema"
+    ET.register_namespace("xsi", XSI)
+    ET.register_namespace("xsd", XSD)
+
+    if os.path.exists(NET_XML):
+        tree = ET.parse(NET_XML)
+        root = tree.getroot()
+    else:
+        root = ET.Element("NetworkConfiguration")
+        tree = ET.ElementTree(root)
+
+    for tag in ("LocalNetworkAddresses", "KnownProxies"):
+        elem = root.find(tag)
+        if elem is None:
+            elem = ET.SubElement(root, tag)
+        elem.clear()
+        item = ET.SubElement(elem, "string")
+        item.text = "127.0.0.1"
+
+    tmp = f"{NET_XML}.tmp"
+    tree.write(tmp, encoding="utf-8", xml_declaration=True)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, NET_XML)
+  '';
+
   jellyfinInitScript = pkgs.writeShellScript "jellyfin-oidc-plugin-init" ''
     set -eu
     pluginDir="${config.services.jellyfin.dataDir}/plugins/SSO-OIDC-Authentication_2.1.0.1"
     cfgDir="${config.services.jellyfin.dataDir}/plugins/configurations"
     cfgFile="$cfgDir/Jellyfin.Plugin.OIDC.xml"
-    ${pkgs.coreutils}/bin/mkdir -p "$pluginDir" "$cfgDir"
+    ${pkgs.coreutils}/bin/mkdir -p "$pluginDir" "$cfgDir" ${lib.escapeShellArg config.services.jellyfin.configDir}
     ${pkgs.coreutils}/bin/cp -rf --no-preserve=mode ${jellyfinOidcPlugin}/. "$pluginDir/"
     if [ ! -e "$cfgFile" ]; then
       ${pkgs.coreutils}/bin/install -Dm600 ${jellyfinOidcConfig} "$cfgFile"
     fi
+    ${jellyfinNetPatch}
   '';
 
   qbtSeedConf = pkgs.writeText "qBittorrent.conf" ''
