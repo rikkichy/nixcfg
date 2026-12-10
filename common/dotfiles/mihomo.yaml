@@ -318,4 +318,14 @@ rules:
   - DOMAIN-SUFFIX,techaro.lol,REJECT
   - DOMAIN-SUFFIX,obsidian.md,PROXY
   - DOMAIN-SUFFIX,obsidian.md,REJECT
+  - DOMAIN-SUFFIX,tmdb.org,PROXY
+  - DOMAIN-SUFFIX,tmdb.org,REJECT
+  - DOMAIN-SUFFIX,themoviedb.org,PROXY
+  - DOMAIN-SUFFIX,themoviedb.org,REJECT
+  - DOMAIN-SUFFIX,thetvdb.com,PROXY
+  - DOMAIN-SUFFIX,thetvdb.com,REJECT
+  - DOMAIN-SUFFIX,sonarr.tv,PROXY
+  - DOMAIN-SUFFIX,sonarr.tv,REJECT
+  - DOMAIN-SUFFIX,tvmaze.com,PROXY
+  - DOMAIN-SUFFIX,tvmaze.com,REJECT
   - MATCH,DIRECT
