@@ -1,5 +1,16 @@
 { lib, ... }:
 
+let
+  serverCommon = {
+    HostKeyAlias = "srv";
+    AddressFamily = "inet";
+    User = "ri";
+    IdentityFile = "~/.ssh/nixos-server";
+    IdentitiesOnly = true;
+    AddKeysToAgent = true;
+    ForwardAgent = true;
+  };
+in
 {
   services.ssh-agent.enable = true;
 
@@ -29,14 +40,11 @@
         IdentitiesOnly = true;
         SetEnv = { TERM = "xterm-256color"; };
       };
-      "nixos-server" = {
+      "srv" = serverCommon // {
+        HostName = "100.64.0.1";
+      };
+      "srv-local" = serverCommon // {
         HostName = "nixos-server.local";
-        AddressFamily = "inet";
-        User = "ri";
-        IdentityFile = "~/.ssh/nixos-server";
-        IdentitiesOnly = true;
-        AddKeysToAgent = true;
-        ForwardAgent = true;
       };
     };
   };

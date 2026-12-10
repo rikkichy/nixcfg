@@ -6,7 +6,7 @@ Host `nixos-server` (`x86_64-linux`, user `ri`, persistent encrypted XFS `/`, UE
 
 - NetworkManager DHCP + IPv6 disabled (`common/modules/nixos-networking.nix`; `NetworkManager-wait-online` re-enabled on server); Avahi publishes host address only (`nixos-server.local`); `ghostty.terminfo` and `foot.terminfo` installed.
 - Key-only SSH on TCP 22 (`PermitRootLogin = "no"`, password/keyboard-interactive disabled), authorized FIDO2 key declared in `hosts/nixos-server/default.nix`.
-- Clients (`common/modules/ssh.nix`) run Home Manager `services.ssh-agent`, connect via `ssh nixos-server` with `AddressFamily = "inet"` (mDNS can advertise an unreachable IPv6 link-local address that stalls before FIDO2 touch), `AddKeysToAgent = true`, and `ForwardAgent = true` scoped to `nixos-server` only, and expose `deploy-server` in Fish (verifies clean `/etc/nixos`, pulls `--ff-only`, switches).
+- Clients (`common/modules/ssh.nix`) run Home Manager `services.ssh-agent`, connect via `ssh srv` (`100.64.0.1`, Headscale Tailscale) or `ssh srv-local` (`nixos-server.local`, mDNS LAN fallback) sharing `HostKeyAlias = "srv"`, `AddressFamily = "inet"` (mDNS can advertise an unreachable IPv6 link-local address that stalls before FIDO2 touch), `AddKeysToAgent = true`, and `ForwardAgent = true` scoped to `srv`/`srv-local` only, and expose `deploy-server [target]` (defaults to `srv`) in Fish (verifies clean `/etc/nixos`, pulls `--ff-only`, switches).
 - `pam_rssh` authorizes `sudo` and `sudo-i` via the forwarded SSH agent against `/etc/ssh/authorized_keys.d/$user`; server-local U2F (`pam://nixos-server` in `/etc/u2f-mappings`) and Unix password remain fallbacks.
 - Root LUKS unlock requires local console/KVM (server-side FIDO2 token or passphrase); SSH starts only after unlock.
 

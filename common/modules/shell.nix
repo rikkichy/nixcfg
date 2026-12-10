@@ -329,13 +329,17 @@ in
       deploy-server = {
         description = "Pull and switch nixos-server if its checkout is clean";
         body = ''
-          set -l dirty (ssh nixos-server -- git -C ${nixcfgPath} status --porcelain | string collect)
+          set -l target srv
+          if test (count $argv) -gt 0
+            set target $argv[1]
+          end
+          set -l dirty (ssh $target -- git -C ${nixcfgPath} status --porcelain | string collect)
           or return $status
           if test -n "$dirty"
-            printf 'Refusing deploy: %s on nixos-server has uncommitted changes:\n%s\n' ${nixcfgPath} "$dirty" >&2
+            printf 'Refusing deploy: %s on %s has uncommitted changes:\n%s\n' ${nixcfgPath} "$target" "$dirty" >&2
             return 1
           end
-          ssh -t nixos-server -- "git -C ${nixcfgPath} pull --ff-only && nh os switch"
+          ssh -t $target -- "git -C ${nixcfgPath} pull --ff-only && nh os switch"
         '';
       };
     };
