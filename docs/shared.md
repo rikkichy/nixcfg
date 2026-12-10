@@ -5,7 +5,7 @@ Imported across `nix`, `nixos-server`, and `ne`.
 ## Rebuild commands (`common/modules/nh.nix`)
 
 Sets `NH_FLAKE=/etc/nixos`, enables flakes, and installs `nh` from root `nixpkgs`:
-- `nix`: `nh os switch --no-rom` (or `nh os boot --no-rom` when EAC kernel/NVIDIA changes)
+- `nix`: `nh os switch` (or `nh os boot` when EAC kernel/NVIDIA changes)
 - `nixos-server`: `nh os switch`
 - `ne`: `nh darwin switch` (`NH_DARWIN_FLAKE=/etc/nixos#ne` in `hosts/ne/default.nix`)
 

@@ -806,7 +806,7 @@ fn activate(session: &Session, repository: &Path) -> Result<()> {
     session.confirm("Install boot files from the reviewed checkout with nh os boot?")?;
     let mut flake = OsString::from("path:");
     flake.push(repository);
-    session.run(Command::new("nh").args(["os", "boot", "--bypass-root-check", "--no-rom", "--hostname", "nix"]).arg(flake), false)?;
+    session.run(Command::new("nh").args(["os", "boot", "--bypass-root-check", "--hostname", "nix"]).arg(flake), false)?;
     Ok(())
 }
 fn firmware_step(enrolled: bool) {

@@ -36,7 +36,7 @@ writeShellApplication {
       fi
       sed 's|@mihomoVersion@|${mihomo.version}|g' "$path" > "$tmp/template.yaml"
       if mihomo-config --check "$tmp/template.yaml" "$tmp/config.yaml" && HOME="$tmp" mihomo -t -d "$tmp" -f "$tmp/config.yaml"; then
-        printf '\nMihomo template valid. Deploy with: ns (or nh os switch --no-rom)\n'
+        printf '\nMihomo template valid. Deploy with: ns (or nh os switch)\n'
         read -r -p "Press Enter to close..." _ || true
         exit 0
       fi

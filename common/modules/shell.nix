@@ -19,9 +19,9 @@ let
       }
     else if isDesktop then
       {
-        ns = "nh os switch --no-rom";
-        nb = "nh os boot --no-rom";
-        nu = "nh os boot --no-rom --update";
+        ns = "nh os switch";
+        nb = "nh os boot";
+        nu = "nh os boot --update";
         nc = "nh clean all --keep 5 --keep-since 14d --ask";
       }
     else

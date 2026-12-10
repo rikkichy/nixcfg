@@ -7,8 +7,8 @@ Related: [nix-security.md](nix-security.md) · [nix-networking.md](nix-networkin
 
 - Substituters: `https://mirror.yandex.ru/nixos?priority=39` (`cache.nixos.org-1` key), official cache (40), and `https://cache.lantian.pub/lantian` (41, for `nix-cachyos-kernel`'s `linux-cachyos-eac`, `systemd-boot-cachyos-signed`, and `systemd-with-signed-bootloader`). Keep `nix-cachyos-kernel` without `nixpkgs.follows`.
 - `max-jobs = 4`, `cores = 16`, `download-buffer-size = 256 MiB`, batch CPU / idle I/O daemon scheduling, `fsync-store-paths = true`, `auto-optimise-store = false` (`stalled-download-timeout = 20` comes from `common/modules/nixos-mihomo.nix`).
-- Stage EAC kernel/NVIDIA updates with `nh os boot --no-rom /etc/nixos --hostname nix --no-update-lock-file` (tripped by `system.switch.inhibitors.cachyos-eac`); ordinary userspace switches use `nh os switch --no-rom`.
-- Prebuild without local compilation: `nh os build --no-rom path:/etc/nixos --hostname nix --no-update-lock-file --max-jobs 0 --out-link ~/.local/state/nixcfg-next`.
+- Stage EAC kernel/NVIDIA updates with `nh os boot /etc/nixos --hostname nix --no-update-lock-file` (tripped by `system.switch.inhibitors.cachyos-eac`); ordinary userspace switches use `nh os switch`.
+- Prebuild without local compilation: `nh os build path:/etc/nixos --hostname nix --no-update-lock-file --max-jobs 0 --out-link ~/.local/state/nixcfg-next`.
 - `nh` reads tracked/intent-to-add files in Git; new source files need `git add -N` (or `path:/etc/nixos`).
 
 ## Hardware, display, audio, and lighting
