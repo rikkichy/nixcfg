@@ -22,7 +22,6 @@ Related: [nix-security.md](nix-security.md) · [nix-networking.md](nix-networkin
 
 - **Packaging quirks (`hosts/nix/pkgs/`, `applications.nix`)**:
   - `appimageTools.wrapType2`: use function form `finalAttrs.contents` in `extraInstallCommands`, never a second `appimageTools.extract`.
-  - `nokochat.nix`: upstream `NokoChat-*-x86_64.AppImage` ships a macOS JDK 25 (`*.dylib`) in `lib/runtime`; `extraBwrapArgs` bind-mounts Linux `jdk25.home` over `${finalAttrs.contents}/lib/runtime`; remove when fixed upstream.
   - `programs.localsend.package`: overrides library path/wrapper because pinned Dart hook quotes zlib path and leaves `$out` unexpanded for its Rust lib; remove when fixed upstream.
   - `programs.obs-studio`: CUDA enabled; `enableVirtualCamera` stays off because `cachyos-eac` rejects unsigned `v4l2loopback`.
   - `xdg.desktopEntries` install under `/etc/profiles/per-user/ri/share/applications` even with `xdg.enable = false`.

@@ -1,24 +1,17 @@
 {
   appimageTools,
   fetchurl,
-  jdk25,
   lib,
 }:
 
 appimageTools.wrapType2 (finalAttrs: {
   pname = "nokochat";
-  version = "2.5.1";
+  version = "2.5.2";
 
   src = fetchurl {
     url = "https://dl.noko.chat/NokoChat-${finalAttrs.version}-x86_64.AppImage";
-    hash = "sha256-VmhSERJN+plZH5qqb6lkgVv55xDcmESvA29IoDIMoCo=";
+    hash = "sha256-vLNI3Tt0HaK+4k7JXd1PB6DXK+ZrJu/5oQEpgdA55fo=";
   };
-
-  extraBwrapArgs = [
-    "--ro-bind"
-    "${jdk25.home}"
-    "${finalAttrs.contents}/lib/runtime"
-  ];
 
   extraInstallCommands = ''
     install -Dm444 ${finalAttrs.contents}/chat.noko.NokoChat.desktop "$out/share/applications/chat.noko.NokoChat.desktop"
