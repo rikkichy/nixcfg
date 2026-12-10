@@ -23,7 +23,7 @@ Sources: `common/modules/nixos-mihomo{,-killswitch}.nix`, `common/dotfiles/mihom
 
 - Owns standalone nftables table `inet mihomo_guard` (preserves iptables firewall for Docker/Waydroid). Rejects initrd networking and global `networking.nftables.enable` (which could flush the table).
 - OUTPUT and FORWARD hooks default to drop with **no** `established,related` exemption (existing connections cannot leak onto physical interfaces).
-- Permits loopback, TUN `mihomo`, private LAN IPv4 + discovery/DHCP, Tailscale interface + `100.64.0.0/10` when `services.tailscale.enable` is true, and public IPv4 OUTPUT for the static `mihomo` service UID alone (reused by `DynamicUser = true`). Non-loopback IPv6 is dropped; forwarded containers have no UID exception.
+- Permits loopback, TUN `mihomo`, private LAN IPv4 + discovery/DHCP, Tailscale interface + `100.64.0.0/10` when `services.tailscale.enable` is true, inbound-initiated Traefik (`80`/`443`) + Tailscale UDP reply traffic via conntrack mark `0x443` + policy rule `pref 5000 lookup main` when `services.traefik.enable` is true, and public IPv4 OUTPUT for the static `mihomo` service UID alone (reused by `DynamicUser = true`). Non-loopback IPv6 is dropped; forwarded containers have no UID exception.
 - Loaded atomically via `nft -f`; no `ExecStop` tears it down; NetworkManager and Mihomo require and order after it.
 
 ## `vpn` CLI (`common/pkgs/vpn.nix`)
