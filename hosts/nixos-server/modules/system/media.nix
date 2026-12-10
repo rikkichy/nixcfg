@@ -120,20 +120,269 @@ let
     [LegalNotice]
     Accepted=true
 
+    [AutoRun]
+    enabled=true
+    program=${jfdlFinish} "%K"
+
     [WebUI]
     Address=127.0.0.1
     LocalHostAuth=false
     ReverseProxySupportEnabled=false
   '';
 
+  jfdlFinish = pkgs.writers.writePython3 "jfdl-finish" { } ''
+    import json
+    import os
+    from pathlib import Path
+    import re
+    import sys
+    import time
+    import urllib.parse
+    import urllib.request
+
+    OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    QBT_URL = "http://127.0.0.1:${toString qbtPort}"
+    DOWNLOADS_ROOT = Path(${builtins.toJSON downloadsDir}).resolve()
+    TARGETS = {
+        "jfdl-anime": Path(${builtins.toJSON animeDir}),
+        "jfdl-tv": Path(${builtins.toJSON tvShowsDir}),
+    }
+    BRACKETS = re.compile(r"\[[^\]]*\]|【[^】]*】")
+
+
+    def api(path, form=None):
+        data = None
+        headers = {}
+        if form is not None:
+            data = urllib.parse.urlencode(form).encode("utf-8")
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        req = urllib.request.Request(
+            f"{QBT_URL}{path}",
+            data=data,
+            headers=headers,
+            method="POST" if form is not None else "GET",
+        )
+        with OPENER.open(req, timeout=10) as resp:
+            return resp.read().decode("utf-8")
+
+
+    def strip_brackets(text):
+        cleaned = BRACKETS.sub(" ", text)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" -_.")
+        return cleaned or text
+
+
+    def parse_override(raw_tags):
+        for tag in raw_tags.split(","):
+            tag = tag.strip()
+            if tag.startswith("jfdl-name:"):
+                name = urllib.parse.unquote(tag[10:]).strip()
+                if Path(name).name == name and name not in ("", ".", ".."):
+                    return name
+        return None
+
+
+    def remove_torrent(torrent_hash):
+        api(
+            "/api/v2/torrents/delete",
+            {"hashes": torrent_hash, "deleteFiles": "false"},
+        )
+        query = urllib.parse.urlencode({"hashes": torrent_hash})
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline:
+            if not json.loads(api(f"/api/v2/torrents/info?{query}")):
+                return
+            time.sleep(0.25)
+
+
+    def merge_dir(src, dest):
+        conflicts = 0
+        for root, dirs, files in os.walk(src):
+            rel = Path(root).relative_to(src)
+            target_dir = dest / rel
+            target_dir.mkdir(parents=True, exist_ok=True)
+            for name in files:
+                s_file = Path(root) / name
+                d_file = target_dir / name
+                if d_file.exists():
+                    print(f"jfdl-finish: exists, skipping {d_file}", file=sys.stderr)
+                    conflicts += 1
+                    continue
+                os.rename(s_file, d_file)
+        for root, dirs, files in os.walk(src, topdown=False):
+            path = Path(root)
+            try:
+                path.rmdir()
+            except OSError:
+                pass
+        return conflicts
+
+
+    def prune_empty_parents(start):
+        cur = start.resolve()
+        while cur != DOWNLOADS_ROOT and DOWNLOADS_ROOT in cur.parents:
+            try:
+                cur.rmdir()
+            except OSError:
+                break
+            cur = cur.parent
+
+
+    def main():
+        if len(sys.argv) < 2 or not sys.argv[1]:
+            sys.exit(0)
+        torrent_hash = sys.argv[1]
+        query = urllib.parse.urlencode({"hashes": torrent_hash})
+        items = json.loads(api(f"/api/v2/torrents/info?{query}"))
+        if not items:
+            sys.exit(0)
+        info = items[0]
+        dest_root = TARGETS.get(info.get("category", ""))
+        if dest_root is None:
+            sys.exit(0)
+
+        src = Path(info["content_path"])
+        override = parse_override(info.get("tags", ""))
+        remove_torrent(torrent_hash)
+        if not src.exists():
+            print(f"jfdl-finish: missing {src}", file=sys.stderr)
+            sys.exit(1)
+
+        parent_before = src.parent
+        if src.is_dir():
+            name = override or strip_brackets(src.name)
+            dest = dest_root / name
+            if not dest.exists():
+                os.rename(src, dest)
+            elif dest.is_dir():
+                if merge_dir(src, dest):
+                    sys.exit(1)
+            else:
+                print(f"jfdl-finish: collision at {dest}", file=sys.stderr)
+                sys.exit(1)
+        else:
+            clean_file = strip_brackets(src.stem) + src.suffix
+            if override:
+                target_dir = dest_root / override
+                target_dir.mkdir(parents=True, exist_ok=True)
+                dest = target_dir / clean_file
+            else:
+                dest = dest_root / clean_file
+            if dest.exists():
+                print(f"jfdl-finish: exists {dest}", file=sys.stderr)
+                sys.exit(1)
+            os.rename(src, dest)
+
+        prune_empty_parents(parent_before)
+
+
+    if __name__ == "__main__":
+        main()
+  '';
+
+  jfdlPkg = pkgs.writers.writePython3Bin "jfdl" { } ''
+    import sys
+    import urllib.parse
+    import urllib.request
+    import uuid
+    from pathlib import Path
+
+    OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    QBT_URL = "http://127.0.0.1:${toString qbtPort}"
+    DOWNLOADS = ${builtins.toJSON downloadsDir}
+    TARGETS = {
+        "anime": ("jfdl-anime", ${builtins.toJSON animeDir}),
+        "tv": ("jfdl-tv", ${builtins.toJSON tvShowsDir}),
+    }
+
+
+    def encode_multipart(fields):
+        boundary = uuid.uuid4().hex
+        chunks = []
+        for key, value in fields:
+            chunks.append(f"--{boundary}\r\n".encode("utf-8"))
+            disp = f'Content-Disposition: form-data; name="{key}"\r\n\r\n'
+            chunks.append(disp.encode("utf-8"))
+            chunks.append(f"{value}\r\n".encode("utf-8"))
+        chunks.append(f"--{boundary}--\r\n".encode("utf-8"))
+        ctype = f"multipart/form-data; boundary={boundary}"
+        return b"".join(chunks), ctype
+
+
+    def main():
+        if len(sys.argv) < 3 or len(sys.argv) > 4:
+            print(
+                "usage: jfdl <anime|tv> <magnet-or-url> [Show Name]",
+                file=sys.stderr,
+            )
+            sys.exit(2)
+
+        kind = sys.argv[1].lower()
+        if kind not in TARGETS:
+            print("target must be anime or tv", file=sys.stderr)
+            sys.exit(2)
+
+        url = sys.argv[2].strip()
+        if not url:
+            print("magnet/url must not be empty", file=sys.stderr)
+            sys.exit(2)
+
+        category, dest_dir = TARGETS[kind]
+        fields = [
+            ("urls", url),
+            ("category", category),
+            ("savepath", f"{DOWNLOADS}/{category}"),
+            ("autoTMM", "false"),
+            ("ratioLimit", "0"),
+            ("seedingTimeLimit", "0"),
+        ]
+        override = None
+        if len(sys.argv) == 4:
+            override = sys.argv[3].strip()
+            if Path(override).name != override or override in ("", ".", ".."):
+                print("invalid show name override", file=sys.stderr)
+                sys.exit(2)
+            encoded = urllib.parse.quote(override, safe="")
+            fields.append(("tags", f"jfdl-name:{encoded}"))
+
+        body, ctype = encode_multipart(fields)
+        req = urllib.request.Request(
+            f"{QBT_URL}/api/v2/torrents/add",
+            data=body,
+            headers={"Content-Type": ctype},
+            method="POST",
+        )
+        with OPENER.open(req, timeout=15) as resp:
+            reply = resp.read().decode("utf-8").strip()
+        if reply != "Ok.":
+            print(f"qBittorrent rejected torrent: {reply}", file=sys.stderr)
+            sys.exit(1)
+
+        target = f"{dest_dir}/{override}" if override else dest_dir
+        print(f"Queued ({category}) -> {target}")
+
+
+    if __name__ == "__main__":
+        main()
+  '';
+
   qbtConfPatch = pkgs.writers.writePython3 "qbittorrent-conf-patch" { } ''
     import os
 
     CONF = "${config.services.qbittorrent.profileDir}/qBittorrent/config/qBittorrent.conf"
-    WEBUI_KEYS = {
-        "Address": "127.0.0.1",
-        "LocalHostAuth": "false",
-        "ReverseProxySupportEnabled": "false",
+    AUTORUN_PROG = (
+        '${jfdlFinish} "%K"'
+    )
+    SECTIONS = {
+        "AutoRun": {
+            "enabled": "true",
+            "program": AUTORUN_PROG,
+        },
+        "WebUI": {
+            "Address": "127.0.0.1",
+            "LocalHostAuth": "false",
+            "ReverseProxySupportEnabled": "false",
+        },
     }
     DROP_WEBUI = {"TrustedReverseProxiesList"}
     DROP_PREFS = {
@@ -148,42 +397,42 @@ let
 
     out = []
     section = None
-    seen = set()
-    has_webui = False
+    seen = {name: set() for name in SECTIONS}
+    present = set()
     for line in lines:
         stripped = line.strip()
         if stripped.startswith("[") and stripped.endswith("]"):
-            if section == "WebUI":
-                for k, v in WEBUI_KEYS.items():
-                    if k not in seen:
+            if section in SECTIONS:
+                for k, v in SECTIONS[section].items():
+                    if k not in seen[section]:
                         out.append(f"{k}={v}")
             section = stripped[1:-1]
-            if section == "WebUI":
-                has_webui = True
+            if section in SECTIONS:
+                present.add(section)
             out.append(line)
             continue
         key = line.split("=", 1)[0].strip() if "=" in line else ""
-        if section == "WebUI":
-            if key in DROP_WEBUI:
-                continue
-            if key in WEBUI_KEYS:
-                out.append(f"{key}={WEBUI_KEYS[key]}")
-                seen.add(key)
-                continue
-        elif section == "Preferences" and key in DROP_PREFS:
+        if section == "WebUI" and key in DROP_WEBUI:
+            continue
+        if section in SECTIONS and key in SECTIONS[section]:
+            out.append(f"{key}={SECTIONS[section][key]}")
+            seen[section].add(key)
+            continue
+        if section == "Preferences" and key in DROP_PREFS:
             continue
         out.append(line)
 
-    if section == "WebUI":
-        for k, v in WEBUI_KEYS.items():
-            if k not in seen:
+    if section in SECTIONS:
+        for k, v in SECTIONS[section].items():
+            if k not in seen[section]:
                 out.append(f"{k}={v}")
-    if not has_webui:
-        if out and out[-1] != "":
-            out.append("")
-        out.append("[WebUI]")
-        for k, v in WEBUI_KEYS.items():
-            out.append(f"{k}={v}")
+    for name, mapping in SECTIONS.items():
+        if name not in present:
+            if out and out[-1] != "":
+                out.append("")
+            out.append(f"[{name}]")
+            for k, v in mapping.items():
+                out.append(f"{k}={v}")
 
     tmp = f"{CONF}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -368,6 +617,7 @@ in
 {
   users.groups.${mediaGroup} = { };
   users.users.ri.extraGroups = [ mediaGroup ];
+  environment.systemPackages = [ jfdlPkg ];
 
   systemd.tmpfiles.rules = [
     "d ${mediaRoot} 2775 root ${mediaGroup} -"

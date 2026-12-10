@@ -342,6 +342,12 @@ in
           ssh -t $target -- "git -C ${nixcfgPath} pull --ff-only && nh os switch"
         '';
       };
+      jfdl = {
+        description = "Queue an anime or tv magnet on nixos-server via qBittorrent";
+        body = ''
+          ssh srv -- jfdl (string escape --style=script -- $argv)
+        '';
+      };
     };
   };
 
