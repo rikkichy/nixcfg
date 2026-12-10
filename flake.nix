@@ -42,16 +42,6 @@
       flake = false;
     };
 
-    impeccable = {
-      url = "github:pbakaus/impeccable";
-      flake = false;
-    };
-
-    ponytail = {
-      url = "github:DietrichGebert/ponytail";
-      flake = false;
-    };
-
     waydroid-nvidia-src = {
       url = "github:Shiro836/waydroid-nvidia/v0.4.0";
       flake = false;

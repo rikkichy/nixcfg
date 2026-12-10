@@ -70,22 +70,6 @@
         "type": "github"
       }
     },
-    "impeccable": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796807135,
-        "narHash": "sha256-iaPozQVKrey/ZDRNmgqylTOiMZFK9oINHR48RIGJO0E=",
-        "owner": "pbakaus",
-        "repo": "impeccable",
-        "rev": "446a8aa66ce04ca9cfc5290c8b6352507cb57942",
-        "type": "github"
-      },
-      "original": {
-        "owner": "pbakaus",
-        "repo": "impeccable",
-        "type": "github"
-      }
-    },
     "mattpocock-skills": {
       "flake": false,
       "locked": {
@@ -207,22 +191,6 @@
         "type": "github"
       }
     },
-    "ponytail": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795314718,
-        "narHash": "sha256-5m6JW3U6EMYUg4YVLh7nRRTWGY3shrFQ0wK0bediVFc=",
-        "owner": "DietrichGebert",
-        "repo": "ponytail",
-        "rev": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DietrichGebert",
-        "repo": "ponytail",
-        "type": "github"
-      }
-    },
     "preservation": {
       "locked": {
         "lastModified": 1792953443,
@@ -243,13 +211,11 @@
       "inputs": {
         "google-sans-rounded": "google-sans-rounded",
         "home-manager": "home-manager",
-        "impeccable": "impeccable",
         "mattpocock-skills": "mattpocock-skills",
         "mignon-icon-theme": "mignon-icon-theme",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs_2",
-        "ponytail": "ponytail",
         "preservation": "preservation",
         "spicetify-nix": "spicetify-nix",
         "tg-ws-proxy": "tg-ws-proxy",

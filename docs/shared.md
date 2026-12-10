@@ -41,7 +41,7 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
     - `public-ip.js` (`tool_call` on `bash`): blocks literal `curl`/`wget`/DNS IP lookups including common command wrappers, `vpn ip`, and mutating `vpn` subcommands (`refresh`/`use`/`select`/`subscription <arg>`) while allowing read-only `vpn [-g <group>] status|list|nodes|groups|doctor`.
     - `system-load.js` (`system_load` tool): CPU, memory, GPU (`ioreg` on Darwin / `nvidia-smi` on Linux), and largest processes (`ps`).
     - `doc-check.js` (`session_stop`): scoped to `nixcfg` checkouts; continues on broken doc links/anchors or deleted-path references, and issues a one-shot doc freshness check when a turn modifies code/config without touching docs.
-  - `skills/` (`recursive = true`): pinned `flake = false` inputs (`mattpocock-skills`, `impeccable` from `.omp/skills/impeccable`, `ponytail`), with upstream license/notice files under `~/.omp/agent/licenses/`.
+  - `skills/` (`recursive = true`): pinned `flake = false` input `mattpocock-skills`, with upstream license under `~/.omp/agent/licenses/mattpocock-skills-LICENSE`.
   - `lsp.json`: generated from `common/modules/language-servers.nix` with duplicate servers (`nil`, `pyright`, `pylsp`, `ty`, `typescript-native`) disabled.
 
 ## Discord

@@ -32,25 +32,6 @@ let
       fi
     done
     [ "$found" -gt 0 ]
-
-    cp -a "${inputs.impeccable}/.omp/skills/impeccable" "$out/impeccable"
-
-    found=0
-    for skill in "${inputs.ponytail}"/skills/*; do
-      if [ -f "$skill/SKILL.md" ]; then
-        cp -a "$skill" "$out/$(basename "$skill")"
-        found=$((found + 1))
-      fi
-    done
-    [ "$found" -gt 0 ]
-  '';
-
-  ompLicenses = pkgs.runCommandLocal "omp-licenses" { } ''
-    mkdir -p "$out"
-    cp "${inputs.mattpocock-skills}/LICENSE" "$out/mattpocock-skills-LICENSE"
-    cp "${inputs.impeccable}/LICENSE" "$out/impeccable-LICENSE"
-    cp "${inputs.impeccable}/NOTICE.md" "$out/impeccable-NOTICE.md"
-    cp "${inputs.ponytail}/LICENSE" "$out/ponytail-LICENSE"
   '';
 in
 {
@@ -111,10 +92,7 @@ in
       recursive = true;
     };
 
-    ".omp/agent/licenses" = {
-      source = ompLicenses;
-      recursive = true;
-    };
+    ".omp/agent/licenses/mattpocock-skills-LICENSE".source = "${inputs.mattpocock-skills}/LICENSE";
 
     ".omp/agent/lsp.json".text = builtins.toJSON {
       servers =
