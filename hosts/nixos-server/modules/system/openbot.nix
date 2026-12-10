@@ -78,6 +78,7 @@ in
     description = "Trigger Obsidian sync and OpenBot startup";
     serviceConfig = {
       Type = "oneshot";
+      RemainAfterExit = true;
       ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block obsidian-sync.service docker-openbot-server.service";
     };
   };
