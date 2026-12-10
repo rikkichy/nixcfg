@@ -1,28 +1,20 @@
 {
-  lib,
-  stdenv,
   writeShellApplication,
   curl,
   jq,
+  libnotify,
   gnugrep,
   gnused,
   coreutils,
-  libnotify ? null,
-  iproute2 ? null,
-  systemd ? null,
+  iproute2,
+  systemd,
 }:
-let
-  isDarwin = stdenv.hostPlatform.isDarwin;
-  headerFile = if isDarwin then "/var/run/mihomo-api.header" else "/run/mihomo-api.header";
-in
 writeShellApplication {
   name = "vpn";
-  runtimeInputs =
-    [ curl jq gnugrep gnused coreutils ]
-    ++ lib.optionals (!isDarwin) [ libnotify iproute2 systemd ];
+  runtimeInputs = [ curl jq libnotify gnugrep gnused coreutils iproute2 systemd ];
   text = ''
     api_base=http://127.0.0.1:9090
-    header_file=${headerFile}
+    header_file=/run/mihomo-api.header
     group=""
     current_group=""
 
@@ -52,7 +44,7 @@ writeShellApplication {
 
     say() {
       printf '%s\n' "$2"
-      ${lib.optionalString (!isDarwin) ''notify-send -a VPN -i "$1" VPN "$2" 2>/dev/null || true''}
+      notify-send -a VPN -i "$1" VPN "$2" 2>/dev/null || true
     }
 
     ensure_api() {
@@ -250,15 +242,7 @@ writeShellApplication {
     }
 
     doctor() {
-      local failed=0 ${lib.optionalString (!isDarwin) ''svc="" ks="" ''}tun_v4="" ver="" proxy_now="" active_node="" provider pjson total alive dummy updated
-      ${if isDarwin then ''
-      if /bin/launchctl print system/org.nixos.mihomo 2>/dev/null | grep -Eq '^[[:space:]]*state = running$'; then
-        printf '[OK]   org.nixos.mihomo: running\n'
-      else
-        printf '[FAIL] org.nixos.mihomo: not running\n'
-        failed=1
-      fi
-      '' else ''
+      local failed=0 svc="" ks="" tun_v4="" ver="" proxy_now="" active_node="" provider pjson total alive dummy updated
       svc=$(systemctl is-active mihomo.service 2>/dev/null || true)
       if [ "$svc" = "active" ]; then
         printf '[OK]   mihomo.service: active\n'
@@ -274,7 +258,6 @@ writeShellApplication {
         printf '[FAIL] mihomo-killswitch.service: %s\n' "''${ks:-unknown}"
         failed=1
       fi
-      ''}
 
       if [ -r "$header_file" ]; then
         printf '[OK]   api header: readable (%s)\n' "$header_file"
@@ -283,22 +266,6 @@ writeShellApplication {
         failed=1
       fi
 
-      ${if isDarwin then ''
-      tun_v4=$(/sbin/ifconfig utun198 2>/dev/null | sed -nE 's/^[[:space:]]*inet ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+).*/\1/p' | head -n1 || true)
-      if [ -n "$tun_v4" ]; then
-        printf '[OK]   tun utun198 IPv4: %s\n' "$tun_v4"
-      else
-        printf '[FAIL] tun utun198 IPv4: missing (interface down or no IPv4)\n'
-        failed=1
-      fi
-
-      if /usr/sbin/scutil --dns 2>/dev/null | grep -Fq 'nameserver[0] : 198.18.0.2'; then
-        printf '[OK]   macOS DNS hijack: 198.18.0.2 active\n'
-      else
-        printf '[FAIL] macOS DNS hijack: 198.18.0.2 not registered in scutil\n'
-        failed=1
-      fi
-      '' else ''
       tun_v4=$(ip -4 -br addr show dev mihomo 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+' | head -n1 || true)
       if [ -n "$tun_v4" ]; then
         printf '[OK]   tun mihomo IPv4: %s\n' "$tun_v4"
@@ -306,7 +273,6 @@ writeShellApplication {
         printf '[FAIL] tun mihomo IPv4: missing (interface down or link-local IPv6 only)\n'
         failed=1
       fi
-      ''}
 
       if [ -r "$header_file" ] && ver=$(api_raw GET version 3 2>/dev/null | jq -r '.version // empty'); then
         printf '[OK]   controller %s: mihomo %s\n' "$api_base" "$ver"

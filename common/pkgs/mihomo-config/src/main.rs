@@ -36,8 +36,8 @@ impl fmt::Display for Failure {
             Failure::TemplateRead => "cannot read configuration template",
             Failure::PrimaryInput => "primary subscription input missing or empty",
             Failure::QuattroInput => "quattro subscription input missing or empty",
-            Failure::HwidRead => "cannot read hardware UUID",
-            Failure::HwidInvalid => "hardware UUID is invalid",
+            Failure::HwidRead => "cannot read firmware product_uuid",
+            Failure::HwidInvalid => "firmware product_uuid is invalid",
             Failure::UserLookup => "target API header user not found",
             Failure::Random => "failed to generate controller token",
             Failure::TemplateSyntax => "invalid placeholder syntax in template",
@@ -51,39 +51,6 @@ impl fmt::Display for Failure {
 
 fn read_text(path: &Path, err: Failure) -> Result<String, Failure> {
     fs::read_to_string(path).map_err(|_| err)
-}
-
-#[cfg(target_os = "linux")]
-fn read_hwid() -> Result<String, Failure> {
-    read_text(Path::new("/sys/class/dmi/id/product_uuid"), Failure::HwidRead)
-}
-
-#[cfg(target_os = "macos")]
-fn read_hwid() -> Result<String, Failure> {
-    let output = std::process::Command::new("/usr/sbin/ioreg")
-        .args(["-rd1", "-c", "IOPlatformExpertDevice"])
-        .output()
-        .map_err(|_| Failure::HwidRead)?;
-    if !output.status.success() {
-        return Err(Failure::HwidRead);
-    }
-    let stdout = String::from_utf8(output.stdout).map_err(|_| Failure::HwidRead)?;
-    for line in stdout.lines() {
-        if let Some((_, rest)) = line.split_once("\"IOPlatformUUID\"") {
-            if let Some((_, rhs)) = rest.split_once('=') {
-                let trimmed = rhs.trim();
-                if let Some(value) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
-                    return Ok(value.to_owned());
-                }
-            }
-        }
-    }
-    Err(Failure::HwidRead)
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-fn read_hwid() -> Result<String, Failure> {
-    Err(Failure::HwidRead)
 }
 
 pub fn normalize_input(mut value: String, err: Failure) -> Result<String, Failure> {
@@ -232,7 +199,7 @@ fn run() -> Result<(), Failure> {
         let template = read_text(Path::new(&args[2]), Failure::TemplateRead)?;
         let primary = normalize_input(read_text(Path::new(&args[3]), Failure::PrimaryInput)?, Failure::PrimaryInput)?;
         let quattro = normalize_input(read_text(Path::new(&args[4]), Failure::QuattroInput)?, Failure::QuattroInput)?;
-        let hwid = normalize_hwid(read_hwid()?)?;
+        let hwid = normalize_hwid(read_text(Path::new("/sys/class/dmi/id/product_uuid"), Failure::HwidRead)?)?;
         let token = generate_token()?;
         let result = render(&template, &primary, &quattro, &hwid, hostname, &token)?;
         return publish(Path::new(&args[5]), &result, 0o600, None, Failure::PublishConfig);
@@ -244,7 +211,7 @@ fn run() -> Result<(), Failure> {
     let template = read_text(Path::new(&args[1]), Failure::TemplateRead)?;
     let primary = normalize_input(read_text(Path::new(&args[2]), Failure::PrimaryInput)?, Failure::PrimaryInput)?;
     let quattro = normalize_input(read_text(Path::new(&args[3]), Failure::QuattroInput)?, Failure::QuattroInput)?;
-    let hwid = normalize_hwid(read_hwid()?)?;
+    let hwid = normalize_hwid(read_text(Path::new("/sys/class/dmi/id/product_uuid"), Failure::HwidRead)?)?;
     let username = CString::new(args[6].as_os_str().as_bytes()).map_err(|_| Failure::UserLookup)?;
     let account = unsafe { libc::getpwnam(username.as_ptr()) };
     if account.is_null() {

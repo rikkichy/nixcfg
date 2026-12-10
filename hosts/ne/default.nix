@@ -6,7 +6,6 @@
     ./modules/system/nix.nix
     ./modules/system/homebrew.nix
     ./modules/system/preferences.nix
-    ./modules/system/mihomo.nix
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";

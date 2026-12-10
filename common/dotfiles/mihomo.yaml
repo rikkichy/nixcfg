@@ -15,9 +15,9 @@ external-controller-cors:
 
 tun:
   enable: true
-  device: @tunDevice@
+  device: mihomo
   stack: mixed
-  gso: @tunGso@
+  gso: true
   gso-max-size: 65536
   auto-route: true
   auto-detect-interface: true
@@ -48,9 +48,8 @@ dns:
     - "+.msftncsi.com"
     - "connectivitycheck.gstatic.com"
     - "nmcheck.gnome.org"
-    - "captive.apple.com"
   nameserver:
-    - @dnsNameserver@
+    - system
 
 sniffer:
   enable: true
@@ -75,9 +74,9 @@ proxy-providers:
       x-hwid:
         - ${hwid}
       x-device-os:
-        - "@deviceOs@"
+        - "Linux"
       x-ver-os:
-        - "@verOs@"
+        - "NixOS"
       x-device-model:
         - ${hostname}
     health-check:
@@ -98,9 +97,9 @@ proxy-providers:
       x-hwid:
         - ${hwid}
       x-device-os:
-        - "@deviceOs@"
+        - "Linux"
       x-ver-os:
-        - "@verOs@"
+        - "NixOS"
       x-device-model:
         - ${hostname}
     health-check:
