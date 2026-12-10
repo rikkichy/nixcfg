@@ -353,6 +353,11 @@ in
       entryPoints = {
         web = {
           address = ":80";
+          transport.respondingTimeouts = {
+            readTimeout = "10s";
+            writeTimeout = "10s";
+            idleTimeout = "30s";
+          };
           http.redirections.entryPoint = {
             to = "websecure";
             scheme = "https";
@@ -384,6 +389,10 @@ in
       };
     };
     dynamicConfigOptions = {
+      tls.options.default = {
+        minVersion = "VersionTLS12";
+        sniStrict = true;
+      };
       http = {
         middlewares = {
           private-only.ipAllowList.sourceRange = [
@@ -399,6 +408,12 @@ in
             period = "1s";
           };
           public-inflight.inFlightReq.amount = 32;
+          security-headers.headers = {
+            stsSeconds = 31536000;
+            stsIncludeSubdomains = true;
+            contentTypeNosniff = true;
+            referrerPolicy = "same-origin";
+          };
         };
         routers = {
           pocket-id = {
@@ -407,31 +422,44 @@ in
             middlewares = [
               "public-ratelimit"
               "public-inflight"
+              "security-headers"
             ];
             service = "pocket-id";
           };
           headscale = {
             rule = "Host(`${hsHost}`)";
             entryPoints = [ "websecure" ];
-            middlewares = [ "public-ratelimit" ];
+            middlewares = [
+              "public-ratelimit"
+              "security-headers"
+            ];
             service = "headscale";
           };
           jellyfin = {
             rule = "Host(`${jellyfinHost}`)";
             entryPoints = [ "websecure" ];
-            middlewares = [ "private-only" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+            ];
             service = "jellyfin";
           };
           sonarr = {
             rule = "Host(`${sonarrHost}`)";
             entryPoints = [ "websecure" ];
-            middlewares = [ "private-only" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+            ];
             service = "sonarr";
           };
           qbittorrent = {
             rule = "Host(`${qbtHost}`)";
             entryPoints = [ "websecure" ];
-            middlewares = [ "private-only" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+            ];
             service = "qbittorrent";
           };
         };
