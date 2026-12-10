@@ -328,4 +328,6 @@ rules:
   - DOMAIN-SUFFIX,sonarr.tv,REJECT
   - DOMAIN-SUFFIX,tvmaze.com,PROXY
   - DOMAIN-SUFFIX,tvmaze.com,REJECT
+  - DOMAIN-SUFFIX,trash-guides.info,PROXY
+  - DOMAIN-SUFFIX,trash-guides.info,REJECT
   - MATCH,DIRECT
