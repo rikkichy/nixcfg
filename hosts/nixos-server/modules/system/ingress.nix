@@ -483,6 +483,7 @@ in
     description = "Trigger Traefik startup once ACME credentials exist";
     serviceConfig = {
       Type = "oneshot";
+      RemainAfterExit = true;
       ExecStart = "${pkgs.systemd}/bin/systemctl start --no-block traefik.service oauth2-proxy.service";
     };
   };

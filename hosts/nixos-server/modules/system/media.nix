@@ -123,7 +123,7 @@ let
     ]
 
 
-    def request(url, method="GET", headers=None, payload=None):
+    def request(url, method="GET", headers=None, payload=None, parse_json=True):
         data = None
         req_headers = dict(headers or {})
         if payload is not None:
@@ -134,7 +134,8 @@ let
         )
         with OPENER.open(req, timeout=10) as resp:
             body = resp.read().decode("utf-8")
-            return resp.status, (json.loads(body) if body else None)
+            parsed = json.loads(body) if (body and parse_json) else body
+            return resp.status, parsed
 
 
     def wait_until(desc, fn, timeout=60):
@@ -184,7 +185,9 @@ let
         if not has_qbt:
             wait_until(
                 "qBittorrent API",
-                lambda: request(f"{QBT_URL}/api/v2/app/version"),
+                lambda: request(
+                    f"{QBT_URL}/api/v2/app/version", parse_json=False
+                ),
             )
             _, schemas = request(
                 f"{SONARR_URL}/downloadclient/schema", headers=headers
