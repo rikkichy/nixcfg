@@ -22,6 +22,7 @@
         trusted = true;
       }
       "steam"
+      "tailscale-app"
       "wallspace"
       "yubico-authenticator"
     ];

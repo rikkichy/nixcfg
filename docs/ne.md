@@ -11,7 +11,7 @@ Activate: `nh darwin switch` (`NH_DARWIN_FLAKE=/etc/nixos#ne` in `hosts/ne/defau
   - `ollama` (formula only; Brew links `mlx-c`, whereas nixpkgs sets `OLLAMA_MLX_BACKENDS=""`): daemon runs via Home Manager `hosts/ne/modules/home/ollama.nix` (`org.nix-community.home.ollama`) on `127.0.0.1:11434` with `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, and logs in `~/Library/Logs/ollama.log`.
   - `betterglobekey` (Brew service, `restart_service = "changed"`): native Globe action disabled in `preferences.nix`; config in `hosts/ne/dotfiles/betterglobekey.yaml` (log path must be absolute; BetterGlobeKey does not expand `~`). Event tap is created once at startup — if started before Accessibility permission is granted, recover with `brew services restart betterglobekey`. `preferences.nix` owns the full input-source list (US + Russian).
   - `mmathys/tap/noswoosh` (scoped cask trust): animation-free Spaces switching via private APIs (requires Accessibility grant; `com.apple.symbolichotkeys` stays user-owned so nix-darwin does not overwrite noswoosh's Ctrl+arrow bindings). Uninstall via `brew uninstall --cask noswoosh` so its hook restores bindings.
-  - `fluidvoice`, `marta`, `steam`, `yubico-authenticator`, `masApps.Bitwarden` (App Store build for Touch ID).
+  - `fluidvoice`, `marta`, `steam`, `tailscale-app` (signed macOS Network Extension), `wallspace`, `yubico-authenticator`, `masApps.Bitwarden` (App Store build for Touch ID).
 - Rustup is Nix-managed with `lib.lowPrio` (so pinned `rust-analyzer` stays ahead of rustup proxy); project toolchains stay mutable/direnv-scoped.
 
 ## System profiles and preferences (`hosts/ne/modules/system/preferences.nix`)
