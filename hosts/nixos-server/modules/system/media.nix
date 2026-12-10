@@ -205,7 +205,10 @@ let
                 s_file = Path(root) / name
                 d_file = target_dir / name
                 if d_file.exists():
-                    print(f"jfdl-finish: exists, skipping {d_file}", file=sys.stderr)
+                    print(
+                        f"jfdl-finish: exists, skipping {d_file}",
+                        file=sys.stderr,
+                    )
                     conflicts += 1
                     continue
                 os.rename(s_file, d_file)
