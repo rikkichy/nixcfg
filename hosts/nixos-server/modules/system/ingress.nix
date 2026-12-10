@@ -206,23 +206,23 @@ let
                 if exc.code != 404:
                     raise
 
+            payload = {k: v for k, v in spec.items() if k not in skip}
             if client is None:
-                payload = {k: v for k, v in spec.items() if k not in skip}
                 _, client = request(
                     "/api/oidc/clients",
                     method="POST",
                     headers=headers,
                     payload=payload,
                 )
+            elif not client.get("isGroupRestricted"):
+                _, client = request(
+                    f"/api/oidc/clients/{cid}",
+                    method="PUT",
+                    headers=headers,
+                    payload=payload,
+                )
 
             allowed = [groups[g] for g in spec["allowed_groups"]]
-            if not client.get("isGroupRestricted"):
-                request(
-                    f"/api/oidc/clients/{cid}",
-                    method="PATCH",
-                    headers=headers,
-                    payload={"isGroupRestricted": True},
-                )
             if not (client.get("allowedUserGroups") or []):
                 request(
                     f"/api/oidc/clients/{cid}/allowed-user-groups",
