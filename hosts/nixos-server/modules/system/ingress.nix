@@ -439,6 +439,23 @@ in
         magic_dns = true;
         base_domain = tailnetDomain;
         override_local_dns = false;
+        extra_records = [
+          {
+            name = jellyfinHost;
+            type = "A";
+            value = "100.64.0.1";
+          }
+          {
+            name = sonarrHost;
+            type = "A";
+            value = "100.64.0.1";
+          }
+          {
+            name = qbtHost;
+            type = "A";
+            value = "100.64.0.1";
+          }
+        ];
       };
       oidc = {
         only_start_if_oidc_is_available = false;
