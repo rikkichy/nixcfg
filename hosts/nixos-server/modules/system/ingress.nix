@@ -147,7 +147,7 @@ let
         while time.monotonic() < deadline:
             try:
                 status, _ = request("/healthz")
-                if status == 200:
+                if 200 <= status < 300:
                     return
             except Exception as exc:
                 last_err = exc
