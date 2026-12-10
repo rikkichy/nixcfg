@@ -31,6 +31,7 @@ in
     qbittorrent
     obsidian
     bitwarden-desktop
+    ente-desktop
     onlyoffice-desktopeditors
     strata
     openbot
