@@ -123,8 +123,73 @@ let
     [WebUI]
     Address=127.0.0.1
     LocalHostAuth=false
-    ReverseProxySupportEnabled=true
-    TrustedReverseProxiesList=127.0.0.1
+    ReverseProxySupportEnabled=false
+  '';
+
+  qbtConfPatch = pkgs.writers.writePython3 "qbittorrent-conf-patch" { } ''
+    import os
+
+    CONF = "${config.services.qbittorrent.profileDir}/qBittorrent/config/qBittorrent.conf"
+    WEBUI_KEYS = {
+        "Address": "127.0.0.1",
+        "LocalHostAuth": "false",
+        "ReverseProxySupportEnabled": "false",
+    }
+    DROP_WEBUI = {"TrustedReverseProxiesList"}
+    DROP_PREFS = {
+        "WebUI\\Address",
+        "WebUI\\LocalHostAuth",
+        "WebUI\\ReverseProxySupportEnabled",
+        "WebUI\\TrustedReverseProxiesList",
+    }
+
+    with open(CONF, "r", encoding="utf-8") as fh:
+        lines = fh.read().splitlines()
+
+    out = []
+    section = None
+    seen = set()
+    has_webui = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if section == "WebUI":
+                for k, v in WEBUI_KEYS.items():
+                    if k not in seen:
+                        out.append(f"{k}={v}")
+            section = stripped[1:-1]
+            if section == "WebUI":
+                has_webui = True
+            out.append(line)
+            continue
+        key = line.split("=", 1)[0].strip() if "=" in line else ""
+        if section == "WebUI":
+            if key in DROP_WEBUI:
+                continue
+            if key in WEBUI_KEYS:
+                out.append(f"{key}={WEBUI_KEYS[key]}")
+                seen.add(key)
+                continue
+        elif section == "Preferences" and key in DROP_PREFS:
+            continue
+        out.append(line)
+
+    if section == "WebUI":
+        for k, v in WEBUI_KEYS.items():
+            if k not in seen:
+                out.append(f"{k}={v}")
+    if not has_webui:
+        if out and out[-1] != "":
+            out.append("")
+        out.append("[WebUI]")
+        for k, v in WEBUI_KEYS.items():
+            out.append(f"{k}={v}")
+
+    tmp = f"{CONF}.tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(out) + "\n")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, CONF)
   '';
 
   qbtSeedScript = pkgs.writeShellScript "qbittorrent-seed-config" ''
@@ -133,6 +198,7 @@ let
     if [ ! -e "$conf" ]; then
       ${pkgs.coreutils}/bin/install -Dm600 ${qbtSeedConf} "$conf"
     fi
+    ${qbtConfPatch}
   '';
 
   mediaWireScript = pkgs.writers.writePython3 "media-wire" { } ''
