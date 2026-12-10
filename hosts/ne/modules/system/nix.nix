@@ -1,7 +1,6 @@
 {
   nix.settings = {
     experimental-features = [ "ca-derivations" ];
-    extra-substituters = [ "https://mirror.yandex.ru/nixos?priority=39" ];
     max-jobs = "auto";
     cores = 0;
     connect-timeout = 5;
