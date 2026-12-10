@@ -148,6 +148,15 @@ let
         "jfdl-tv": Path(${builtins.toJSON tvShowsDir}),
     }
     BRACKETS = re.compile(r"\[[^\]]*\]|【[^】]*】")
+    EP_SEASON = re.compile(
+        r"^(?P<show>.+?)(?:\s*[-–—]\s*|[.\s]+)"
+        r"S(?P<season>\d{1,2})E\d{1,4}\b",
+        re.IGNORECASE,
+    )
+    EP_NUMBER = re.compile(
+        r"^(?P<show>.+?)\s*[-–—]\s*(?!19\d\d|20\d\d)\d{2,4}(?:\s|$|\(|v\d)",
+        re.IGNORECASE,
+    )
 
 
     def api(path, form=None):
@@ -170,6 +179,21 @@ let
         cleaned = BRACKETS.sub(" ", text)
         cleaned = re.sub(r"\s+", " ", cleaned).strip(" -_.")
         return cleaned or text
+
+
+    def parse_episode(name):
+        match = EP_SEASON.match(name)
+        if match:
+            show = match.group("show").replace(".", " ")
+            show = re.sub(r"\s+", " ", show).strip(" -_.")
+            if show:
+                return show, f"Season {int(match.group('season')):02d}"
+        match = EP_NUMBER.match(name)
+        if match:
+            show = re.sub(r"\s+", " ", match.group("show")).strip(" -_.")
+            if show:
+                return show, None
+        return None, None
 
 
     def parse_override(raw_tags):
@@ -253,29 +277,41 @@ let
 
         parent_before = src.parent
         if src.is_dir():
-            name = override or strip_brackets(src.name)
-            dest = dest_root / name
-            if not dest.exists():
-                os.rename(src, dest)
-            elif dest.is_dir():
-                if merge_dir(src, dest):
+            clean_dir = strip_brackets(src.name)
+            show, season = parse_episode(clean_dir)
+            if show:
+                target = dest_root / (override or show)
+                if season:
+                    target = target / season
+                target.mkdir(parents=True, exist_ok=True)
+                if merge_dir(src, target):
                     sys.exit(1)
             else:
-                print(f"jfdl-finish: collision at {dest}", file=sys.stderr)
-                sys.exit(1)
+                dest = dest_root / (override or clean_dir)
+                if not dest.exists():
+                    os.rename(src, dest)
+                elif dest.is_dir():
+                    if merge_dir(src, dest):
+                        sys.exit(1)
+                else:
+                    print(f"jfdl-finish: collision at {dest}", file=sys.stderr)
+                    sys.exit(1)
         else:
-            clean_file = strip_brackets(src.stem) + src.suffix
-            if override:
-                target_dir = dest_root / override
-                target_dir.mkdir(parents=True, exist_ok=True)
-                dest = target_dir / clean_file
+            clean_stem = strip_brackets(src.stem)
+            clean_file = clean_stem + src.suffix
+            show, season = parse_episode(clean_stem)
+            if override or show:
+                target = dest_root / (override or show)
+                if season:
+                    target = target / season
+                target.mkdir(parents=True, exist_ok=True)
+                dest = target / clean_file
             else:
                 dest = dest_root / clean_file
             if dest.exists():
                 print(f"jfdl-finish: exists {dest}", file=sys.stderr)
                 sys.exit(1)
             os.rename(src, dest)
-
         prune_empty_parents(parent_before)
 
 
