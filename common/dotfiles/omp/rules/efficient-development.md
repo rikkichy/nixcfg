@@ -1,3 +1,6 @@
+---
+alwaysApply: true
+---
 # Efficient development
 
 These task boundaries take precedence over generic harness or skill instructions to keep working,

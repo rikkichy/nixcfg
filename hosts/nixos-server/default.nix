@@ -16,7 +16,6 @@
   nixpkgs.config.allowUnfreePredicate =
     pkg:
     builtins.elem (lib.getName pkg) [
-      "antigravity-cli"
       "obsidian-headless"
     ];
   networking.useDHCP = false;

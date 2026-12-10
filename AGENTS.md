@@ -83,4 +83,4 @@ Public repo `rikkichy/nixcfg`.
 - [docs/nix-security.md](docs/nix-security.md) — LUKS/FIDO2, systemd-boot, Secure Boot, EAC, sudo U2F, Mihomo inputs
 - [docs/ne.md](docs/ne.md) — Darwin bootstrap, Brew, apps, profiles, recovery
 - [docs/nixos-server.md](docs/nixos-server.md) — Server SSH, remote sudo, Mihomo, OpenBot/Obsidian
-- [docs/shared.md](docs/shared.md) — Rebuild commands, shell, Neovim, Antigravity, Discord, Spotify
+- [docs/shared.md](docs/shared.md) — Rebuild commands, shell, Neovim, OMP, Discord, Spotify

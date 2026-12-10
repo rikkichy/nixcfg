@@ -4,7 +4,7 @@
 
 ## Ownership
 
-- `default.nix` — identity, `allowUnfreePredicate` (`antigravity-cli`, `obsidian-headless`), SSH, `pam_rssh`, explicit imports.
+- `default.nix` — identity, `allowUnfreePredicate` (`obsidian-headless`), SSH, `pam_rssh`, explicit imports.
 - `hardware.nix` — server storage; `home.nix` — imports only `common/modules/shell.nix` (no desktop/editor modules).
 - `modules/system/{services,openbot}.nix`, `pkgs/openbot/` — server services, Docker, Obsidian Headless, OpenBot container.
 

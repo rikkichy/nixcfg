@@ -13,7 +13,7 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 
 ## Shell and editor (`common/modules/{shell,neovim,lazyvim,language-servers}.nix`)
 
-- `common/modules/shell.nix` (all 3 hosts): portable CLI packages (`matugen`, `nerd-fonts.departure-mono`, and fontconfig omitted on headless `nixos-server`), `antigravity.nix`, Fish abbreviations/aliases (host-aware `ns`/`nb`/`nu`/`nc`, `ls` = `eza`, `cd` = `zoxide`, `har` = `agy --dangerously-skip-permissions`), `deploy-server` helper on `nix`/`ne`, `direnv` + `nix-direnv`, `fzf`, `starship` (plus session-local `larp [soviet|deep-space]` theme switcher), `btop`, `fastfetch`, `micro`. Optional local Fish hooks go in `~/.config/fish/user-config.fish`.
+- `common/modules/shell.nix` (all 3 hosts): portable CLI packages (`matugen`, `nerd-fonts.departure-mono`, and fontconfig omitted on headless `nixos-server`), `omp.nix`, Fish abbreviations/aliases (host-aware `ns`/`nb`/`nu`/`nc`, `pic` = `omp --continue`, `pir` = `omp --resume`, `ls` = `eza`, `cd` = `zoxide`), `deploy-server` helper on `nix`/`ne`, `direnv` + `nix-direnv`, `fzf`, `starship` (plus session-local `larp [soviet|deep-space]` theme switcher), `btop`, `fastfetch`, `micro`. Optional local Fish hooks go in `~/.config/fish/user-config.fish`.
 - `common/modules/ssh.nix` (`nix` and `ne`): enables Home Manager `services.ssh-agent`, global keepalives + `HashKnownHosts` + `ControlMaster` (`ControlPersist = "no"`), `SetEnv = { TERM = "xterm-256color"; }` on `r1`/`r2`, and `AddKeysToAgent`/`ForwardAgent` scoped to `nixos-server`.
 - `common/modules/neovim.nix` + `lazyvim.nix` (`nix` and `ne` only): default `nvim` runs LazyVim (plugins/parsers pinned in Nix; Mason, `.lazy.lua`, `change_detection`, and `checker` disabled; plugin dir basename must match `pname`; keep `plenary.job` while `todo-comments.nvim` uses it); `common/dotfiles/lazyvim/colors/matugen.lua` live-reloads `matugen.json` via a debounced `fs_event` watcher; `NVIM_APPNAME=nvim nvim` selects the plugin-free profile.
 - `common/modules/language-servers.nix`: shared LSPs scoped to languages in this repo (`nixd` evaluates `nixcfgPath` system + host Home Manager options; `qmlls` on `nix` only; Darwin uses `rust-analyzer-unwrapped` with mutable Nix-managed `rustup`).
@@ -26,16 +26,22 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 - `renovate.json` runs daily (`* 0-5 * * *`, `automerge = false`) for `nix` (`flake.lock`, including `google-sans-rounded` and `mignon-icon-theme`), grouped `cargo` crates (`mihomo-config`, `secureboot-setup`, 7-day cooldown), and grouped `github-actions` (pinned SHAs, 7-day cooldown).
 - `.github/workflows/update-pkgs.yml` + `.github/scripts/update-pkgs.py` run daily to open/update one PR (`chore/update-packages`, manual merge) for `filen`, `strata`, and coupled `openbot` (verifying `openbot-asar` builds with `disable-analytics.mjs` while keeping `seccomp.json` manual and posting any upstream diff in the PR body).
 
-## Antigravity CLI and global plugins (`common/modules/antigravity.nix`)
+## OMP (`common/modules/omp.nix`, `.omp/`)
 
-- Installs `pkgs.antigravity-cli` (`agy`) on all three hosts (`allowUnfree` on `nix`, `allowUnfreePredicate` on `ne` and `nixos-server`). Updated via `flake.lock`, not `agy update`. `~/.gemini/antigravity-cli/settings.json`, auth, conversations, and `~/.gemini/config/config.json` stay unmanaged.
-- Deploys four global plugins under `~/.gemini/config/plugins/` (`recursive = true`):
-  - `nixcfg`:
-    - `rules/AGENTS.md`: `common/dotfiles/antigravity/rules/efficient-development.md` + host configured identity + `system_load` pre-check rule.
-    - `skills/`: custom skills from `common/dotfiles/antigravity/skills/` (`adhd`, adapted from `ayghri/i-have-adhd` [MIT]).
-    - `hooks.json`: `SessionStart` (`common/dotfiles/antigravity/hooks/nixcfg-execution.ts` via Nix Bun — SSH/container detection, CPU, RAM), `PreToolUse` on `run_command` (`common/dotfiles/antigravity/hooks/public-ip.ts` — blocks literal `curl`/`wget`/DNS IP lookups including common command wrappers, `vpn ip`, and mutating `vpn` subcommands such as `refresh`/`use`/`select`/`subscription <arg>` while allowing read-only `vpn [-g <group>] status|list|nodes|groups|doctor`), and `Stop` (`common/dotfiles/antigravity/hooks/doc-check.ts` — scoped to `nixcfg` checkouts; blocks stop on broken doc links/anchors or deleted-path references, and issues a one-shot doc freshness check when a turn modifies code/config without touching docs).
-    - `mcp_config.json`: `system-load` stdio MCP server (`common/dotfiles/antigravity/mcp/system-load-server.ts`, `PS_BIN` = `/bin/ps` on Darwin / `pkgs.procps` on Linux, `ioreg` on Darwin / `nvidia-smi` on Linux).
-  - `mattpocock-skills`, `impeccable`, `ponytail`: pinned `flake = false` inputs in `flake.nix`, deployed with upstream license files and independently toggleable via `agy plugin`.
+- Installs a shared `omp` launcher backed by Nix-managed Bun (`bun x --bun --package @oh-my-pi/pi-coding-agent@latest omp --config .omp/config.yml`) on all three hosts; `programs.fish.shellInit` prepends it ahead of Brew and `~/.bun/bin`. Settings, credentials, and sessions live in `~/.omp`.
+- Project `.omp/config.yml` enables LSP diagnostics on edit/write, `astGrep`, `bash.gitGuard`, disables `worktree.clone`, `dev.autoqa`, and `telemetry.otlpExportEnabled`. Project `.omp/commands/` provides `/nixcfg-plan`, `/nixcfg-review`, and `/finish`.
+- Deploys user-level files under `~/.omp/agent/`:
+  - `rules/nixcfg-host.md` (`alwaysApply: true`): configured host, platform, primary user, configuration model, and desktop.
+  - `rules/efficient-development.md` (`alwaysApply: true`, from `common/dotfiles/omp/rules/efficient-development.md`).
+  - `AGENTS.md`: requires calling `system_load` before resource-heavy work.
+  - `extensions/`:
+    - `nixcfg-execution.js` (`before_agent_start`): SSH/container detection, CPU model/core count, total RAM.
+    - `larp.js` (`/larp` command): cosmetic session model label picker (`Mythos 5.5`, `Selkie 1.6`, `Ivrie 1.6`, or restore).
+    - `public-ip.js` (`tool_call` on `bash`): blocks literal `curl`/`wget`/DNS IP lookups including common command wrappers, `vpn ip`, and mutating `vpn` subcommands (`refresh`/`use`/`select`/`subscription <arg>`) while allowing read-only `vpn [-g <group>] status|list|nodes|groups|doctor`.
+    - `system-load.js` (`system_load` tool): CPU, memory, GPU (`ioreg` on Darwin / `nvidia-smi` on Linux), and largest processes (`ps`).
+    - `doc-check.js` (`session_stop`): scoped to `nixcfg` checkouts; continues on broken doc links/anchors or deleted-path references, and issues a one-shot doc freshness check when a turn modifies code/config without touching docs.
+  - `skills/` (`recursive = true`): custom skills from `common/dotfiles/omp/skills/` (`adhd`, adapted from `ayghri/i-have-adhd` [MIT]) plus pinned `flake = false` inputs (`mattpocock-skills`, `impeccable` from `.omp/skills/impeccable`, `ponytail`), with upstream license/notice files under `~/.omp/agent/licenses/`.
+  - `lsp.json`: generated from `common/modules/language-servers.nix` with duplicate servers (`nil`, `pyright`, `pylsp`, `ty`, `typescript-native`) disabled.
 
 ## Discord
 

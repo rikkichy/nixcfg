@@ -5,8 +5,8 @@ All three hosts import `common/modules/shell.nix`; `nix` and `ne` also import `n
 ## Ownership
 
 - `common/modules/nh.nix` — system-level `nh`, `NH_FLAKE=/etc/nixos`, flakes (all 3 hosts).
-- `common/modules/shell.nix` — portable CLI packages, Fish/Starship/zoxide/fzf/direnv, micro, imports `antigravity.nix`.
-- `common/modules/antigravity.nix` + `common/dotfiles/antigravity/` — `pkgs.antigravity-cli` (`agy`) and global plugins (`nixcfg` with rules, custom skills, `SessionStart`/`PreToolUse`/`Stop` hooks, and `system_load` MCP; plus `mattpocock-skills`, `impeccable`, `ponytail`) under `~/.gemini/config/plugins/`.
+- `common/modules/shell.nix` — portable CLI packages, Fish/Starship/zoxide/fzf/direnv, micro, imports `omp.nix`.
+- `common/modules/omp.nix` + `common/dotfiles/omp/` + `.omp/` — Nix-managed `omp` launcher (`bun x @oh-my-pi/pi-coding-agent@latest` with `.omp/config.yml`), Fish PATH precedence + `pic`/`pir` abbreviations, rules (`nixcfg-host.md`, `efficient-development.md`), `AGENTS.md`, extensions (`nixcfg-execution.js`, `larp.js`, `public-ip.js`, `system-load.js`, `doc-check.js`), skills (`adhd`, `mattpocock-skills`, `impeccable`, `ponytail`) + upstream licenses, and `lsp.json` under `~/.omp/agent/`.
 - `common/modules/{neovim,lazyvim,language-servers}.nix` — Neovim (`LazyVim` default + `NVIM_APPNAME=nvim`), shared repo LSPs (`nixd` evaluates `nixcfgPath` + current host HM options; `qmlls` Linux-only so Qt never enters Darwin).
 - `common/modules/spotify.nix` — build-time Spicetify color-only patch + writable `~/.config/spicetify/colors.css`.
 - `common/modules/chrome-profile.nix` — absent-only Chrome `Default` profile seed ([browser reference](../docs/reference/browser.md)).

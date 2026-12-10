@@ -187,7 +187,7 @@ let
 in
 
 {
-  imports = [ ./antigravity.nix ];
+  imports = [ ./omp.nix ];
 
   home.packages = with pkgs; [
     age
@@ -252,10 +252,7 @@ in
       la = "ls -a";
       lla = "ls -la";
     } // nhAbbrs;
-    shellAliases = {
-      ls = "eza --icons --group-directories-first -1";
-      har = "agy --dangerously-skip-permissions";
-    };
+    shellAliases.ls = "eza --icons --group-directories-first -1";
 
     interactiveShellInit = lib.mkOrder 1492 ''
       if test -e "$HOME/.config/fish/user-config.fish"

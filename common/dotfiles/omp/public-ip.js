@@ -15,19 +15,19 @@ const vpnReason = "You're strictly forbidden to change VPN state at runtime. Use
 const vpnReadOnly = new Set(["", "status", "list", "nodes", "groups", "doctor", "subscription", "subscriptions", "-h", "--help"]);
 const httpTools = new Set(["curl", "wget"]);
 const dnsTools = new Set(["dig", "drill", "host", "nslookup"]);
-const wrapperWithArg: Record<string, Set<string>> = {
+const wrapperWithArg = {
   env: new Set(["-u", "--unset", "-C", "--chdir", "-S", "--split-string"]),
   nice: new Set(["-n", "--adjustment"]),
   sudo: new Set(["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"]),
   timeout: new Set(["-k", "--kill-after", "-s", "--signal"]),
 };
 
-export function checkPublicIpOrVpn(command: string): string | null {
-  let executable: string | undefined;
-  let wrapper: string | undefined;
+export function checkPublicIpOrVpn(command) {
+  let executable;
+  let wrapper;
   let skipNext = false;
   let needDuration = false;
-  let vpnAction: string | undefined;
+  let vpnAction;
   let vpnSkipGroup = false;
   for (const [raw] of command.matchAll(/(?:[^\s;&|()'"\\]+|'[^']*'|"(?:\\.|[^"\\])*"|\\[\s\S])+|[;&|()\n]/g)) {
     if (/^[;&|()\n]$/.test(raw)) {
@@ -104,26 +104,10 @@ export function checkPublicIpOrVpn(command: string): string | null {
   return null;
 }
 
-if (import.meta.main) {
-  const raw = await new Response(Bun.stdin).text();
-  let payload: Record<string, unknown> = {};
-  try {
-    payload = raw.trim() ? JSON.parse(raw) as Record<string, unknown> : {};
-  } catch {
-    process.stdout.write('{"decision":"allow"}\n');
-    process.exit(0);
-  }
-  const toolCall = (payload.toolCall && typeof payload.toolCall === "object")
-    ? payload.toolCall as Record<string, unknown>
-    : {};
-  const args = (toolCall.args && typeof toolCall.args === "object")
-    ? toolCall.args as Record<string, unknown>
-    : {};
-  const command = typeof args.CommandLine === "string"
-    ? args.CommandLine
-    : typeof args.command === "string"
-      ? args.command
-      : "";
-  const reason = command ? checkPublicIpOrVpn(command) : null;
-  process.stdout.write(`${JSON.stringify(reason ? { decision: "deny", reason } : { decision: "allow" })}\n`);
+export default function (pi) {
+  pi.on("tool_call", ({ toolName, input }) => {
+    if (toolName !== "bash" || !input?.command) return;
+    const reason = checkPublicIpOrVpn(input.command);
+    if (reason) return { block: true, reason };
+  });
 }
