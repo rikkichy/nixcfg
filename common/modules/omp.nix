@@ -25,15 +25,6 @@ let
     mkdir -p "$out"
 
     found=0
-    for skill in "${../dotfiles/omp/skills}"/*; do
-      if [ -f "$skill/SKILL.md" ]; then
-        cp -a "$skill" "$out/$(basename "$skill")"
-        found=$((found + 1))
-      fi
-    done
-    [ "$found" -gt 0 ]
-
-    found=0
     for skill in "${inputs.mattpocock-skills}"/skills/*/*; do
       if [ -f "$skill/SKILL.md" ]; then
         cp -a "$skill" "$out/$(basename "$skill")"
@@ -102,6 +93,7 @@ in
     '';
 
     ".omp/agent/rules/efficient-development.md".source = ../dotfiles/omp/rules/efficient-development.md;
+    ".omp/agent/rules/adhd.md".source = ../dotfiles/omp/rules/adhd.md;
 
     ".omp/agent/AGENTS.md".text = ''
       Before resource-heavy work (video/image processing, ML inference, large builds, benchmarks,

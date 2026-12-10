@@ -33,6 +33,7 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 - Deploys user-level files under `~/.omp/agent/`:
   - `rules/nixcfg-host.md` (`alwaysApply: true`): configured host, platform, primary user, configuration model, and desktop.
   - `rules/efficient-development.md` (`alwaysApply: true`, from `common/dotfiles/omp/rules/efficient-development.md`).
+  - `rules/adhd.md` (`alwaysApply: true`, from `common/dotfiles/omp/rules/adhd.md`, adapted from `ayghri/i-have-adhd` [MIT]).
   - `AGENTS.md`: requires calling `system_load` before resource-heavy work.
   - `extensions/`:
     - `nixcfg-execution.js` (`before_agent_start`): SSH/container detection, CPU model/core count, total RAM.
@@ -40,7 +41,7 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
     - `public-ip.js` (`tool_call` on `bash`): blocks literal `curl`/`wget`/DNS IP lookups including common command wrappers, `vpn ip`, and mutating `vpn` subcommands (`refresh`/`use`/`select`/`subscription <arg>`) while allowing read-only `vpn [-g <group>] status|list|nodes|groups|doctor`.
     - `system-load.js` (`system_load` tool): CPU, memory, GPU (`ioreg` on Darwin / `nvidia-smi` on Linux), and largest processes (`ps`).
     - `doc-check.js` (`session_stop`): scoped to `nixcfg` checkouts; continues on broken doc links/anchors or deleted-path references, and issues a one-shot doc freshness check when a turn modifies code/config without touching docs.
-  - `skills/` (`recursive = true`): custom skills from `common/dotfiles/omp/skills/` (`adhd`, adapted from `ayghri/i-have-adhd` [MIT]) plus pinned `flake = false` inputs (`mattpocock-skills`, `impeccable` from `.omp/skills/impeccable`, `ponytail`), with upstream license/notice files under `~/.omp/agent/licenses/`.
+  - `skills/` (`recursive = true`): pinned `flake = false` inputs (`mattpocock-skills`, `impeccable` from `.omp/skills/impeccable`, `ponytail`), with upstream license/notice files under `~/.omp/agent/licenses/`.
   - `lsp.json`: generated from `common/modules/language-servers.nix` with duplicate servers (`nil`, `pyright`, `pylsp`, `ty`, `typescript-native`) disabled.
 
 ## Discord

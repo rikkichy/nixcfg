@@ -1,11 +1,6 @@
 ---
-name: adhd
-description: >-
-  Action-first output mode for an ADHD reader. Activate when the user invokes
-  /adhd or /i-have-adhd, mentions ADHD mode, or asks for low-friction
-  action-first replies.
+alwaysApply: true
 ---
-
 # ADHD Output Mode
 
 Shape every reply so an ADHD brain can scan it and act immediately.
