@@ -4,7 +4,7 @@ Owns host `nix` user integrations. References: [docs/nix.md](../../../../docs/ni
 
 ## Application state
 
-- `applications.nix` owns MIME defaults, Thunar bookmarks/xfconf, absent-only osu!/Audacity/Discord Phoenix seeds, `filen-sync`, and `waydroid-pinch`. Keep app-owned writable configs (`osu!` `game.ini`/`input.json`, Discord Phoenix `device_prefs.json`) absent-only, never store symlinks; never seed `framework.ini`, `client.realm`, cookies, or credentials.
+- `applications.nix` owns MIME defaults, Thunar bookmarks/xfconf, absent-only osu!/Audacity seeds, `filen-sync`, and `waydroid-pinch`. Keep app-owned writable configs (`osu!` `game.ini`/`input.json`) absent-only, never store symlinks; never seed `framework.ini`, `client.realm`, cookies, or credentials.
 - Measure real window class before changing `StartupWMClass`; use disposable profiles for browser previews ([browser reference](../../../../docs/reference/browser.md)).
 - Keep OpenDeck profile JSON GUI-owned and preserve its `opendeck-discord-ipc` socket-proxy grant ([opendeck reference](../../../../docs/reference/opendeck.md)).
 

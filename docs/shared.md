@@ -46,8 +46,8 @@ Pass `--no-update-lock-file` to prevent implicit pin updates, or `path:/etc/nixo
 
 ## Discord
 
-- Linux (`hosts/nix/pkgs/discord-phoenix.nix`, `hosts/nix/modules/system/applications.nix`, `hosts/nix/modules/home/applications.nix`) installs Discord Phoenix (`0.1.0.2498`) inside a `buildFHSEnv` wrapper preloading Sunbird's `libphoenix.so` (`v0.7.2`, supports `--gate-only`/`--no-runtime`, handles `x-scheme-handler/discord`, symlinks `/etc/pipewire` from `/.host-etc/pipewire` so client stream rules apply); `home.activation.discordPhoenixSettings` seeds Studio voice defaults into `~/.local/share/discord-phoenix/device_prefs.json` absent-only (`0600`, no cookies/credentials), and profile/plugins stay app-owned under `~/.local/share/discord-phoenix`.
-- macOS (`hosts/ne/modules/home/discord.nix`) installs vanilla Nixpkgs Discord with `disableUpdater: true` and `standaloneModules: true`, moves `share/discord/modules` to `Resources/standalone_modules`, and links `bin/Discord` so Finder and terminal launches use the same pinned modules without runtime staging (avoids `Cannot find module 'discord_desktop_core'`). Profile stays app-owned.
+- Linux (`hosts/nix/modules/system/applications.nix`, `hosts/nix/pkgs/overlay.nix`) and macOS (`hosts/ne/modules/home/discord.nix`) install vanilla Nixpkgs Discord with `disableUpdater: true`.
+- macOS additionally sets `standaloneModules: true`, moves `share/discord/modules` to `Resources/standalone_modules`, and links `bin/Discord` so Finder and terminal launches use the same pinned modules without runtime staging (avoids `Cannot find module 'discord_desktop_core'`). Profile stays app-owned.
 
 ## Spotify and Spicetify (`common/modules/spotify.nix`)
 

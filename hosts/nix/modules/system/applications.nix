@@ -35,7 +35,7 @@ in
     strata
     openbot
 
-    discord-phoenix
+    discord
     telegram-desktop
     nokochat
 
