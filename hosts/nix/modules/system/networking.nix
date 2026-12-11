@@ -8,6 +8,14 @@
 
   networking.modemmanager.enable = false;
 
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+    disableUpstreamLogging = true;
+  };
+
+  systemd.services.tailscaled.after = [ "mihomo.service" ];
+
   networking.firewall.interfaces =
     let
       lan = {

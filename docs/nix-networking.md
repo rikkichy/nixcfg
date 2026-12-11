@@ -16,6 +16,12 @@ Firewall allows LAN application ports (including VBridger iFacialMocap UDP `4998
 - Control surface: localhost `127.0.0.1:9090` with `curl --header @/run/mihomo-api.header` (no web dashboard, no runtime routing-mode/DIRECT toggle). Desktop picker: `SUPER + SHIFT + V` or `quickshell -c expressive ipc call desktop toggle vpn`. CLI: `vpn [-g <group>] [status|list|nodes|groups|doctor|refresh|subscription [primary|quattro]|use <regex>|select <exact>|ip]`. Selection persists in `/var/lib/private/mihomo/cache.db`.
 - Tunnel diagnosis: controller status is not tunnel proof; run `vpn doctor` or verify IPv4 address via `ip -br addr show mihomo` (`UP` with link-local IPv6 only is broken).
 
+## Tailscale
+
+- `services.tailscale` runs on `nix` (`hosts/nix/modules/system/networking.nix`: UDP `41641` open, upstream logging disabled, `tailscale0` untrusted, `tailscaled` ordered after `mihomo.service`).
+- `/var/lib/tailscale` (`0700 root:root`) is persisted under `/persist` (`hosts/nix/modules/system/impermanence.nix`); `common/modules/nixos-mihomo{,-killswitch}.nix` automatically mark `tailscale0` unmanaged in NetworkManager and allow `tailscale0`, `100.64.0.0/10`, and `0x80000/0xff0000`-marked `tailscaled` transport egress in `mihomo_guard`.
+- Join with `sudo tailscale up --login-server=https://hs.kror.net --accept-dns=false` (keeps Mihomo DNS hijacking and `hosts` mapping intact).
+
 ## Telegram proxy (`tg-ws-proxy`)
 
 - `common/pkgs/tg-ws-proxy.nix` packages headless `Flowseal/tg-ws-proxy` (`flake = false` input; requires `httpx` + `h2`, GUI/tray deps stripped).
