@@ -335,4 +335,8 @@ rules:
   - DOMAIN-SUFFIX,nyaa.wiki,REJECT
   - DOMAIN-SUFFIX,nyaa.media,PROXY
   - DOMAIN-SUFFIX,nyaa.media,REJECT
+  - DOMAIN-SUFFIX,prowlarr.com,PROXY
+  - DOMAIN-SUFFIX,prowlarr.com,REJECT
+  - DOMAIN-SUFFIX,servarr.com,PROXY
+  - DOMAIN-SUFFIX,servarr.com,REJECT
   - MATCH,DIRECT

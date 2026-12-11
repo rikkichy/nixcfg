@@ -725,19 +725,23 @@ let
             for idx in (indexers or [])
         )
         if not has_nyaa:
-            _, schemas = request(
-                f"{PROWLARR_URL}/indexer/schema", headers=headers
-            )
-            nyaa = next(
-                (
-                    s
-                    for s in (schemas or [])
-                    if s.get("definitionName") == "nyaasi"
-                ),
-                None,
-            )
-            if nyaa is None:
-                raise RuntimeError("nyaasi schema missing from Prowlarr")
+            def find_nyaa():
+                _, schemas = request(
+                    f"{PROWLARR_URL}/indexer/schema", headers=headers
+                )
+                found = next(
+                    (
+                        s
+                        for s in (schemas or [])
+                        if (s.get("definitionName") or "").lower() == "nyaasi"
+                    ),
+                    None,
+                )
+                if found is None:
+                    raise RuntimeError("nyaasi schema not loaded yet")
+                return found
+
+            nyaa = wait_until("Prowlarr nyaasi schema", find_nyaa)
             nyaa["name"] = "Nyaa.si"
             nyaa["enable"] = True
             nyaa["appProfileId"] = 1
