@@ -6,6 +6,9 @@ let
         meta nfproto ipv4 oifname "${config.services.tailscale.interfaceName}" accept
         meta nfproto ipv4 ip daddr 100.64.0.0/10 accept
   '';
+  tailscaleOutputRule = lib.optionalString config.services.tailscale.enable ''
+        meta nfproto ipv4 meta mark & 0xff0000 == 0x80000 accept
+  '';
   ingressReplyOutputRule = lib.optionalString hasIngress ''
         meta nfproto ipv4 ct mark 0x443 meta mark & 0x443 == 0x443 accept
   '';
@@ -37,7 +40,7 @@ ${ingressChains}      chain output {
         meta nfproto ipv4 oifname "mihomo" accept
         meta nfproto ipv4 meta skuid "mihomo" accept
         ip daddr @private_v4 accept
-${tailscaleRules}${ingressReplyOutputRule}        ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept
+${tailscaleRules}${tailscaleOutputRule}${ingressReplyOutputRule}        ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept
         ip daddr 224.0.0.251 udp dport 5353 accept
         ip daddr 239.255.255.250 udp dport 1900 accept
         counter drop
