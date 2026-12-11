@@ -17,6 +17,36 @@ let
   qbtPort = config.services.qbittorrent.webuiPort;
   jellyfinPort = 8096;
   sonarrConfig = "${config.services.sonarr.dataDir}/config.xml";
+  sonarrApiKeyFile = "${config.services.sonarr.dataDir}/api.key";
+
+  recyclarrCustomFormats = pkgs.writeTextDir "anime-time.json" (
+    builtins.toJSON {
+      trash_id = "a0000000000000000000000000000001";
+      trash_scores.default = 3000;
+      name = "Anime Time";
+      includeCustomFormatWhenRenaming = false;
+      specifications = [
+        {
+          name = "Anime Time";
+          implementation = "ReleaseTitleSpecification";
+          negate = false;
+          required = true;
+          fields.value = "\\bAnime[\\s._-]*Time\\b";
+        }
+      ];
+    }
+  );
+
+  recyclarrSettings = (pkgs.formats.yaml { }).generate "settings.yml" {
+    resource_providers = [
+      {
+        name = "local-anime-time";
+        type = "custom-formats";
+        service = "sonarr";
+        path = "${recyclarrCustomFormats}";
+      }
+    ];
+  };
 
   jellyfinOidcPlugin = pkgs.fetchzip {
     url = "https://github.com/aussierk/jellyfin-plugin-oidc/releases/download/v2.1.0.1/oidc-rbac.zip";
@@ -505,6 +535,7 @@ let
 
   mediaWireScript = pkgs.writers.writePython3 "media-wire" { } ''
     import json
+    import os
     import sys
     import time
     import urllib.error
@@ -514,6 +545,7 @@ let
 
     OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     SONARR_CONFIG = ${builtins.toJSON sonarrConfig}
+    SONARR_API_KEY = ${builtins.toJSON sonarrApiKeyFile}
     SONARR_URL = "http://127.0.0.1:${toString sonarrPort}/api/v3"
     QBT_URL = "http://127.0.0.1:${toString qbtPort}"
     JELLYFIN_URL = "http://127.0.0.1:${toString jellyfinPort}"
@@ -560,6 +592,11 @@ let
 
     def wire_sonarr():
         api_key = wait_until("Sonarr config.xml", read_sonarr_api_key)
+        tmp_key = f"{SONARR_API_KEY}.tmp"
+        with open(tmp_key, "w", encoding="utf-8") as fh:
+            fh.write(f"{api_key}\n")
+        os.chmod(tmp_key, 0o600)
+        os.replace(tmp_key, SONARR_API_KEY)
         headers = {"X-Api-Key": api_key}
         wait_until(
             "Sonarr API",
@@ -677,6 +714,8 @@ in
     "d ${downloadsDir} 2775 root ${mediaGroup} -"
     "d ${animeDir} 2775 root ${mediaGroup} -"
     "d ${tvShowsDir} 2775 root ${mediaGroup} -"
+    "d /var/lib/recyclarr 0750 recyclarr recyclarr -"
+    "L+ /var/lib/recyclarr/settings.yml - - - - ${recyclarrSettings}"
   ];
 
   services.jellyfin = {
@@ -731,6 +770,95 @@ in
       code-challenge-method = "S256";
       insecure-oidc-allow-unverified-email = true;
       skip-provider-button = true;
+    };
+  };
+
+  services.recyclarr = {
+    enable = true;
+    configuration = {
+      sonarr.main = {
+        base_url = "http://127.0.0.1:${toString sonarrPort}";
+        api_key._secret = sonarrApiKeyFile;
+        delete_old_custom_formats = true;
+        quality_definition.type = "series";
+        quality_profiles = [
+          {
+            trash_id = "20e0fc959f1f1704bed501f23bdae76f";
+            reset_unmatched_scores.enabled = true;
+          }
+          {
+            trash_id = "c4cadd6b35b95f62c3d47a408e53e2f7";
+            reset_unmatched_scores.enabled = true;
+          }
+        ];
+        custom_format_groups.add = [
+          {
+            trash_id = "e3f37512790f00d0e89e54fe5e790d1c";
+            assign_scores_to = [
+              { trash_id = "c4cadd6b35b95f62c3d47a408e53e2f7"; }
+            ];
+          }
+          {
+            trash_id = "74aff4168620ed49dcc67e92b2c2a5b4";
+            assign_scores_to = [
+              { trash_id = "c4cadd6b35b95f62c3d47a408e53e2f7"; }
+            ];
+            exclude = [ "ae575f95ab639ba5d15f663bf019e3e8" ];
+            select = [ "69aa1e159f97d860440b04cd6d590c4f" ];
+          }
+          {
+            trash_id = "85fae4a2294965b75710ef2989c850eb";
+            assign_scores_to = [
+              { trash_id = "c4cadd6b35b95f62c3d47a408e53e2f7"; }
+            ];
+          }
+          {
+            trash_id = "59c3af66780d08332fdc64e68297098f";
+            assign_scores_to = [
+              { trash_id = "c4cadd6b35b95f62c3d47a408e53e2f7"; }
+            ];
+          }
+        ];
+        custom_formats = [
+          {
+            trash_ids = [ "a0000000000000000000000000000001" ];
+            assign_scores_to = [
+              {
+                trash_id = "20e0fc959f1f1704bed501f23bdae76f";
+                score = 3000;
+              }
+            ];
+          }
+          {
+            trash_ids = [ "418f50b10f1907201b6cfdf881f467b7" ];
+            assign_scores_to = [
+              {
+                trash_id = "20e0fc959f1f1704bed501f23bdae76f";
+                score = 2000;
+              }
+            ];
+          }
+          {
+            trash_ids = [ "e3515e519f3b1360cbfc17651944354c" ];
+            assign_scores_to = [
+              {
+                trash_id = "20e0fc959f1f1704bed501f23bdae76f";
+                score = 0;
+              }
+            ];
+          }
+        ];
+        media_naming = {
+          series = "jellyfin-tvdb";
+          season = "default";
+          episodes = {
+            rename = true;
+            standard = "default";
+            daily = "default";
+            anime = "default";
+          };
+        };
+      };
     };
   };
 
@@ -803,6 +931,22 @@ in
       PrivateTmp = true;
       ProtectHome = true;
       ProtectSystem = "strict";
+      ReadWritePaths = [ config.services.sonarr.dataDir ];
     };
+  };
+
+  systemd.services.recyclarr = {
+    wantedBy = [ "multi-user.target" ];
+    wants = [
+      "mihomo.service"
+      "sonarr.service"
+      "media-wire.service"
+    ];
+    after = [
+      "mihomo.service"
+      "sonarr.service"
+      "media-wire.service"
+    ];
+    onFailure = [ "notify-failure@%n.service" ];
   };
 }
