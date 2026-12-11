@@ -339,4 +339,14 @@ rules:
   - DOMAIN-SUFFIX,prowlarr.com,REJECT
   - DOMAIN-SUFFIX,servarr.com,PROXY
   - DOMAIN-SUFFIX,servarr.com,REJECT
+  - DOMAIN-SUFFIX,knaben.org,PROXY
+  - DOMAIN-SUFFIX,knaben.org,REJECT
+  - DOMAIN-SUFFIX,eztvx.to,PROXY
+  - DOMAIN-SUFFIX,eztvx.to,REJECT
+  - DOMAIN-SUFFIX,apibay.org,PROXY
+  - DOMAIN-SUFFIX,apibay.org,REJECT
+  - DOMAIN-SUFFIX,thepiratebay.org,PROXY
+  - DOMAIN-SUFFIX,thepiratebay.org,REJECT
+  - DOMAIN-SUFFIX,tokyotosho.info,PROXY
+  - DOMAIN-SUFFIX,tokyotosho.info,REJECT
   - MATCH,DIRECT

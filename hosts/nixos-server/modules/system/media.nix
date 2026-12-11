@@ -720,41 +720,81 @@ let
             )
 
         _, indexers = request(f"{PROWLARR_URL}/indexer", headers=headers)
-        has_nyaa = any(
-            idx.get("definitionName") == "nyaasi"
-            for idx in (indexers or [])
-        )
-        if not has_nyaa:
-            def find_nyaa():
+        existing = indexers or []
+        wanted = [
+            {
+                "name": "Nyaa.si",
+                "definition": "nyaasi",
+                "baseUrl": "https://nyaa.wiki/",
+                "required": True,
+            },
+            {"name": "Knaben", "implementation": "knaben"},
+            {"name": "EZTV", "definition": "eztv"},
+            {"name": "The Pirate Bay", "definition": "thepiratebay"},
+            {"name": "Tokyo Toshokan", "definition": "tokyotosho"},
+        ]
+
+        def matches(entry, spec):
+            if "definition" in spec:
+                val = (entry.get("definitionName") or "").lower()
+                return val == spec["definition"]
+            val = (entry.get("implementation") or "").lower()
+            return val == spec["implementation"]
+
+        missing = [
+            spec
+            for spec in wanted
+            if not any(matches(idx, spec) for idx in existing)
+        ]
+        if missing:
+            def load_schemas():
                 _, schemas = request(
                     f"{PROWLARR_URL}/indexer/schema", headers=headers
                 )
-                found = next(
-                    (
-                        s
-                        for s in (schemas or [])
-                        if (s.get("definitionName") or "").lower() == "nyaasi"
-                    ),
+                items = schemas or []
+                if any(
+                    (s.get("definitionName") or "").lower() == "nyaasi"
+                    for s in items
+                ):
+                    return items
+                raise RuntimeError("Prowlarr Cardigann schemas not loaded yet")
+
+            schemas = wait_until("Prowlarr indexer schemas", load_schemas)
+            for spec in missing:
+                tpl = next(
+                    (s for s in schemas if matches(s, spec)),
                     None,
                 )
-                if found is None:
-                    raise RuntimeError("nyaasi schema not loaded yet")
-                return found
-
-            nyaa = wait_until("Prowlarr nyaasi schema", find_nyaa)
-            nyaa["name"] = "Nyaa.si"
-            nyaa["enable"] = True
-            nyaa["appProfileId"] = 1
-            nyaa["priority"] = 25
-            for field in nyaa.get("fields", []):
-                if field.get("name") == "baseUrl":
-                    field["value"] = "https://nyaa.wiki/"
-            request(
-                f"{PROWLARR_URL}/indexer",
-                method="POST",
-                headers=headers,
-                payload=nyaa,
-            )
+                if tpl is None:
+                    print(
+                        f"media-wire: schema missing for {spec['name']}",
+                        file=sys.stderr,
+                    )
+                    continue
+                payload = json.loads(json.dumps(tpl))
+                payload["name"] = spec["name"]
+                payload["enable"] = True
+                payload["appProfileId"] = 1
+                payload["priority"] = 25
+                if "baseUrl" in spec:
+                    for field in payload.get("fields", []):
+                        if field.get("name") == "baseUrl":
+                            field["value"] = spec["baseUrl"]
+                try:
+                    request(
+                        f"{PROWLARR_URL}/indexer",
+                        method="POST",
+                        headers=headers,
+                        payload=payload,
+                    )
+                    print(f"media-wire: added indexer {spec['name']}")
+                except (urllib.error.HTTPError, TimeoutError, OSError) as exc:
+                    if spec.get("required"):
+                        raise
+                    print(
+                        f"media-wire: skipped {spec['name']}: {exc}",
+                        file=sys.stderr,
+                    )
 
         sonarr_headers = {"X-Api-Key": sonarr_api_key}
         _, s_idx = request(
@@ -965,7 +1005,16 @@ in
             assign_scores_to = [
               {
                 trash_id = "20e0fc959f1f1704bed501f23bdae76f";
-                score = 2000;
+                score = 4000;
+              }
+            ];
+          }
+          {
+            trash_ids = [ "9c14d194486c4014d422adc64092d794" ];
+            assign_scores_to = [
+              {
+                trash_id = "20e0fc959f1f1704bed501f23bdae76f";
+                score = 2500;
               }
             ];
           }
