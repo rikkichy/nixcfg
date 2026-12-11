@@ -26,6 +26,7 @@
   };
 
   home.packages = with pkgs; [
+    antigravity-cli
     libnotify
 
     hyprshot

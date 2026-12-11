@@ -20,6 +20,7 @@ Related: [nix-security.md](nix-security.md) · [nix-networking.md](nix-networkin
 
 ## Applications, packages, and services
 
+- **Antigravity CLI ([`hosts/nix/home.nix`](../hosts/nix/home.nix))**: `agy` is available alongside OMP. After signing in, turn off **Enable Telemetry** in `/config` before sending prompts; [Google stores this preference in the account](https://antigravity.google/docs/settings/#data-collection-settings), not in local config.
 - **Packaging quirks (`hosts/nix/pkgs/`, `applications.nix`)**:
   - `appimageTools.wrapType2`: use function form `finalAttrs.contents` in `extraInstallCommands`, never a second `appimageTools.extract`.
   - `programs.localsend.package`: overrides library path/wrapper because pinned Dart hook quotes zlib path and leaves `$out` unexpanded for its Rust lib; remove when fixed upstream.
