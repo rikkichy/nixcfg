@@ -341,8 +341,6 @@ rules:
   - DOMAIN-SUFFIX,servarr.com,REJECT
   - DOMAIN-SUFFIX,knaben.org,PROXY
   - DOMAIN-SUFFIX,knaben.org,REJECT
-  - DOMAIN-SUFFIX,eztvx.to,PROXY
-  - DOMAIN-SUFFIX,eztvx.to,REJECT
   - DOMAIN-SUFFIX,apibay.org,PROXY
   - DOMAIN-SUFFIX,apibay.org,REJECT
   - DOMAIN-SUFFIX,thepiratebay.org,PROXY

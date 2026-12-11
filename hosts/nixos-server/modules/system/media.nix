@@ -147,6 +147,9 @@ let
     Session\DefaultSavePath=${downloadsDir}
     Session\DisableAutoTMMByDefault=false
     Session\TempPathEnabled=false
+    Session\GlobalMaxRatio=0
+    Session\GlobalMaxSeedingMinutes=0
+    Session\ShareLimitAction=Stop
 
     [LegalNotice]
     Accepted=true
@@ -458,6 +461,11 @@ let
         '${jfdlFinish} "%K"'
     )
     SECTIONS = {
+        "BitTorrent": {
+            "Session\\GlobalMaxRatio": "0",
+            "Session\\GlobalMaxSeedingMinutes": "0",
+            "Session\\ShareLimitAction": "Stop",
+        },
         "AutoRun": {
             "enabled": "true",
             "program": AUTORUN_PROG,
@@ -729,7 +737,6 @@ let
                 "required": True,
             },
             {"name": "Knaben", "implementation": "knaben"},
-            {"name": "EZTV", "definition": "eztv"},
             {"name": "The Pirate Bay", "definition": "thepiratebay"},
             {"name": "Tokyo Toshokan", "definition": "tokyotosho"},
         ]
