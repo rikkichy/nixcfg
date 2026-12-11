@@ -16,6 +16,7 @@ let
   sonarrPort = config.services.sonarr.settings.server.port;
   qbtPort = config.services.qbittorrent.webuiPort;
   jellyfinPort = 8096;
+  prowlarrPort = config.services.prowlarr.settings.server.port;
   sonarrConfig = "${config.services.sonarr.dataDir}/config.xml";
   sonarrApiKeyFile = "${config.services.sonarr.dataDir}/api.key";
 
@@ -548,6 +549,7 @@ let
     SONARR_API_KEY = ${builtins.toJSON sonarrApiKeyFile}
     SONARR_URL = "http://127.0.0.1:${toString sonarrPort}/api/v3"
     QBT_URL = "http://127.0.0.1:${toString qbtPort}"
+    PROWLARR_URL = "http://127.0.0.1:${toString prowlarrPort}/api/v1"
     JELLYFIN_URL = "http://127.0.0.1:${toString jellyfinPort}"
     LIBRARIES = [
         ("Anime", ${builtins.toJSON animeDir}),
@@ -659,6 +661,116 @@ let
                 headers=headers,
                 payload=qbt,
             )
+        return api_key
+
+
+    def read_prowlarr_api_key():
+        cred_dir = os.environ.get("CREDENTIALS_DIRECTORY", "")
+        path = os.path.join(cred_dir, "prowlarr-env")
+        with open(path, "r", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("PROWLARR__AUTH__APIKEY="):
+                    key = line.split("=", 1)[1].strip()
+                    if key:
+                        return key
+        raise RuntimeError("PROWLARR__AUTH__APIKEY missing")
+
+
+    def wire_prowlarr(sonarr_api_key):
+        api_key = read_prowlarr_api_key()
+        headers = {"X-Api-Key": api_key}
+        wait_until(
+            "Prowlarr API",
+            lambda: request(f"{PROWLARR_URL}/system/status", headers=headers),
+        )
+
+        _, apps = request(f"{PROWLARR_URL}/applications", headers=headers)
+        has_sonarr = any(
+            app.get("implementation") == "Sonarr" for app in (apps or [])
+        )
+        if not has_sonarr:
+            _, schemas = request(
+                f"{PROWLARR_URL}/applications/schema", headers=headers
+            )
+            app = next(
+                (
+                    s
+                    for s in (schemas or [])
+                    if s.get("implementation") == "Sonarr"
+                ),
+                None,
+            )
+            if app is None:
+                raise RuntimeError("Sonarr schema missing from Prowlarr")
+            overrides = {
+                "prowlarrUrl": "http://127.0.0.1:${toString prowlarrPort}",
+                "baseUrl": "http://127.0.0.1:${toString sonarrPort}",
+                "apiKey": sonarr_api_key,
+            }
+            app["name"] = "Sonarr"
+            app["syncLevel"] = "fullSync"
+            for field in app.get("fields", []):
+                if field.get("name") in overrides:
+                    field["value"] = overrides[field["name"]]
+            request(
+                f"{PROWLARR_URL}/applications",
+                method="POST",
+                headers=headers,
+                payload=app,
+            )
+
+        _, indexers = request(f"{PROWLARR_URL}/indexer", headers=headers)
+        has_nyaa = any(
+            idx.get("definitionName") == "nyaasi"
+            for idx in (indexers or [])
+        )
+        if not has_nyaa:
+            _, schemas = request(
+                f"{PROWLARR_URL}/indexer/schema", headers=headers
+            )
+            nyaa = next(
+                (
+                    s
+                    for s in (schemas or [])
+                    if s.get("definitionName") == "nyaasi"
+                ),
+                None,
+            )
+            if nyaa is None:
+                raise RuntimeError("nyaasi schema missing from Prowlarr")
+            nyaa["name"] = "Nyaa.si"
+            nyaa["enable"] = True
+            nyaa["appProfileId"] = 1
+            nyaa["priority"] = 25
+            for field in nyaa.get("fields", []):
+                if field.get("name") == "baseUrl":
+                    field["value"] = "https://nyaa.wiki/"
+            request(
+                f"{PROWLARR_URL}/indexer",
+                method="POST",
+                headers=headers,
+                payload=nyaa,
+            )
+
+        sonarr_headers = {"X-Api-Key": sonarr_api_key}
+        _, s_idx = request(
+            f"{SONARR_URL}/indexer", headers=sonarr_headers
+        )
+        for idx in s_idx or []:
+            if idx.get("implementation") == "Nyaa":
+                request(
+                    f"{SONARR_URL}/indexer/{idx['id']}",
+                    method="DELETE",
+                    headers=sonarr_headers,
+                    parse_json=False,
+                )
+
+        request(
+            f"{PROWLARR_URL}/command",
+            method="POST",
+            headers=headers,
+            payload={"name": "ApplicationIndexerSync"},
+        )
 
 
     def wire_jellyfin():
@@ -691,7 +803,8 @@ let
 
 
     def main():
-        wire_sonarr()
+        sonarr_api_key = wire_sonarr()
+        wire_prowlarr(sonarr_api_key)
         wire_jellyfin()
 
 
@@ -746,6 +859,19 @@ in
     extraArgs = [ "--confirm-legal-notice" ];
   };
 
+  services.prowlarr = {
+    enable = true;
+    openFirewall = false;
+    environmentFiles = [ "${oidcDir}/prowlarr.env" ];
+    settings = {
+      server.bindaddress = "127.0.0.1";
+      auth = {
+        method = "External";
+        required = "DisabledForLocalAddresses";
+      };
+    };
+  };
+
   services.oauth2-proxy = {
     enable = true;
     provider = "oidc";
@@ -754,12 +880,12 @@ in
     clientSecretFile = "${oidcDir}/qbittorrent-secret";
     cookie = {
       secretFile = "${oidcDir}/oauth2-proxy-cookie-secret";
-      domain = qbtHost;
+      domain = ".${domain}";
       secure = true;
     };
     httpAddress = "http://127.0.0.1:4180";
     redirectURL = "${qbtUrl}/oauth2/callback";
-    upstream = [ "http://127.0.0.1:${toString qbtPort}" ];
+    upstream = [ "static://202" ];
     email.domains = [ "*" ];
     reverseProxy = true;
     trustedProxyIP = [ "127.0.0.1/32" ];
@@ -770,6 +896,7 @@ in
       code-challenge-method = "S256";
       insecure-oidc-allow-unverified-email = true;
       skip-provider-button = true;
+      whitelist-domain = ".${domain}";
     };
   };
 
@@ -906,17 +1033,31 @@ in
     serviceConfig.RestartSec = "5s";
   };
 
+  systemd.services.prowlarr = {
+    wants = [
+      "mihomo.service"
+      "pocket-id-init.service"
+    ];
+    after = [
+      "mihomo.service"
+      "pocket-id-init.service"
+    ];
+    onFailure = [ "notify-failure@%n.service" ];
+  };
+
   systemd.services.media-wire = {
     description = "Wire Sonarr, qBittorrent, and Jellyfin media libraries";
     wantedBy = [ "multi-user.target" ];
     wants = [
       "sonarr.service"
       "qbittorrent.service"
+      "prowlarr.service"
       "jellyfin.service"
     ];
     after = [
       "sonarr.service"
       "qbittorrent.service"
+      "prowlarr.service"
       "jellyfin.service"
     ];
     onFailure = [ "notify-failure@%n.service" ];
@@ -926,6 +1067,7 @@ in
       TimeoutStartSec = "120s";
       User = config.services.sonarr.user;
       Group = mediaGroup;
+      LoadCredential = [ "prowlarr-env:${oidcDir}/prowlarr.env" ];
       ExecStart = mediaWireScript;
       NoNewPrivileges = true;
       PrivateTmp = true;

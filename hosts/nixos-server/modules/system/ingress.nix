@@ -7,12 +7,15 @@ let
   jellyfinHost = "jellyfin.${domain}";
   sonarrHost = "sonarr.${domain}";
   qbtHost = "qbt.${domain}";
+  prowlarrHost = "prowlarr.${domain}";
   tailnetDomain = "ts.${domain}";
 
   pocketIdPort = 1411;
   headscalePort = 8085;
   jellyfinPort = 8096;
   sonarrPort = config.services.sonarr.settings.server.port;
+  qbtPort = config.services.qbittorrent.webuiPort;
+  prowlarrPort = config.services.prowlarr.settings.server.port;
   oauth2ProxyPort = 4180;
 
   oidcDir = "/var/lib/oidc";
@@ -24,6 +27,7 @@ let
   qbtSecret = "${oidcDir}/qbittorrent-secret";
   sonarrSecret = "${oidcDir}/sonarr-secret";
   sonarrEnv = "${oidcDir}/sonarr.env";
+  prowlarrEnv = "${oidcDir}/prowlarr.env";
   acmeEnv = "/etc/traefik/acme.env";
 
   pocketIdInitScript = pkgs.writeShellScript "pocket-id-init" ''
@@ -43,6 +47,11 @@ let
       umask 0377
       ${pkgs.openssl}/bin/openssl rand -base64 32 | ${pkgs.coreutils}/bin/tr '+/' '-_' | ${pkgs.coreutils}/bin/tr -d '\n' > ${lib.escapeShellArg oauth2CookieSecret}.tmp
       ${pkgs.coreutils}/bin/mv -f ${lib.escapeShellArg oauth2CookieSecret}.tmp ${lib.escapeShellArg oauth2CookieSecret}
+    fi
+    if [ ! -e ${lib.escapeShellArg prowlarrEnv} ]; then
+      umask 0377
+      printf 'PROWLARR__AUTH__APIKEY=%s\n' "$(${pkgs.openssl}/bin/openssl rand -hex 16)" > ${lib.escapeShellArg prowlarrEnv}.tmp
+      ${pkgs.coreutils}/bin/mv -f ${lib.escapeShellArg prowlarrEnv}.tmp ${lib.escapeShellArg prowlarrEnv}
     fi
   '';
 
@@ -331,6 +340,7 @@ in
     jellyfinHost
     sonarrHost
     qbtHost
+    prowlarrHost
   ];
 
   networking.firewall = {
@@ -414,6 +424,10 @@ in
             contentTypeNosniff = true;
             referrerPolicy = "same-origin";
           };
+          oidc-forward-auth.forwardAuth = {
+            address = "http://127.0.0.1:${toString oauth2ProxyPort}/";
+            trustForwardHeader = true;
+          };
         };
         routers = {
           pocket-id = {
@@ -453,14 +467,34 @@ in
             ];
             service = "sonarr";
           };
+          qbt-oauth2 = {
+            rule = "Host(`${qbtHost}`) && PathPrefix(`/oauth2`)";
+            entryPoints = [ "websecure" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+            ];
+            service = "oauth2-proxy";
+          };
           qbittorrent = {
             rule = "Host(`${qbtHost}`)";
             entryPoints = [ "websecure" ];
             middlewares = [
               "private-only"
               "security-headers"
+              "oidc-forward-auth"
             ];
             service = "qbittorrent";
+          };
+          prowlarr = {
+            rule = "Host(`${prowlarrHost}`)";
+            entryPoints = [ "websecure" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+              "oidc-forward-auth"
+            ];
+            service = "prowlarr";
           };
         };
         services = {
@@ -476,8 +510,14 @@ in
           sonarr.loadBalancer.servers = [
             { url = "http://127.0.0.1:${toString sonarrPort}"; }
           ];
-          qbittorrent.loadBalancer.servers = [
+          oauth2-proxy.loadBalancer.servers = [
             { url = "http://127.0.0.1:${toString oauth2ProxyPort}"; }
+          ];
+          qbittorrent.loadBalancer.servers = [
+            { url = "http://127.0.0.1:${toString qbtPort}"; }
+          ];
+          prowlarr.loadBalancer.servers = [
+            { url = "http://127.0.0.1:${toString prowlarrPort}"; }
           ];
         };
       };
@@ -524,6 +564,11 @@ in
           }
           {
             name = qbtHost;
+            type = "A";
+            value = "100.64.0.1";
+          }
+          {
+            name = prowlarrHost;
             type = "A";
             value = "100.64.0.1";
           }
