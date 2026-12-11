@@ -12,6 +12,7 @@
     ./modules/system/openbot.nix
     ./modules/system/ingress.nix
     ./modules/system/media.nix
+    ./modules/system/vaultwarden.nix
   ];
 
   networking.hostName = "nixos-server";

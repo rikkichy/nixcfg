@@ -8,6 +8,7 @@ let
   sonarrHost = "sonarr.${domain}";
   qbtHost = "qbt.${domain}";
   prowlarrHost = "prowlarr.${domain}";
+  vaultHost = "vault.${domain}";
   tailnetDomain = "ts.${domain}";
 
   pocketIdPort = 1411;
@@ -16,6 +17,7 @@ let
   sonarrPort = config.services.sonarr.settings.server.port;
   qbtPort = config.services.qbittorrent.webuiPort;
   prowlarrPort = config.services.prowlarr.settings.server.port;
+  vaultPort = config.services.vaultwarden.config.ROCKET_PORT;
   oauth2ProxyPort = 4180;
 
   oidcDir = "/var/lib/oidc";
@@ -341,6 +343,7 @@ in
     sonarrHost
     qbtHost
     prowlarrHost
+    vaultHost
   ];
 
   networking.firewall = {
@@ -496,6 +499,15 @@ in
             ];
             service = "prowlarr";
           };
+          vaultwarden = {
+            rule = "Host(`${vaultHost}`)";
+            entryPoints = [ "websecure" ];
+            middlewares = [
+              "private-only"
+              "security-headers"
+            ];
+            service = "vaultwarden";
+          };
         };
         services = {
           pocket-id.loadBalancer.servers = [
@@ -518,6 +530,9 @@ in
           ];
           prowlarr.loadBalancer.servers = [
             { url = "http://127.0.0.1:${toString prowlarrPort}"; }
+          ];
+          vaultwarden.loadBalancer.servers = [
+            { url = "http://127.0.0.1:${toString vaultPort}"; }
           ];
         };
       };
@@ -569,6 +584,11 @@ in
           }
           {
             name = prowlarrHost;
+            type = "A";
+            value = "100.64.0.1";
+          }
+          {
+            name = vaultHost;
             type = "A";
             value = "100.64.0.1";
           }
