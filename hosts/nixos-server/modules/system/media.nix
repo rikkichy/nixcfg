@@ -566,7 +566,7 @@ let
         req = urllib.request.Request(
             url, data=data, headers=req_headers, method=method
         )
-        with OPENER.open(req, timeout=10) as resp:
+        with OPENER.open(req, timeout=45) as resp:
             body = resp.read().decode("utf-8")
             parsed = json.loads(body) if (body and parse_json) else body
             return resp.status, parsed
