@@ -330,4 +330,8 @@ rules:
   - DOMAIN-SUFFIX,tvmaze.com,REJECT
   - DOMAIN-SUFFIX,trash-guides.info,PROXY
   - DOMAIN-SUFFIX,trash-guides.info,REJECT
+  - DOMAIN-SUFFIX,nyaa.wiki,PROXY
+  - DOMAIN-SUFFIX,nyaa.wiki,REJECT
+  - DOMAIN-SUFFIX,nyaa.media,PROXY
+  - DOMAIN-SUFFIX,nyaa.media,REJECT
   - MATCH,DIRECT
