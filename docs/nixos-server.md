@@ -14,7 +14,7 @@ Host `nixos-server` (`x86_64-linux`, user `ri`, persistent encrypted XFS `/`, UE
 
 - `hosts/nixos-server/modules/system/services.nix`: disables Nix channels, adds Yandex mirror (`priority=39`), preserves XFS durability (`fsync-store-paths = true`, `auto-optimise-store = false`), runs weekly Nix GC (`--delete-older-than 30d`), enables `cryptroot.allowDiscards`, `fstrim`, `xfs_scrub_all` (journald failure drop-ins), `fwupd` (metadata only), `smartd`, `zramSwap`, `notify-failure@` journald logging, weekly `nixcfg-prestage` closure build (populates `/nix/store` without touching `/etc/nixos` or activating), Docker (weekly `autoPrune` with `--all --filter=until=168h`, no `--volumes`; `json-file` logs capped at `25m` × 3), and Moscow timezone (`pcscd`, `ri`-scoped PC/SC polkit, YubiKey CLIs, and `yubikey-tool` come from `common/modules/nixos-yubikey.nix`). `hosts/nixos-server/home.nix` prints a Fish SSH login health banner (key service states, `/` disk usage, failed units, pending kernel reboot, dirty `/etc/nixos`).
 - Shared Mihomo + fail-closed egress guard (`common/modules/nixos-mihomo.nix`): same routing and [private subscription inputs](nix-security.md#mihomo-private-inputs) / [Mihomo contract](reference/mihomo.md) as `nix`, without desktop picker.
-- OMP (`omp` launcher, rules, extensions, skills, and `lsp.json`) comes from `common/modules/omp.nix`; `hosts/nixos-server/default.nix` allows unfree `obsidian-headless`.
+- OMP (`omp` launcher, rules, extensions, skills, and `lsp.json`) comes from `common/modules/omp.nix`; `hosts/nixos-server/default.nix` allows unfree `antigravity-cli` and `obsidian-headless`.
 
 ## OpenBot and Obsidian Headless (`hosts/nixos-server/modules/system/openbot.nix`)
 

@@ -191,6 +191,7 @@ in
 
   home.packages = with pkgs; [
     age
+    antigravity-cli
     btop
     git
     gh

@@ -13,6 +13,7 @@
   nixpkgs.config.allowUnfreePredicate =
     pkg:
     builtins.elem (lib.getName pkg) [
+      "antigravity-cli"
       "discord"
       "google-chrome"
       "obsidian"
